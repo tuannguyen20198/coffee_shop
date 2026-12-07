@@ -1,0 +1,73 @@
+# CLAUDE.md — Quy tắc làm việc cho dự án coffee_shop
+
+File này được Claude đọc tự động mỗi phiên. Mọi người (và Claude) làm theo đúng thứ tự dưới đây.
+
+## 0. Bắt đầu mỗi phiên (BẮT BUỘC, không bỏ qua)
+
+1. Đọc [docs/PROGRESS.md](docs/PROGRESS.md) — biết đã làm gì, đang ở bước nào, bước kế tiếp là gì.
+2. Chạy `git status` và `git log --oneline -5` — xem có thay đổi dở dang không.
+3. Báo lại cho người dùng 1–2 dòng: "Đang ở bước X, bước tiếp theo là Y" trước khi làm.
+
+## 1. Nguyên tắc làm từng bước (không nhảy bước)
+
+- Chỉ làm **một bước** trong mục "Kế hoạch" của PROGRESS.md tại một thời điểm, theo đúng thứ tự.
+- Muốn thêm/đổi/bỏ bước → hỏi người dùng trước, rồi sửa kế hoạch trong PROGRESS.md.
+- Mỗi bước phải đi qua đủ vòng: **Làm → Kiểm tra → Ghi chú → Commit**.
+  1. **Làm**: sửa code nhỏ gọn, chỉ trong phạm vi bước đó.
+  2. **Kiểm tra**: `flutter analyze` (không có error/warning mới) và `flutter test` (tất cả pass). Bước có UI thì chạy app trên máy ảo để xem.
+  3. **Ghi chú**: đánh dấu `[x]` bước đó trong PROGRESS.md, thêm 1 dòng vào "Nhật ký" (ngày, việc đã làm, kết quả kiểm tra).
+  4. **Commit**: 1 commit cho 1 bước, rồi `git push`.
+- Nếu kiểm tra thất bại → không đánh dấu xong, ghi lỗi vào mục "Vấn đề đang mở" của PROGRESS.md.
+- Hết phiên mà bước chưa xong → ghi rõ "đang làm dở ở đâu" trong PROGRESS.md rồi mới dừng.
+
+## 2. Quy ước code
+
+- Ngôn ngữ giao diện và comment: **tiếng Việt**. Tên biến/hàm/class: tiếng Anh.
+- Giá tiền lưu kiểu `int` (đơn vị đồng), hiển thị bằng `formatPrice()` trong `lib/models.dart`.
+- State giỏ hàng: `Cart extends ChangeNotifier` (chưa dùng thư viện state management ngoài). Muốn thêm thư viện (provider, riverpod, ...) → hỏi trước.
+- Widget dùng chung đặt ở `lib/widgets.dart`; mỗi màn hình một file trong `lib/screens/`.
+- Dữ liệu menu tĩnh ở `lib/menu_data.dart`.
+- Nút/phần tử quan trọng có `Key` để test (vd `Key('add_<productId>')`, `Key('cart_bar')`).
+- Mỗi tính năng mới phải có ít nhất 1 test trong `test/`.
+
+## 3. Cấu trúc dự án
+
+```
+lib/
+  main.dart            # CoffeeShopApp, theme (màu coffeeBrown, cream)
+  models.dart          # Product, CartItem, Cart, formatPrice
+  menu_data.dart       # categories + danh sách món
+  widgets.dart         # ProductEmoji, QuantityStepper
+  screens/
+    menu_screen.dart   # Màn hình menu: banner, lọc danh mục, thẻ món, thanh giỏ hàng
+    cart_screen.dart   # Màn hình giỏ hàng: danh sách, tổng tiền, phí giao 15.000đ
+test/widget_test.dart  # Test formatPrice + luồng thêm món → giỏ hàng
+docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
+```
+
+## 4. Lệnh thường dùng
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter emulators                                   # liệt kê máy ảo
+flutter emulators --launch Medium_Phone_API_37.0    # bật máy ảo Android
+flutter emulators --launch apple_ios_simulator      # bật máy ảo iOS
+flutter run -d emulator-5554                        # chạy trên Android
+flutter run -d "iPhone 17"                          # chạy trên iPhone 17
+```
+
+## 5. Môi trường (máy của người dùng)
+
+- Flutter 3.50.1 (stable), Dart SDK ^3.14.0, macOS (Apple Silicon).
+- Máy ảo Android: `Medium_Phone_API_37.0` (id thiết bị khi chạy: `emulator-5554`).
+- Máy ảo iOS: iPhone 17 (iOS 27.2) và nhiều máy khác (`xcrun simctl list devices`).
+- `adb` không nằm trong PATH; đường dẫn đầy đủ: `~/Library/Android/sdk/platform-tools/adb`.
+- Mở cửa sổ Simulator: `open "$(xcode-select -p)/Applications/Simulator.app"`.
+
+## 6. Git
+
+- Nhánh chính: `main`. Remote: GitHub (SSH, tài khoản `tuannguyen20198`).
+- Commit message tiếng Việt, ngắn gọn, bắt đầu bằng loại: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
+- Không commit `build/`, `.dart_tool/`, file bí mật (`.env`, keystore, `key.properties`).

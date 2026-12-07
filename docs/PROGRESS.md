@@ -1,0 +1,37 @@
+# Tiến độ dự án coffee_shop (Nhà Cà Phê)
+
+> Cập nhật file này **sau mỗi bước**. Đây là nguồn sự thật duy nhất về việc đã làm / đang làm / sắp làm.
+
+## Trạng thái hiện tại
+
+- **Đang ở:** Bước 1 đã xong (app MVP chạy được trên iOS + Android, đã đưa lên Git).
+- **Bước tiếp theo:** Bước 2 — sửa cảnh báo `flutter analyze` (xem bên dưới).
+- **Đang làm dở:** không có.
+
+## Ứng dụng hiện có
+
+App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
+- **Màn hình Menu** (`lib/screens/menu_screen.dart`): banner, lọc theo danh mục (Tất cả / Cà phê / Trà / Bánh), thẻ món có emoji + mô tả + giá, nút thêm/bớt số lượng, thanh giỏ hàng ở dưới ("N món • tổng tiền").
+- **Màn hình Giỏ hàng** (`lib/screens/cart_screen.dart`): danh sách món, tăng/giảm/xoá, tạm tính, phí giao hàng 15.000đ, tổng cộng; trạng thái giỏ trống.
+- **Menu** 9 món: Cà phê sữa đá 29k, Cà phê đen 25k, Bạc xỉu 32k, Cà phê muối 35k, Latte 45k, Trà đào cam sả 39k, Matcha latte 42k, Bánh sừng bò 28k, Tiramisu 45k.
+- **Test**: 2 test (formatPrice, luồng thêm món → giỏ hàng → tổng tiền) — đều pass.
+
+## Kế hoạch (làm lần lượt, không nhảy bước)
+
+- [x] **Bước 1** — App MVP: menu + giỏ hàng, chạy trên máy ảo iOS & Android, đưa lên Git, viết CLAUDE.md + PROGRESS.md.
+- [ ] **Bước 2** — Sửa 5 cảnh báo `flutter analyze`: `package:flutter/material.dart` đã bị deprecated, chuyển sang `package:material_ui/material_ui.dart` (đã có trong pubspec). Kiểm tra lại test + chạy app.
+- [ ] **Bước 3** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+
+## Vấn đề đang mở
+
+- `flutter analyze`: 5 info `deprecated_member_use` (import `material.dart`) — sẽ xử lý ở Bước 2.
+- README.md vẫn là mẫu mặc định của Flutter.
+
+## Nhật ký
+
+| Ngày | Việc đã làm | Kết quả kiểm tra |
+|---|---|---|
+| 2026-11-27 | Kiểm tra máy ảo: có Android `Medium_Phone_API_37.0` và iOS (iPhone 17, 18 Pro, iPad…) | — |
+| 2026-11-27 | Chạy app trên iPhone 17 (iOS 27.2) | Build Xcode OK, app chạy |
+| 2026-11-27 | Chạy app trên Android `emulator-5554` (Flutter tự cài Android SDK Platform 36) | Build Gradle OK (~3 phút lần đầu), app chạy |
+| 2026-12-07 | `git init`, viết CLAUDE.md (quy tắc) + docs/PROGRESS.md (tiến độ), commit & push lên GitHub | `flutter test`: 2/2 pass; `flutter analyze`: 5 info, 0 error |
