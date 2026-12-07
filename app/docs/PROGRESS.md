@@ -4,7 +4,7 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1, 3, 4, 5 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
+- **Đang ở:** Bước 1, 3–9 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
 - **Bước tiếp theo:** Bước 2 — sửa cảnh báo `flutter analyze` (xem bên dưới).
 - **Đang làm dở:** không có.
 
@@ -28,10 +28,10 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [x] **Bước 3** — Dự án riêng `app/` (package `caphe_go`): màn giới thiệu quán "CàPhê Go" gói trong một file `app/lib/main.dart` (AppBar 2 dòng, banner #C2410C giờ mở cửa + địa chỉ, lưới 2 cột 4 món với ảnh là khối màu bo góc, List hằng `menuItems`), không gói ngoài, không ảnh mạng, xem tốt ở 360 px.
 - [x] **Bước 4** — Nút "Đặt trước" trên mỗi thẻ món → bottom sheet (tên món, họ tên, số điện thoại, giờ lấy); kiểm tra: họ tên ≥ 2 từ, SĐT đúng 10 số bắt đầu bằng 0, giờ lấy ≥ hiện tại + 10 phút; sai hiện errorText đỏ dưới ô, đúng đóng sheet + SnackBar 3 giây. Tất cả trong `lib/main.dart`.
 - [x] **Bước 5** — Nút − / + chọn số lượng trên mỗi thẻ (0–99, nút mờ khi chạm giới hạn); bảng Đặt trước mang theo số lượng + thành tiền (chưa chọn thì tính 1 phần), đặt xong số về 0; dòng tổng "Tổng: N món · tiền" ở cuối màn khi có món.
-- [x] **Bước 6** — Khung thư mục ở gốc repo: `api/` (src, db/migrations, db/seeds, tests), `docs/` (dac-ta, adr, ban-giao), `.claude/` (commands, skills, agents) — mỗi thư mục có `.gitkeep`; `README.md` gốc (1 dòng/thư mục); `.gitignore` gốc chặn bí mật + file build. _Chưa commit (người dùng xem trước)._
-- [ ] **Bước 7** — `.claude/settings.json` (quyền cho Claude: tự chạy / phải hỏi / chặn đọc).
-- [ ] **Bước 8** — App: `theme.dart`, `config.dart`, gọi GET /health hiện ở chân màn; Server `api/` Node + Express (cần trình kế hoạch trước).
-- [ ] **Bước 9** — Chạy `npm run dev` trong terminal riêng, chỉnh `apiBaseUrl` theo thiết bị.
+- [x] **Bước 6** — Khung thư mục ở gốc repo: `api/` (src, db/migrations, db/seeds, tests), `docs/` (dac-ta, adr, ban-giao), `.claude/` (commands, skills, agents) — mỗi thư mục có `.gitkeep`; `README.md` gốc (1 dòng/thư mục); `.gitignore` gốc chặn bí mật + file build. Commit `83061e8`.
+- [x] **Bước 7** — `.claude/settings.json` (16 tự chạy / 14 phải hỏi / 4 chặn đọc) + giải thích từng dòng ở `docs/adr/0001-quyen-cho-claude-code.md`.
+- [x] **Bước 8** — App: `lib/theme.dart` (màu chủ #C2410C), `lib/config.dart` (`apiBaseUrl` mặc định `http://10.0.2.2:3000/api/v1`), gói `http`, gọi GET /health khi mở app → chân màn xanh "Máy chủ trả về: ok" / đỏ "Chưa kết nối được máy chủ" + Thử lại; Android debug cho phép http. Server `api/`: Express `src/server.js`, cổng 3000 (PORT), `npm run dev`, `.env.example`, 2 test.
+- [x] **Bước 9** — `npm run dev` chạy trong cửa sổ Terminal riêng (đang mở). Thiết bị chưa được người dùng ghi rõ → giữ mặc định máy ảo Android.
 - [ ] **Bước 10** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
@@ -40,7 +40,9 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - Sau khi gộp, `lib/main.dart` và test cũ của app Nhà Cà Phê bị thay bằng bản CàPhê Go (quy tắc: trùng thì giữ bản trong `app/`). Màn Menu/Giỏ hàng vẫn còn nhưng chưa được mở từ `main.dart` và chưa có test — bản cũ xem ở commit `6023d57`.
 - `android/.../kotlin/com/example/coffee_shop/MainActivity.kt` (từ dự án gốc) thừa, không được dùng (app dùng `com.caphego.caphe_go`).
 - `macos/`, `web/` lấy từ dự án gốc, cấu hình vẫn mang tên `coffee_shop`.
-- README.md vẫn là mẫu mặc định của Flutter.
+- `app/README.md` vẫn là mẫu mặc định của Flutter (README gốc repo đã có).
+- Thiết bị chạy app chưa rõ (mẫu yêu cầu việc 4 còn chỗ trống) — `apiBaseUrl` đang để mặc định máy ảo Android; iOS/điện thoại thật cần đổi (xem nhật ký mục 11).
+- Bản release Android chưa có quyền INTERNET và chưa có địa chỉ https — chỉ bản debug gọi được server.
 - Đơn đặt trước chưa được lưu hay gửi đi đâu (chỉ hiện SnackBar). Số lượng đang chọn mất khi tắt app. Dòng tổng chỉ để xem, chưa có nút đặt cả giỏ. Ô giờ lấy chưa chặn ngoài giờ mở cửa (7:00–22:00). Hộp chọn giờ hiển thị tiếng Anh một phần (chưa bật flutter_localizations).
 - Máy ảo Android bị yêu cầu tắt khoảng 30 giây sau khi bật (2026-12-07), chưa rõ nguyên nhân; iPhone 17 không có cửa sổ vì Xcode 27.2 không còn Simulator.app (có DeviceHub.app).
 
@@ -57,3 +59,6 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-07 | Bước 4: nút Đặt trước + bottom sheet kiểm tra họ tên/SĐT/giờ lấy, SnackBar 3 giây; thêm 5 test | `flutter analyze`: 3 info cũ (Bước 2), 0 error/warning mới; `flutter test` 8/8 pass; chạy trên iPhone 17 OK (thẻ có nút) |
 | 2026-12-07 | Bước 5: nút − / + chọn số lượng (0–99), nối số lượng vào bảng Đặt trước (đặt xong về 0), dòng tổng cuối màn; thêm 3 test | `flutter analyze`: 3 info cũ (Bước 2), 0 lỗi/cảnh báo mới; `flutter test` 11/11 pass; chạy trên iPhone 17 OK (thẻ có hàng − 0 +) |
 | 2026-12-07 | Bước 6: tạo khung thư mục api/, docs/, .claude/ (có .gitkeep), README.md và .gitignore ở gốc | Thử `git check-ignore`: chặn đúng .claude/settings.local.json, api/.env, .env, *.jks, key.properties, build/, .dart_tool/, node_modules/; không chặn api/.env.example, README.md. Chưa commit |
+| 2026-12-07 | Bước 7: `.claude/settings.json` + ADR 0001 | `jq` đọc được (16/14/4 quy tắc); settings.json được Git theo dõi, settings.local.json bị chặn |
+| 2026-12-07 | Bước 8: theme.dart, config.dart, /health ở chân màn, Android debug cleartext; server Express | `flutter analyze` 3 info cũ; `flutter test` 18/18 pass; `npm install` 0 lỗ hổng; `npm test` 2/2 pass; manifest gộp: debug có `usesCleartextTraffic=true`, release không |
+| 2026-12-07 | Bước 9: `npm run dev` trong Terminal riêng | `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`; server nghe `*:3000` |

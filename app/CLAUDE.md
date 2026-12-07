@@ -32,13 +32,15 @@ File này được Claude đọc tự động mỗi phiên. Mọi người (và 
 
 ## 3. Cấu trúc dự án
 
-Toàn bộ dự án Flutter nằm trong thư mục `app/` của repo (gốc repo chỉ còn `.git` và `app/`). Mọi lệnh `flutter ...` chạy trong `app/`.
+Dự án Flutter nằm trong `app/` (mọi lệnh `flutter ...` chạy trong `app/`). Server Node + Express nằm trong `api/` ở gốc repo (mọi lệnh `npm ...` chạy trong `api/`). Gốc repo còn có `docs/` (dac-ta, adr, ban-giao), `.claude/settings.json` (quyền cho Claude — giải thích ở `docs/adr/0001-quyen-cho-claude-code.md`), `README.md`, `.gitignore`.
 
 ```
 app/
   pubspec.yaml         # package caphe_go
   lib/
-    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, chọn số lượng − / +, dòng tổng, nút Đặt trước + bottom sheet), gói trong 1 file
+    theme.dart         # brandColor #C2410C + buildAppTheme()
+    config.dart        # apiBaseUrl (mặc định http://10.0.2.2:3000/api/v1), apiTimeout
+    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, chọn số lượng − / +, dòng tổng, nút Đặt trước + bottom sheet, dòng trạng thái máy chủ GET /health)
     models.dart        # (từ app Nhà Cà Phê) Product, CartItem, Cart, formatPrice
     menu_data.dart     # (từ app Nhà Cà Phê) categories + danh sách món
     widgets.dart       # (từ app Nhà Cà Phê) ProductEmoji, QuantityStepper
@@ -61,7 +63,9 @@ flutter emulators                                   # liệt kê máy ảo
 flutter emulators --launch Medium_Phone_API_37.0    # bật máy ảo Android
 flutter emulators --launch apple_ios_simulator      # bật máy ảo iOS
 flutter run -d emulator-5554                        # chạy trên Android
-flutter run -d "iPhone 17"                          # chạy trên iPhone 17
+flutter run -d "iPhone 17" --dart-define=API_BASE_URL=http://localhost:3000/api/v1   # iPhone 17 (máy ảo iOS)
+cd ../api && npm run dev                            # bật server (cổng 3000)
+npm test                                            # test server
 ```
 
 ## 5. Môi trường (máy của người dùng)
