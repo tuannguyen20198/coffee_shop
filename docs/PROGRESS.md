@@ -4,7 +4,7 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1 đã xong (app MVP chạy được trên iOS + Android, đã đưa lên Git).
+- **Đang ở:** Bước 1 và Bước 3 đã xong (Bước 3 làm trước theo yêu cầu người dùng).
 - **Bước tiếp theo:** Bước 2 — sửa cảnh báo `flutter analyze` (xem bên dưới).
 - **Đang làm dở:** không có.
 
@@ -20,7 +20,8 @@ App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
 
 - [x] **Bước 1** — App MVP: menu + giỏ hàng, chạy trên máy ảo iOS & Android, đưa lên Git, viết CLAUDE.md + PROGRESS.md.
 - [ ] **Bước 2** — Sửa 5 cảnh báo `flutter analyze`: `package:flutter/material.dart` đã bị deprecated, chuyển sang `package:material_ui/material_ui.dart` (đã có trong pubspec). Kiểm tra lại test + chạy app.
-- [ ] **Bước 3** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+- [x] **Bước 3** — Dự án riêng `app/` (package `caphe_go`): màn giới thiệu quán "CàPhê Go" gói trong một file `app/lib/main.dart` (AppBar 2 dòng, banner #C2410C giờ mở cửa + địa chỉ, lưới 2 cột 4 món với ảnh là khối màu bo góc, List hằng `menuItems`), không gói ngoài, không ảnh mạng, xem tốt ở 360 px.
+- [ ] **Bước 4** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
@@ -35,3 +36,4 @@ App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
 | 2026-11-27 | Chạy app trên iPhone 17 (iOS 27.2) | Build Xcode OK, app chạy |
 | 2026-11-27 | Chạy app trên Android `emulator-5554` (Flutter tự cài Android SDK Platform 36) | Build Gradle OK (~3 phút lần đầu), app chạy |
 | 2026-12-07 | `git init`, viết CLAUDE.md (quy tắc) + docs/PROGRESS.md (tiến độ), commit & push lên GitHub | `flutter test`: 2/2 pass; `flutter analyze`: 5 info, 0 error |
+| 2026-12-07 | Bước 3: `flutter create app` (dùng sẵn `material_ui` của mẫu), viết màn giới thiệu CàPhê Go trong `app/lib/main.dart` + 3 test (formatPrice, hiển thị đủ & không tràn ở 360 px với chữ x1.0 và x1.3) | `app/`: `flutter analyze` 0 issue; `flutter test` 3/3 pass; chạy trên iPhone 17 OK |
