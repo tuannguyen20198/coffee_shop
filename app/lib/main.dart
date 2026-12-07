@@ -252,6 +252,239 @@ class MenuCard extends StatelessWidget {
                 fontWeight: FontWeight.bold,
               ),
             ),
+            // Đẩy nút xuống đáy thẻ để nút ở các thẻ cùng hàng thẳng nhau.
+            const Spacer(),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: Key('preorder_${item.id}'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: () => showPreorderSheet(context, item),
+                child: const Text(
+                  'Đặt trước',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Đặt trước: kiểm tra dữ liệu + bottom sheet
+// ---------------------------------------------------------------------------
+
+/// Giờ lấy phải cách hiện tại ít nhất bấy nhiêu phút.
+const int minLeadMinutes = 10;
+
+/// Các hàm kiểm tra: trả về null nếu hợp lệ, ngược lại trả về câu báo lỗi.
+String? validateName(String value) {
+  final words = value.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  if (words.length < 2) return 'Nhập họ tên từ hai từ trở lên';
+  return null;
+}
+
+String? validatePhone(String value) {
+  if (!RegExp(r'^0\d{9}$').hasMatch(value.trim())) {
+    return 'Số điện thoại phải có đúng 10 số, bắt đầu bằng 0';
+  }
+  return null;
+}
+
+String? validatePickupTime(TimeOfDay? time, DateTime now) {
+  if (time == null) return 'Chọn giờ lấy';
+  final pickup = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  final earliest = now.add(const Duration(minutes: minLeadMinutes));
+  if (pickup.isBefore(earliest)) {
+    return 'Giờ lấy phải sau hiện tại ít nhất $minLeadMinutes phút';
+  }
+  return null;
+}
+
+/// 8:05 -> "08:05".
+String formatTime(TimeOfDay t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// Mở bottom sheet đặt trước; gửi hợp lệ thì hiện SnackBar 3 giây.
+/// [clock] cho phép test cố định "giờ hiện tại".
+Future<void> showPreorderSheet(
+  BuildContext context,
+  MenuItem item, {
+  DateTime Function() clock = DateTime.now,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final submitted = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => PreorderSheet(item: item, clock: clock),
+  );
+  if (submitted == true) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Đã ghi nhận đơn đặt trước'),
+        duration: Duration(seconds: 3),
+      ),
+    );
+  }
+}
+
+class PreorderSheet extends StatefulWidget {
+  const PreorderSheet({
+    super.key,
+    required this.item,
+    this.clock = DateTime.now,
+  });
+
+  final MenuItem item;
+  final DateTime Function() clock;
+
+  @override
+  State<PreorderSheet> createState() => _PreorderSheetState();
+}
+
+class _PreorderSheetState extends State<PreorderSheet> {
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  TimeOfDay? _pickupTime;
+
+  /// Chỉ hiện lỗi sau khi người dùng đã bấm gửi ít nhất một lần.
+  bool _showErrors = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  String? get _nameError =>
+      _showErrors ? validateName(_nameController.text) : null;
+  String? get _phoneError =>
+      _showErrors ? validatePhone(_phoneController.text) : null;
+  String? get _timeError =>
+      _showErrors ? validatePickupTime(_pickupTime, widget.clock()) : null;
+
+  // Sau lần gửi đầu, gõ tới đâu cập nhật lỗi tới đó.
+  void _onChanged(String _) {
+    if (_showErrors) setState(() {});
+  }
+
+  Future<void> _pickTime() async {
+    final suggested = TimeOfDay.fromDateTime(
+      widget.clock().add(const Duration(minutes: minLeadMinutes + 5)),
+    );
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _pickupTime ?? suggested,
+      helpText: 'Chọn giờ lấy',
+      cancelText: 'Huỷ',
+      confirmText: 'Chọn',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked != null) setState(() => _pickupTime = picked);
+  }
+
+  void _submit() {
+    final valid =
+        validateName(_nameController.text) == null &&
+        validatePhone(_phoneController.text) == null &&
+        validatePickupTime(_pickupTime, widget.clock()) == null;
+    if (valid) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _showErrors = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardHeight),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Đặt trước',
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${widget.item.name} · ${formatPrice(widget.item.price)}',
+              key: const Key('preorder_item_name'),
+              style: textTheme.titleMedium?.copyWith(color: bannerColor),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('preorder_name'),
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              onChanged: _onChanged,
+              decoration: InputDecoration(
+                labelText: 'Họ tên',
+                border: const OutlineInputBorder(),
+                errorText: _nameError,
+                errorMaxLines: 2,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('preorder_phone'),
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.done,
+              onChanged: _onChanged,
+              decoration: InputDecoration(
+                labelText: 'Số điện thoại',
+                border: const OutlineInputBorder(),
+                errorText: _phoneError,
+                errorMaxLines: 2,
+              ),
+            ),
+            const SizedBox(height: 12),
+            InkWell(
+              key: const Key('preorder_time'),
+              onTap: _pickTime,
+              borderRadius: BorderRadius.circular(4),
+              child: InputDecorator(
+                isEmpty: _pickupTime == null,
+                decoration: InputDecoration(
+                  labelText: 'Giờ lấy',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: const Icon(Icons.schedule),
+                  errorText: _timeError,
+                  errorMaxLines: 2,
+                ),
+                child: Text(
+                  _pickupTime == null ? '' : formatTime(_pickupTime!),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              key: const Key('preorder_submit'),
+              onPressed: _submit,
+              child: const Text('Gửi đơn đặt trước'),
+            ),
           ],
         ),
       ),
