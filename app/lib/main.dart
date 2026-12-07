@@ -1,11 +1,14 @@
 // Màn giới thiệu quán "CàPhê Go" — toàn bộ nằm trong một file.
 // Không dùng gói ngoài, không tải ảnh từ mạng: ảnh món là khối màu bo góc.
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
-void main() => runApp(const CaPheGoApp());
+import 'config.dart';
+import 'theme.dart';
 
-/// Màu chủ đạo của banner.
-const Color bannerColor = Color(0xFFC2410C);
+void main() => runApp(const CaPheGoApp());
 
 /// Một món trong thực đơn. Giá lưu kiểu int (đơn vị đồng).
 class MenuItem {
@@ -66,29 +69,30 @@ String formatPrice(int value) {
 }
 
 class CaPheGoApp extends StatelessWidget {
-  const CaPheGoApp({super.key, this.clock = DateTime.now});
+  const CaPheGoApp({super.key, this.clock = DateTime.now, this.httpClient});
 
   /// "Giờ hiện tại" — test có thể cố định để không phụ thuộc lúc chạy.
   final DateTime Function() clock;
+
+  /// Bộ gọi mạng — test truyền bản giả; để trống thì app tự tạo.
+  final http.Client? httpClient;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'CàPhê Go',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: bannerColor),
-      ),
-      home: IntroScreen(clock: clock),
+      theme: buildAppTheme(),
+      home: IntroScreen(clock: clock, httpClient: httpClient),
     );
   }
 }
 
 class IntroScreen extends StatefulWidget {
-  const IntroScreen({super.key, this.clock = DateTime.now});
+  const IntroScreen({super.key, this.clock = DateTime.now, this.httpClient});
 
   final DateTime Function() clock;
+  final http.Client? httpClient;
 
   @override
   State<IntroScreen> createState() => _IntroScreenState();
@@ -97,6 +101,41 @@ class IntroScreen extends StatefulWidget {
 class _IntroScreenState extends State<IntroScreen> {
   /// Số lượng đang chọn của từng món (id món -> số lượng).
   final Map<String, int> _quantities = {};
+
+  late final http.Client _client = widget.httpClient ?? http.Client();
+  ServerStatus _serverStatus = ServerStatus.checking;
+  String _serverReply = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _checkServer();
+  }
+
+  @override
+  void dispose() {
+    // Chỉ đóng bộ gọi mạng do màn hình tự tạo.
+    if (widget.httpClient == null) _client.close();
+    super.dispose();
+  }
+
+  /// Gọi GET /health rồi cập nhật dòng trạng thái ở chân màn.
+  Future<void> _checkServer() async {
+    if (_serverStatus != ServerStatus.checking) {
+      setState(() => _serverStatus = ServerStatus.checking);
+    }
+    try {
+      final reply = await fetchHealthStatus(_client);
+      if (!mounted) return;
+      setState(() {
+        _serverStatus = ServerStatus.ok;
+        _serverReply = reply;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _serverStatus = ServerStatus.failed);
+    }
+  }
 
   int _quantityOf(MenuItem item) => _quantities[item.id] ?? 0;
 
@@ -129,9 +168,18 @@ class _IntroScreenState extends State<IntroScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      bottomNavigationBar: _totalQuantity == 0
-          ? null
-          : TotalBar(quantity: _totalQuantity, total: _totalPrice),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_totalQuantity > 0)
+            TotalBar(quantity: _totalQuantity, total: _totalPrice),
+          ServerStatusBar(
+            status: _serverStatus,
+            reply: _serverReply,
+            onRetry: _checkServer,
+          ),
+        ],
+      ),
       appBar: AppBar(
         toolbarHeight: 64,
         title: Column(
@@ -191,7 +239,7 @@ class InfoBanner extends StatelessWidget {
       key: const Key('info_banner'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: bannerColor,
+        color: brandColor,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -329,7 +377,7 @@ class MenuCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: textTheme.bodyMedium?.copyWith(
-                color: bannerColor,
+                color: brandColor,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -427,6 +475,7 @@ class TotalBar extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: SafeArea(
         top: false,
+        bottom: false, // dòng máy chủ bên dưới đã chừa
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -443,11 +492,107 @@ class TotalBar extends StatelessWidget {
               Text(
                 formatPrice(total),
                 style: textTheme.titleMedium?.copyWith(
-                  color: bannerColor,
+                  color: brandColor,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kết nối máy chủ: GET /health
+// ---------------------------------------------------------------------------
+
+enum ServerStatus { checking, ok, failed }
+
+/// Gọi GET {apiBaseUrl}/health, trả về `data.status` (vd: "ok").
+/// Lỗi mạng, quá [apiTimeout], mã khác 200 hay JSON sai đều ném lỗi.
+Future<String> fetchHealthStatus(http.Client client) async {
+  final response = await client
+      .get(Uri.parse('$apiBaseUrl/health'))
+      .timeout(apiTimeout);
+  if (response.statusCode != 200) {
+    throw http.ClientException('Máy chủ trả mã ${response.statusCode}');
+  }
+  if (jsonDecode(response.body) case {
+    'data': {'status': final String status},
+  }) {
+    return status;
+  }
+  throw const FormatException('Thiếu data.status trong phản hồi');
+}
+
+/// Dòng trạng thái máy chủ ở chân màn.
+class ServerStatusBar extends StatelessWidget {
+  const ServerStatusBar({
+    super.key,
+    required this.status,
+    required this.reply,
+    required this.onRetry,
+  });
+
+  final ServerStatus status;
+  final String reply;
+  final VoidCallback onRetry;
+
+  static final Color okColor = Colors.green.shade800;
+  static final Color errorColor = Colors.red.shade700;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    final Widget content = switch (status) {
+      ServerStatus.checking => Text(
+        'Đang kết nối máy chủ…',
+        key: const Key('server_status'),
+        style: textTheme.bodyMedium,
+      ),
+      ServerStatus.ok => Text(
+        'Máy chủ trả về: $reply',
+        key: const Key('server_status'),
+        style: textTheme.bodyMedium?.copyWith(
+          color: okColor,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      ServerStatus.failed => Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Chưa kết nối được máy chủ',
+              key: const Key('server_status'),
+              style: textTheme.bodyMedium?.copyWith(
+                color: errorColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const Key('server_retry'),
+            onPressed: onRetry,
+            child: const Text('Thử lại'),
+          ),
+        ],
+      ),
+    };
+
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: ConstrainedBox(
+            // Cao bằng nhau ở mọi trạng thái để màn hình không giật.
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Align(alignment: Alignment.centerLeft, child: content),
           ),
         ),
       ),
@@ -613,7 +758,7 @@ class _PreorderSheetState extends State<PreorderSheet> {
               '${widget.item.name} × ${widget.quantity} · '
               '${formatPrice(widget.item.price * widget.quantity)}',
               key: const Key('preorder_item_name'),
-              style: textTheme.titleMedium?.copyWith(color: bannerColor),
+              style: textTheme.titleMedium?.copyWith(color: brandColor),
             ),
             const SizedBox(height: 16),
             TextField(

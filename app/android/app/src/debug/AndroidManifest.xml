@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Chỉ bản DEBUG: cho phép gọi máy chủ bằng http (không mã hoá) khi phát triển,
+         vd http://10.0.2.2:3000. File này chỉ được gộp vào bản debug, nên bản phát hành
+         (release) vẫn chặn http như mặc định của Android. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

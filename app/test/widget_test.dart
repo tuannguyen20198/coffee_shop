@@ -1,6 +1,16 @@
+import 'dart:async';
+
+import 'package:caphe_go/config.dart';
 import 'package:caphe_go/main.dart';
+import 'package:caphe_go/theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Máy chủ giả luôn trả {"data":{"status":"ok"}} — để test không gọi mạng thật.
+http.Client okServer() =>
+    MockClient((_) async => http.Response('{"data":{"status":"ok"}}', 200));
 
 void main() {
   test('formatPrice thêm dấu chấm phân cách hàng nghìn', () {
@@ -20,7 +30,7 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-        await tester.pumpWidget(const CaPheGoApp());
+        await tester.pumpWidget(CaPheGoApp(httpClient: okServer()));
 
         expect(find.text('CàPhê Go'), findsOneWidget);
         expect(find.text('Đặt trước, lấy liền'), findsOneWidget);
@@ -90,7 +100,7 @@ void main() {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const CaPheGoApp());
+    await tester.pumpWidget(CaPheGoApp(httpClient: okServer()));
     final button = find.byKey(const Key('preorder_tra_dao'));
     // Cuộn cho cả nút (nằm ở đáy thẻ) lọt hẳn vào màn hình rồi mới bấm.
     await tester.ensureVisible(button);
@@ -177,7 +187,10 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        CaPheGoApp(clock: () => DateTime(2026, 12, 7, 8, 0)),
+        CaPheGoApp(
+          httpClient: okServer(),
+          clock: () => DateTime(2026, 12, 7, 8, 0),
+        ),
       );
     }
 
@@ -293,6 +306,122 @@ void main() {
       expect(find.text('Đã ghi nhận đơn đặt trước'), findsOneWidget);
       expect(qty(tester, 'tra_dao'), '0');
       expect(find.byKey(const Key('total_bar')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Cấu hình + theme', () {
+    test('địa chỉ server mặc định, không cần cờ khi chạy', () {
+      expect(apiBaseUrl, 'http://10.0.2.2:3000/api/v1');
+    });
+
+    testWidgets('màu chủ của app là #C2410C', (tester) async {
+      await tester.pumpWidget(CaPheGoApp(httpClient: okServer()));
+      final context = tester.element(find.byType(IntroScreen));
+      expect(Theme.of(context).colorScheme.primary, const Color(0xFFC2410C));
+      expect(brandColor, const Color(0xFFC2410C));
+    });
+  });
+
+  group('Kết nối máy chủ (GET /health)', () {
+    Future<void> pumpWith(WidgetTester tester, http.Client client) async {
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(CaPheGoApp(httpClient: client));
+      await tester.pumpAndSettle();
+    }
+
+    Text statusText(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('server_status')));
+
+    testWidgets('máy chủ trả ok → chữ xanh "Máy chủ trả về: ok"', (
+      tester,
+    ) async {
+      final requested = <Uri>[];
+      await pumpWith(
+        tester,
+        MockClient((request) async {
+          requested.add(request.url);
+          return http.Response('{"data":{"status":"ok"}}', 200);
+        }),
+      );
+
+      expect(requested, [Uri.parse('http://10.0.2.2:3000/api/v1/health')]);
+      expect(statusText(tester).data, 'Máy chủ trả về: ok');
+      expect(statusText(tester).style?.color, ServerStatusBar.okColor);
+      expect(find.byKey(const Key('server_retry')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('lỗi → chữ đỏ + Thử lại; bấm Thử lại khi máy chủ đã bật → ok', (
+      tester,
+    ) async {
+      var serverUp = false;
+      await pumpWith(
+        tester,
+        MockClient((_) async {
+          if (!serverUp) throw http.ClientException('Connection refused');
+          return http.Response('{"data":{"status":"ok"}}', 200);
+        }),
+      );
+
+      expect(statusText(tester).data, 'Chưa kết nối được máy chủ');
+      expect(statusText(tester).style?.color, ServerStatusBar.errorColor);
+      expect(find.byKey(const Key('server_retry')), findsOneWidget);
+
+      serverUp = true;
+      await tester.tap(find.byKey(const Key('server_retry')));
+      await tester.pumpAndSettle();
+      expect(statusText(tester).data, 'Máy chủ trả về: ok');
+      expect(find.byKey(const Key('server_retry')), findsNothing);
+    });
+
+    testWidgets('mã 500 hoặc JSON sai → coi như chưa kết nối', (tester) async {
+      await pumpWith(
+        tester,
+        MockClient((_) async => http.Response('lỗi', 500)),
+      );
+      expect(statusText(tester).data, 'Chưa kết nối được máy chủ');
+
+      await pumpWith(
+        tester,
+        MockClient((_) async => http.Response('{"status":"ok"}', 200)),
+      );
+      expect(statusText(tester).data, 'Chưa kết nối được máy chủ');
+    });
+
+    testWidgets('máy chủ không trả lời → hết 5 giây thì báo lỗi', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        CaPheGoApp(
+          httpClient: MockClient(
+            (_) => Completer<http.Response>().future, // treo mãi
+          ),
+        ),
+      );
+      expect(statusText(tester).data, 'Đang kết nối máy chủ…');
+      await tester.pump(apiTimeout + const Duration(milliseconds: 1));
+      expect(statusText(tester).data, 'Chưa kết nối được máy chủ');
+    });
+
+    testWidgets('chân màn có cả dòng tổng lẫn dòng máy chủ, không tràn', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpWith(tester, MockClient((_) async => http.Response('', 500)));
+      final add = find.byKey(const Key('add_ca_phe_sua'));
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('total_bar')), findsOneWidget);
+      expect(find.byKey(const Key('server_retry')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
