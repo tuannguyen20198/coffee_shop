@@ -1,0 +1,13 @@
+# Cấu hình Claude riêng của từng máy
+.claude/settings.local.json
+
+# Bí mật: biến môi trường, khoá ký app Android
+api/.env
+.env
+*.jks
+key.properties
+
+# File sinh tự động khi build
+build/
+.dart_tool/
+node_modules/

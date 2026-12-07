@@ -28,7 +28,11 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [x] **Bước 3** — Dự án riêng `app/` (package `caphe_go`): màn giới thiệu quán "CàPhê Go" gói trong một file `app/lib/main.dart` (AppBar 2 dòng, banner #C2410C giờ mở cửa + địa chỉ, lưới 2 cột 4 món với ảnh là khối màu bo góc, List hằng `menuItems`), không gói ngoài, không ảnh mạng, xem tốt ở 360 px.
 - [x] **Bước 4** — Nút "Đặt trước" trên mỗi thẻ món → bottom sheet (tên món, họ tên, số điện thoại, giờ lấy); kiểm tra: họ tên ≥ 2 từ, SĐT đúng 10 số bắt đầu bằng 0, giờ lấy ≥ hiện tại + 10 phút; sai hiện errorText đỏ dưới ô, đúng đóng sheet + SnackBar 3 giây. Tất cả trong `lib/main.dart`.
 - [x] **Bước 5** — Nút − / + chọn số lượng trên mỗi thẻ (0–99, nút mờ khi chạm giới hạn); bảng Đặt trước mang theo số lượng + thành tiền (chưa chọn thì tính 1 phần), đặt xong số về 0; dòng tổng "Tổng: N món · tiền" ở cuối màn khi có món.
-- [ ] **Bước 6** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+- [x] **Bước 6** — Khung thư mục ở gốc repo: `api/` (src, db/migrations, db/seeds, tests), `docs/` (dac-ta, adr, ban-giao), `.claude/` (commands, skills, agents) — mỗi thư mục có `.gitkeep`; `README.md` gốc (1 dòng/thư mục); `.gitignore` gốc chặn bí mật + file build. _Chưa commit (người dùng xem trước)._
+- [ ] **Bước 7** — `.claude/settings.json` (quyền cho Claude: tự chạy / phải hỏi / chặn đọc).
+- [ ] **Bước 8** — App: `theme.dart`, `config.dart`, gọi GET /health hiện ở chân màn; Server `api/` Node + Express (cần trình kế hoạch trước).
+- [ ] **Bước 9** — Chạy `npm run dev` trong terminal riêng, chỉnh `apiBaseUrl` theo thiết bị.
+- [ ] **Bước 10** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
@@ -52,3 +56,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-07 | Gộp dự án gốc vào `app/`: file trùng giữ bản `app/` (main.dart, test, pubspec, android/ios...), file chưa có thì chuyển vào (lib/screens, models, menu_data, widgets, docs, CLAUDE.md, macos, web); xoá file sinh tự động ở gốc | `flutter analyze`: 3 info, 0 error; `flutter test` 3/3 pass |
 | 2026-12-07 | Bước 4: nút Đặt trước + bottom sheet kiểm tra họ tên/SĐT/giờ lấy, SnackBar 3 giây; thêm 5 test | `flutter analyze`: 3 info cũ (Bước 2), 0 error/warning mới; `flutter test` 8/8 pass; chạy trên iPhone 17 OK (thẻ có nút) |
 | 2026-12-07 | Bước 5: nút − / + chọn số lượng (0–99), nối số lượng vào bảng Đặt trước (đặt xong về 0), dòng tổng cuối màn; thêm 3 test | `flutter analyze`: 3 info cũ (Bước 2), 0 lỗi/cảnh báo mới; `flutter test` 11/11 pass; chạy trên iPhone 17 OK (thẻ có hàng − 0 +) |
+| 2026-12-07 | Bước 6: tạo khung thư mục api/, docs/, .claude/ (có .gitkeep), README.md và .gitignore ở gốc | Thử `git check-ignore`: chặn đúng .claude/settings.local.json, api/.env, .env, *.jks, key.properties, build/, .dart_tool/, node_modules/; không chặn api/.env.example, README.md. Chưa commit |
