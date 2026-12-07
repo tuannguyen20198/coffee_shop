@@ -1,4 +1,4 @@
-# Tiến độ dự án coffee_shop (Nhà Cà Phê)
+# Tiến độ dự án coffee_shop (CàPhê Go)
 
 > Cập nhật file này **sau mỗi bước**. Đây là nguồn sự thật duy nhất về việc đã làm / đang làm / sắp làm.
 
@@ -10,11 +10,15 @@
 
 ## Ứng dụng hiện có
 
-App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
-- **Màn hình Menu** (`lib/screens/menu_screen.dart`): banner, lọc theo danh mục (Tất cả / Cà phê / Trà / Bánh), thẻ món có emoji + mô tả + giá, nút thêm/bớt số lượng, thanh giỏ hàng ở dưới ("N món • tổng tiền").
-- **Màn hình Giỏ hàng** (`lib/screens/cart_screen.dart`): danh sách món, tăng/giảm/xoá, tạm tính, phí giao hàng 15.000đ, tổng cộng; trạng thái giỏ trống.
-- **Menu** 9 món: Cà phê sữa đá 29k, Cà phê đen 25k, Bạc xỉu 32k, Cà phê muối 35k, Latte 45k, Trà đào cam sả 39k, Matcha latte 42k, Bánh sừng bò 28k, Tiramisu 45k.
-- **Test**: 2 test (formatPrice, luồng thêm món → giỏ hàng → tổng tiền) — đều pass.
+App **CàPhê Go** (`lib/main.dart`, mở khi chạy app):
+- AppBar "CàPhê Go" / "Đặt trước, lấy liền"; banner cam `#C2410C` (giờ mở cửa 7:00 – 22:00, địa chỉ tạm).
+- Lưới 2 cột 4 món (Cà phê sữa 29k, Bạc xỉu 32k, Trà đào 35k, Bánh mì 27k), ảnh là khối màu bo góc.
+- Nút **Đặt trước** trên mỗi thẻ → bottom sheet nhập họ tên, SĐT, giờ lấy; có kiểm tra, báo lỗi đỏ dưới ô, gửi đúng hiện SnackBar 3 giây.
+- **Test**: 8 test — đều pass.
+
+Code cũ của app **Nhà Cà Phê** vẫn còn trong `lib/` (`screens/menu_screen.dart`, `screens/cart_screen.dart`, `models.dart`, `menu_data.dart`, `widgets.dart`: menu 9 món, lọc danh mục, giỏ hàng, phí giao 15.000đ) nhưng **chưa được `main.dart` mở** và chưa có test.
+
+Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_KY_2026-12-07.md).
 
 ## Kế hoạch (làm lần lượt, không nhảy bước)
 
@@ -31,7 +35,6 @@ App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
 - `android/.../kotlin/com/example/coffee_shop/MainActivity.kt` (từ dự án gốc) thừa, không được dùng (app dùng `com.caphego.caphe_go`).
 - `macos/`, `web/` lấy từ dự án gốc, cấu hình vẫn mang tên `coffee_shop`.
 - README.md vẫn là mẫu mặc định của Flutter.
-
 - Đơn đặt trước chưa được lưu hay gửi đi đâu (chỉ hiện SnackBar). Ô giờ lấy chưa chặn ngoài giờ mở cửa (7:00–22:00). Hộp chọn giờ hiển thị tiếng Anh một phần (chưa bật flutter_localizations).
 - Máy ảo Android bị yêu cầu tắt khoảng 30 giây sau khi bật (2026-12-07), chưa rõ nguyên nhân; iPhone 17 không có cửa sổ vì Xcode 27.2 không còn Simulator.app (có DeviceHub.app).
 

@@ -38,15 +38,16 @@ Toàn bộ dự án Flutter nằm trong thư mục `app/` của repo (gốc repo
 app/
   pubspec.yaml         # package caphe_go
   lib/
-    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món), gói trong 1 file
+    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, nút Đặt trước + bottom sheet), gói trong 1 file
     models.dart        # (từ app Nhà Cà Phê) Product, CartItem, Cart, formatPrice
     menu_data.dart     # (từ app Nhà Cà Phê) categories + danh sách món
     widgets.dart       # (từ app Nhà Cà Phê) ProductEmoji, QuantityStepper
     screens/
       menu_screen.dart # (từ app Nhà Cà Phê) menu, lọc danh mục, thanh giỏ hàng — hiện chưa được main.dart mở
       cart_screen.dart # (từ app Nhà Cà Phê) giỏ hàng, phí giao 15.000đ — hiện chưa được main.dart mở
-  test/widget_test.dart  # Test formatPrice + màn giới thiệu ở 360 px
+  test/widget_test.dart  # Test formatPrice, màn giới thiệu ở 360 px, kiểm tra & luồng đặt trước
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
+  docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```
 
 ## 4. Lệnh thường dùng
@@ -69,7 +70,8 @@ flutter run -d "iPhone 17"                          # chạy trên iPhone 17
 - Máy ảo Android: `Medium_Phone_API_37.0` (id thiết bị khi chạy: `emulator-5554`).
 - Máy ảo iOS: iPhone 17 (iOS 27.2) và nhiều máy khác (`xcrun simctl list devices`).
 - `adb` không nằm trong PATH; đường dẫn đầy đủ: `~/Library/Android/sdk/platform-tools/adb`.
-- Mở cửa sổ Simulator: `open "$(xcode-select -p)/Applications/Simulator.app"`.
+- Xcode 27.2 **không còn Simulator.app** (lệnh `open -a Simulator` báo không tìm thấy) → máy ảo iOS chạy ngầm, không có cửa sổ. Thử `open /Applications/Xcode.app/Contents/Applications/DeviceHub.app` (chưa xác nhận hiện được máy ảo). Chụp màn hình máy ảo iOS: `xcrun simctl io booted screenshot <file>.png`.
+- Máy ảo Android: bật bằng `nohup ~/Library/Android/sdk/emulator/emulator -avd Medium_Phone_API_37.0 &` (07/12/2026 máy ảo bị tắt sau ~30 giây, chưa rõ nguyên nhân).
 
 ## 6. Git
 
