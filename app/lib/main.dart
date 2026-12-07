@@ -50,6 +50,9 @@ const List<MenuItem> menuItems = [
   ),
 ];
 
+/// Số lượng chọn tối đa cho mỗi món.
+const int maxQuantity = 99;
+
 /// Định dạng giá: 29000 -> "29.000đ".
 String formatPrice(int value) {
   final digits = value.toString();
@@ -63,7 +66,10 @@ String formatPrice(int value) {
 }
 
 class CaPheGoApp extends StatelessWidget {
-  const CaPheGoApp({super.key});
+  const CaPheGoApp({super.key, this.clock = DateTime.now});
+
+  /// "Giờ hiện tại" — test có thể cố định để không phụ thuộc lúc chạy.
+  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context) {
@@ -74,19 +80,58 @@ class CaPheGoApp extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: bannerColor),
       ),
-      home: const IntroScreen(),
+      home: IntroScreen(clock: clock),
     );
   }
 }
 
-class IntroScreen extends StatelessWidget {
-  const IntroScreen({super.key});
+class IntroScreen extends StatefulWidget {
+  const IntroScreen({super.key, this.clock = DateTime.now});
+
+  final DateTime Function() clock;
+
+  @override
+  State<IntroScreen> createState() => _IntroScreenState();
+}
+
+class _IntroScreenState extends State<IntroScreen> {
+  /// Số lượng đang chọn của từng món (id món -> số lượng).
+  final Map<String, int> _quantities = {};
+
+  int _quantityOf(MenuItem item) => _quantities[item.id] ?? 0;
+
+  int get _totalQuantity => _quantities.values.fold(0, (sum, q) => sum + q);
+
+  int get _totalPrice =>
+      menuItems.fold(0, (sum, item) => sum + item.price * _quantityOf(item));
+
+  void _changeQuantity(MenuItem item, int delta) {
+    setState(() {
+      _quantities[item.id] = (_quantityOf(item) + delta).clamp(0, maxQuantity);
+    });
+  }
+
+  /// Mở bảng đặt trước với số lượng đang chọn (chưa chọn thì tính 1 phần).
+  /// Đặt thành công thì số lượng món đó về 0.
+  Future<void> _preorder(MenuItem item) async {
+    final selected = _quantityOf(item);
+    final ok = await showPreorderSheet(
+      context,
+      item,
+      quantity: selected == 0 ? 1 : selected,
+      clock: widget.clock,
+    );
+    if (ok && mounted) setState(() => _quantities[item.id] = 0);
+  }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      bottomNavigationBar: _totalQuantity == 0
+          ? null
+          : TotalBar(quantity: _totalQuantity, total: _totalPrice),
       appBar: AppBar(
         toolbarHeight: 64,
         title: Column(
@@ -120,7 +165,13 @@ class IntroScreen extends StatelessWidget {
             style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          const MenuGrid(items: menuItems),
+          MenuGrid(
+            items: menuItems,
+            quantityOf: _quantityOf,
+            onAdd: (item) => _changeQuantity(item, 1),
+            onRemove: (item) => _changeQuantity(item, -1),
+            onPreorder: _preorder,
+          ),
         ],
       ),
     );
@@ -174,9 +225,28 @@ class InfoBanner extends StatelessWidget {
 /// Lưới hai cột. Ghép từng cặp món thành một hàng để chiều cao thẻ
 /// co giãn theo nội dung (không tràn khi chữ to hoặc màn hẹp 360 px).
 class MenuGrid extends StatelessWidget {
-  const MenuGrid({super.key, required this.items});
+  const MenuGrid({
+    super.key,
+    required this.items,
+    required this.quantityOf,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onPreorder,
+  });
 
   final List<MenuItem> items;
+  final int Function(MenuItem item) quantityOf;
+  final void Function(MenuItem item) onAdd;
+  final void Function(MenuItem item) onRemove;
+  final void Function(MenuItem item) onPreorder;
+
+  Widget _card(MenuItem item) => MenuCard(
+    item: item,
+    quantity: quantityOf(item),
+    onAdd: () => onAdd(item),
+    onRemove: () => onRemove(item),
+    onPreorder: () => onPreorder(item),
+  );
 
   static const double spacing = 12;
 
@@ -190,11 +260,11 @@ class MenuGrid extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: MenuCard(item: items[i])),
+              Expanded(child: _card(items[i])),
               const SizedBox(width: spacing),
               Expanded(
                 child: i + 1 < items.length
-                    ? MenuCard(item: items[i + 1])
+                    ? _card(items[i + 1])
                     : const SizedBox.shrink(),
               ),
             ],
@@ -206,11 +276,22 @@ class MenuGrid extends StatelessWidget {
   }
 }
 
-/// Thẻ món: khối màu bo góc làm ảnh, tên và giá.
+/// Thẻ món: khối màu bo góc làm ảnh, tên, giá, chọn số lượng, nút Đặt trước.
 class MenuCard extends StatelessWidget {
-  const MenuCard({super.key, required this.item});
+  const MenuCard({
+    super.key,
+    required this.item,
+    required this.quantity,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onPreorder,
+  });
 
   final MenuItem item;
+  final int quantity;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+  final VoidCallback onPreorder;
 
   @override
   Widget build(BuildContext context) {
@@ -255,6 +336,13 @@ class MenuCard extends StatelessWidget {
             // Đẩy nút xuống đáy thẻ để nút ở các thẻ cùng hàng thẳng nhau.
             const Spacer(),
             const SizedBox(height: 8),
+            QuantitySelector(
+              itemId: item.id,
+              quantity: quantity,
+              onAdd: onAdd,
+              onRemove: onRemove,
+            ),
+            const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -262,7 +350,7 @@ class MenuCard extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                onPressed: () => showPreorderSheet(context, item),
+                onPressed: onPreorder,
                 child: const Text(
                   'Đặt trước',
                   maxLines: 1,
@@ -271,6 +359,96 @@ class MenuCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hàng "−  số  +" để chọn số lượng; nút tự mờ khi chạm giới hạn 0 hoặc 99.
+class QuantitySelector extends StatelessWidget {
+  const QuantitySelector({
+    super.key,
+    required this.itemId,
+    required this.quantity,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final String itemId;
+  final int quantity;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton.outlined(
+          key: Key('remove_$itemId'),
+          tooltip: 'Bớt một',
+          onPressed: quantity > 0 ? onRemove : null,
+          icon: const Icon(Icons.remove),
+        ),
+        Expanded(
+          child: Text(
+            '$quantity',
+            key: Key('qty_$itemId'),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+        ),
+        IconButton.filledTonal(
+          key: Key('add_$itemId'),
+          tooltip: 'Thêm một',
+          onPressed: quantity < maxQuantity ? onAdd : null,
+          icon: const Icon(Icons.add),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dòng tổng ở cuối màn: tổng số món đang chọn và thành tiền.
+class TotalBar extends StatelessWidget {
+  const TotalBar({super.key, required this.quantity, required this.total});
+
+  final int quantity;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      key: const Key('total_bar'),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Tổng: $quantity món',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                formatPrice(total),
+                style: textTheme.titleMedium?.copyWith(
+                  color: bannerColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -312,11 +490,12 @@ String? validatePickupTime(TimeOfDay? time, DateTime now) {
 String formatTime(TimeOfDay t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-/// Mở bottom sheet đặt trước; gửi hợp lệ thì hiện SnackBar 3 giây.
-/// [clock] cho phép test cố định "giờ hiện tại".
-Future<void> showPreorderSheet(
+/// Mở bottom sheet đặt trước [quantity] phần [item]; gửi hợp lệ thì hiện
+/// SnackBar 3 giây và trả về true. [clock] cho phép test cố định "giờ hiện tại".
+Future<bool> showPreorderSheet(
   BuildContext context,
   MenuItem item, {
+  int quantity = 1,
   DateTime Function() clock = DateTime.now,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -325,7 +504,7 @@ Future<void> showPreorderSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => PreorderSheet(item: item, clock: clock),
+    builder: (_) => PreorderSheet(item: item, quantity: quantity, clock: clock),
   );
   if (submitted == true) {
     messenger.showSnackBar(
@@ -335,16 +514,19 @@ Future<void> showPreorderSheet(
       ),
     );
   }
+  return submitted == true;
 }
 
 class PreorderSheet extends StatefulWidget {
   const PreorderSheet({
     super.key,
     required this.item,
+    this.quantity = 1,
     this.clock = DateTime.now,
   });
 
   final MenuItem item;
+  final int quantity;
   final DateTime Function() clock;
 
   @override
@@ -428,7 +610,8 @@ class _PreorderSheetState extends State<PreorderSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${widget.item.name} · ${formatPrice(widget.item.price)}',
+              '${widget.item.name} × ${widget.quantity} · '
+              '${formatPrice(widget.item.price * widget.quantity)}',
               key: const Key('preorder_item_name'),
               style: textTheme.titleMedium?.copyWith(color: bannerColor),
             ),

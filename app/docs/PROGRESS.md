@@ -4,7 +4,7 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1, 3, 4 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
+- **Đang ở:** Bước 1, 3, 4, 5 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
 - **Bước tiếp theo:** Bước 2 — sửa cảnh báo `flutter analyze` (xem bên dưới).
 - **Đang làm dở:** không có.
 
@@ -13,8 +13,9 @@
 App **CàPhê Go** (`lib/main.dart`, mở khi chạy app):
 - AppBar "CàPhê Go" / "Đặt trước, lấy liền"; banner cam `#C2410C` (giờ mở cửa 7:00 – 22:00, địa chỉ tạm).
 - Lưới 2 cột 4 món (Cà phê sữa 29k, Bạc xỉu 32k, Trà đào 35k, Bánh mì 27k), ảnh là khối màu bo góc.
-- Nút **Đặt trước** trên mỗi thẻ → bottom sheet nhập họ tên, SĐT, giờ lấy; có kiểm tra, báo lỗi đỏ dưới ô, gửi đúng hiện SnackBar 3 giây.
-- **Test**: 8 test — đều pass.
+- Hàng **− số +** trên mỗi thẻ để chọn số lượng (0–99); dòng **tổng** ở cuối màn khi đã chọn món.
+- Nút **Đặt trước** trên mỗi thẻ → bottom sheet (món × số lượng · thành tiền, họ tên, SĐT, giờ lấy); có kiểm tra, báo lỗi đỏ dưới ô, gửi đúng hiện SnackBar 3 giây và đưa số lượng món đó về 0.
+- **Test**: 11 test — đều pass.
 
 Code cũ của app **Nhà Cà Phê** vẫn còn trong `lib/` (`screens/menu_screen.dart`, `screens/cart_screen.dart`, `models.dart`, `menu_data.dart`, `widgets.dart`: menu 9 món, lọc danh mục, giỏ hàng, phí giao 15.000đ) nhưng **chưa được `main.dart` mở** và chưa có test.
 
@@ -26,7 +27,8 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [ ] **Bước 2** — Sửa cảnh báo (nay còn 3: `cart_screen.dart`, `menu_screen.dart`, `widgets.dart`) `flutter analyze`: `package:flutter/material.dart` đã bị deprecated, chuyển sang `package:material_ui/material_ui.dart` (đã có trong pubspec). Kiểm tra lại test + chạy app.
 - [x] **Bước 3** — Dự án riêng `app/` (package `caphe_go`): màn giới thiệu quán "CàPhê Go" gói trong một file `app/lib/main.dart` (AppBar 2 dòng, banner #C2410C giờ mở cửa + địa chỉ, lưới 2 cột 4 món với ảnh là khối màu bo góc, List hằng `menuItems`), không gói ngoài, không ảnh mạng, xem tốt ở 360 px.
 - [x] **Bước 4** — Nút "Đặt trước" trên mỗi thẻ món → bottom sheet (tên món, họ tên, số điện thoại, giờ lấy); kiểm tra: họ tên ≥ 2 từ, SĐT đúng 10 số bắt đầu bằng 0, giờ lấy ≥ hiện tại + 10 phút; sai hiện errorText đỏ dưới ô, đúng đóng sheet + SnackBar 3 giây. Tất cả trong `lib/main.dart`.
-- [ ] **Bước 5** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+- [x] **Bước 5** — Nút − / + chọn số lượng trên mỗi thẻ (0–99, nút mờ khi chạm giới hạn); bảng Đặt trước mang theo số lượng + thành tiền (chưa chọn thì tính 1 phần), đặt xong số về 0; dòng tổng "Tổng: N món · tiền" ở cuối màn khi có món.
+- [ ] **Bước 6** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
@@ -35,7 +37,7 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - `android/.../kotlin/com/example/coffee_shop/MainActivity.kt` (từ dự án gốc) thừa, không được dùng (app dùng `com.caphego.caphe_go`).
 - `macos/`, `web/` lấy từ dự án gốc, cấu hình vẫn mang tên `coffee_shop`.
 - README.md vẫn là mẫu mặc định của Flutter.
-- Đơn đặt trước chưa được lưu hay gửi đi đâu (chỉ hiện SnackBar). Ô giờ lấy chưa chặn ngoài giờ mở cửa (7:00–22:00). Hộp chọn giờ hiển thị tiếng Anh một phần (chưa bật flutter_localizations).
+- Đơn đặt trước chưa được lưu hay gửi đi đâu (chỉ hiện SnackBar). Số lượng đang chọn mất khi tắt app. Dòng tổng chỉ để xem, chưa có nút đặt cả giỏ. Ô giờ lấy chưa chặn ngoài giờ mở cửa (7:00–22:00). Hộp chọn giờ hiển thị tiếng Anh một phần (chưa bật flutter_localizations).
 - Máy ảo Android bị yêu cầu tắt khoảng 30 giây sau khi bật (2026-12-07), chưa rõ nguyên nhân; iPhone 17 không có cửa sổ vì Xcode 27.2 không còn Simulator.app (có DeviceHub.app).
 
 ## Nhật ký
@@ -49,3 +51,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-07 | Bước 3: `flutter create app` (dùng sẵn `material_ui` của mẫu), viết màn giới thiệu CàPhê Go trong `app/lib/main.dart` + 3 test (formatPrice, hiển thị đủ & không tràn ở 360 px với chữ x1.0 và x1.3) | `app/`: `flutter analyze` 0 issue; `flutter test` 3/3 pass; chạy trên iPhone 17 OK |
 | 2026-12-07 | Gộp dự án gốc vào `app/`: file trùng giữ bản `app/` (main.dart, test, pubspec, android/ios...), file chưa có thì chuyển vào (lib/screens, models, menu_data, widgets, docs, CLAUDE.md, macos, web); xoá file sinh tự động ở gốc | `flutter analyze`: 3 info, 0 error; `flutter test` 3/3 pass |
 | 2026-12-07 | Bước 4: nút Đặt trước + bottom sheet kiểm tra họ tên/SĐT/giờ lấy, SnackBar 3 giây; thêm 5 test | `flutter analyze`: 3 info cũ (Bước 2), 0 error/warning mới; `flutter test` 8/8 pass; chạy trên iPhone 17 OK (thẻ có nút) |
+| 2026-12-07 | Bước 5: nút − / + chọn số lượng (0–99), nối số lượng vào bảng Đặt trước (đặt xong về 0), dòng tổng cuối màn; thêm 3 test | `flutter analyze`: 3 info cũ (Bước 2), 0 lỗi/cảnh báo mới; `flutter test` 11/11 pass; chạy trên iPhone 17 OK (thẻ có hàng − 0 +) |

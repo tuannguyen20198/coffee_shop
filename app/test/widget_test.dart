@@ -169,4 +169,131 @@ void main() {
     final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
     expect(snackBar.duration, const Duration(seconds: 3));
   });
+
+  group('Chọn số lượng (+ và −)', () {
+    // Mở app ở màn 360 px, "bây giờ" cố định 8:00.
+    Future<void> pumpApp(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        CaPheGoApp(clock: () => DateTime(2026, 12, 7, 8, 0)),
+      );
+    }
+
+    // Cuộn tới nút rồi bấm.
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      final finder = find.byKey(Key(key));
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    String qty(WidgetTester tester, String id) =>
+        tester.widget<Text>(find.byKey(Key('qty_$id'))).data!;
+
+    bool enabled(WidgetTester tester, String key) =>
+        tester.widget<IconButton>(find.byKey(Key(key))).onPressed != null;
+
+    testWidgets('+ tăng, − giảm, giữ trong 0..99, món khác không đổi', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      // Ban đầu 0: nút − mờ, bấm không có tác dụng.
+      expect(qty(tester, 'ca_phe_sua'), '0');
+      expect(enabled(tester, 'remove_ca_phe_sua'), isFalse);
+      await tapKey(tester, 'remove_ca_phe_sua');
+      expect(qty(tester, 'ca_phe_sua'), '0');
+
+      await tapKey(tester, 'add_ca_phe_sua');
+      await tapKey(tester, 'add_ca_phe_sua');
+      expect(qty(tester, 'ca_phe_sua'), '2');
+      expect(enabled(tester, 'remove_ca_phe_sua'), isTrue);
+
+      await tapKey(tester, 'remove_ca_phe_sua');
+      expect(qty(tester, 'ca_phe_sua'), '1');
+      expect(qty(tester, 'bac_xiu'), '0');
+
+      // Lên tới 99 thì nút + mờ, bấm thêm vẫn 99.
+      for (var i = 0; i < 98; i++) {
+        await tester.tap(find.byKey(const Key('add_ca_phe_sua')));
+        await tester.pump();
+      }
+      expect(qty(tester, 'ca_phe_sua'), '99');
+      expect(enabled(tester, 'add_ca_phe_sua'), isFalse);
+      await tapKey(tester, 'add_ca_phe_sua');
+      expect(qty(tester, 'ca_phe_sua'), '99');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Dòng tổng hiện khi có món, cộng đúng số món và tiền', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      expect(find.byKey(const Key('total_bar')), findsNothing);
+
+      await tapKey(tester, 'add_ca_phe_sua');
+      await tapKey(tester, 'add_ca_phe_sua');
+      await tapKey(tester, 'add_bac_xiu');
+
+      // 2 × 29.000 + 32.000 = 90.000đ
+      expect(find.byKey(const Key('total_bar')), findsOneWidget);
+      expect(find.text('Tổng: 3 món'), findsOneWidget);
+      expect(find.text('90.000đ'), findsOneWidget);
+
+      // Bớt hết thì dòng tổng biến mất.
+      await tapKey(tester, 'remove_ca_phe_sua');
+      await tapKey(tester, 'remove_ca_phe_sua');
+      await tapKey(tester, 'remove_bac_xiu');
+      expect(find.byKey(const Key('total_bar')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Đặt trước mang theo số lượng; đặt xong số về 0', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      // Chưa chọn gì: bảng đặt trước tính 1 phần.
+      await tapKey(tester, 'preorder_tra_dao');
+      expect(
+        tester.widget<Text>(find.byKey(const Key('preorder_item_name'))).data,
+        'Trà đào × 1 · 35.000đ',
+      );
+      Navigator.of(tester.element(find.byType(PreorderSheet))).pop();
+      await tester.pumpAndSettle();
+
+      // Chọn 2 phần rồi đặt.
+      await tapKey(tester, 'add_tra_dao');
+      await tapKey(tester, 'add_tra_dao');
+      await tapKey(tester, 'preorder_tra_dao');
+      expect(
+        tester.widget<Text>(find.byKey(const Key('preorder_item_name'))).data,
+        'Trà đào × 2 · 70.000đ',
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('preorder_name')),
+        'Nguyễn An',
+      );
+      await tester.enterText(
+        find.byKey(const Key('preorder_phone')),
+        '0912345678',
+      );
+      await tester.tap(find.byKey(const Key('preorder_time')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chọn'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('preorder_submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PreorderSheet), findsNothing);
+      expect(find.text('Đã ghi nhận đơn đặt trước'), findsOneWidget);
+      expect(qty(tester, 'tra_dao'), '0');
+      expect(find.byKey(const Key('total_bar')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

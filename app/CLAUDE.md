@@ -38,14 +38,14 @@ Toàn bộ dự án Flutter nằm trong thư mục `app/` của repo (gốc repo
 app/
   pubspec.yaml         # package caphe_go
   lib/
-    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, nút Đặt trước + bottom sheet), gói trong 1 file
+    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, chọn số lượng − / +, dòng tổng, nút Đặt trước + bottom sheet), gói trong 1 file
     models.dart        # (từ app Nhà Cà Phê) Product, CartItem, Cart, formatPrice
     menu_data.dart     # (từ app Nhà Cà Phê) categories + danh sách món
     widgets.dart       # (từ app Nhà Cà Phê) ProductEmoji, QuantityStepper
     screens/
       menu_screen.dart # (từ app Nhà Cà Phê) menu, lọc danh mục, thanh giỏ hàng — hiện chưa được main.dart mở
       cart_screen.dart # (từ app Nhà Cà Phê) giỏ hàng, phí giao 15.000đ — hiện chưa được main.dart mở
-  test/widget_test.dart  # Test formatPrice, màn giới thiệu ở 360 px, kiểm tra & luồng đặt trước
+  test/widget_test.dart  # Test formatPrice, màn giới thiệu ở 360 px, kiểm tra & luồng đặt trước, chọn số lượng, dòng tổng
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```
