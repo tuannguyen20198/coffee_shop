@@ -1,0 +1,44 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze *)",
+      "Bash(flutter test *)",
+      "Bash(dart format *)",
+      "Bash(npm test *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(npm run dev *)",
+      "Bash(docker compose ps *)",
+      "Bash(docker compose logs *)",
+      "Edit(/app/lib/**)",
+      "Edit(/app/test/**)",
+      "Edit(/api/src/**)",
+      "Edit(/api/db/**)",
+      "Edit(/api/tests/**)",
+      "Edit(/docs/**)",
+      "Edit(/.claude/commands/**)"
+    ],
+    "ask": [
+      "Bash(flutter pub add *)",
+      "Bash(npm install *)",
+      "Bash(npm i *)",
+      "Bash(npm add *)",
+      "Bash(docker compose up *)",
+      "Bash(docker compose down *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(rm *)",
+      "Bash(rmdir *)",
+      "Bash(unlink *)",
+      "Bash(git rm *)",
+      "Bash(git clean *)",
+      "Bash(find * -delete *)"
+    ],
+    "deny": [
+      "Read(/api/.env)",
+      "Read(/.env)",
+      "Read(**/key.properties)",
+      "Read(**/*.jks)"
+    ]
+  }
+}
