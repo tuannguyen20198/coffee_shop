@@ -4,7 +4,7 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1 và Bước 3 đã xong (Bước 3 làm trước theo yêu cầu người dùng).
+- **Đang ở:** Bước 1, 3 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
 - **Bước tiếp theo:** Bước 2 — sửa cảnh báo `flutter analyze` (xem bên dưới).
 - **Đang làm dở:** không có.
 
@@ -19,13 +19,16 @@ App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
 ## Kế hoạch (làm lần lượt, không nhảy bước)
 
 - [x] **Bước 1** — App MVP: menu + giỏ hàng, chạy trên máy ảo iOS & Android, đưa lên Git, viết CLAUDE.md + PROGRESS.md.
-- [ ] **Bước 2** — Sửa 5 cảnh báo `flutter analyze`: `package:flutter/material.dart` đã bị deprecated, chuyển sang `package:material_ui/material_ui.dart` (đã có trong pubspec). Kiểm tra lại test + chạy app.
+- [ ] **Bước 2** — Sửa cảnh báo (nay còn 3: `cart_screen.dart`, `menu_screen.dart`, `widgets.dart`) `flutter analyze`: `package:flutter/material.dart` đã bị deprecated, chuyển sang `package:material_ui/material_ui.dart` (đã có trong pubspec). Kiểm tra lại test + chạy app.
 - [x] **Bước 3** — Dự án riêng `app/` (package `caphe_go`): màn giới thiệu quán "CàPhê Go" gói trong một file `app/lib/main.dart` (AppBar 2 dòng, banner #C2410C giờ mở cửa + địa chỉ, lưới 2 cột 4 món với ảnh là khối màu bo góc, List hằng `menuItems`), không gói ngoài, không ảnh mạng, xem tốt ở 360 px.
 - [ ] **Bước 4** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
-- `flutter analyze`: 5 info `deprecated_member_use` (import `material.dart`) — sẽ xử lý ở Bước 2.
+- `flutter analyze`: 3 info `deprecated_member_use` (import `material.dart`) — sẽ xử lý ở Bước 2.
+- Sau khi gộp, `lib/main.dart` và test cũ của app Nhà Cà Phê bị thay bằng bản CàPhê Go (quy tắc: trùng thì giữ bản trong `app/`). Màn Menu/Giỏ hàng vẫn còn nhưng chưa được mở từ `main.dart` và chưa có test — bản cũ xem ở commit `6023d57`.
+- `android/.../kotlin/com/example/coffee_shop/MainActivity.kt` (từ dự án gốc) thừa, không được dùng (app dùng `com.caphego.caphe_go`).
+- `macos/`, `web/` lấy từ dự án gốc, cấu hình vẫn mang tên `coffee_shop`.
 - README.md vẫn là mẫu mặc định của Flutter.
 
 ## Nhật ký
@@ -37,3 +40,4 @@ App bán cà phê, giao diện tiếng Việt, tên "Nhà Cà Phê":
 | 2026-11-27 | Chạy app trên Android `emulator-5554` (Flutter tự cài Android SDK Platform 36) | Build Gradle OK (~3 phút lần đầu), app chạy |
 | 2026-12-07 | `git init`, viết CLAUDE.md (quy tắc) + docs/PROGRESS.md (tiến độ), commit & push lên GitHub | `flutter test`: 2/2 pass; `flutter analyze`: 5 info, 0 error |
 | 2026-12-07 | Bước 3: `flutter create app` (dùng sẵn `material_ui` của mẫu), viết màn giới thiệu CàPhê Go trong `app/lib/main.dart` + 3 test (formatPrice, hiển thị đủ & không tràn ở 360 px với chữ x1.0 và x1.3) | `app/`: `flutter analyze` 0 issue; `flutter test` 3/3 pass; chạy trên iPhone 17 OK |
+| 2026-12-07 | Gộp dự án gốc vào `app/`: file trùng giữ bản `app/` (main.dart, test, pubspec, android/ios...), file chưa có thì chuyển vào (lib/screens, models, menu_data, widgets, docs, CLAUDE.md, macos, web); xoá file sinh tự động ở gốc | `flutter analyze`: 3 info, 0 error; `flutter test` 3/3 pass |

@@ -32,22 +32,27 @@ File này được Claude đọc tự động mỗi phiên. Mọi người (và 
 
 ## 3. Cấu trúc dự án
 
+Toàn bộ dự án Flutter nằm trong thư mục `app/` của repo (gốc repo chỉ còn `.git` và `app/`). Mọi lệnh `flutter ...` chạy trong `app/`.
+
 ```
-lib/
-  main.dart            # CoffeeShopApp, theme (màu coffeeBrown, cream)
-  models.dart          # Product, CartItem, Cart, formatPrice
-  menu_data.dart       # categories + danh sách món
-  widgets.dart         # ProductEmoji, QuantityStepper
-  screens/
-    menu_screen.dart   # Màn hình menu: banner, lọc danh mục, thẻ món, thanh giỏ hàng
-    cart_screen.dart   # Màn hình giỏ hàng: danh sách, tổng tiền, phí giao 15.000đ
-test/widget_test.dart  # Test formatPrice + luồng thêm món → giỏ hàng
-docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
+app/
+  pubspec.yaml         # package caphe_go
+  lib/
+    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món), gói trong 1 file
+    models.dart        # (từ app Nhà Cà Phê) Product, CartItem, Cart, formatPrice
+    menu_data.dart     # (từ app Nhà Cà Phê) categories + danh sách món
+    widgets.dart       # (từ app Nhà Cà Phê) ProductEmoji, QuantityStepper
+    screens/
+      menu_screen.dart # (từ app Nhà Cà Phê) menu, lọc danh mục, thanh giỏ hàng — hiện chưa được main.dart mở
+      cart_screen.dart # (từ app Nhà Cà Phê) giỏ hàng, phí giao 15.000đ — hiện chưa được main.dart mở
+  test/widget_test.dart  # Test formatPrice + màn giới thiệu ở 360 px
+  docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
 ```
 
 ## 4. Lệnh thường dùng
 
 ```bash
+cd app                                              # chạy mọi lệnh bên dưới trong app/
 flutter pub get
 flutter analyze
 flutter test
