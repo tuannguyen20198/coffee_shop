@@ -4,8 +4,8 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1, 3–9 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
-- **Bước tiếp theo:** Bước 2 — sửa cảnh báo `flutter analyze` (xem bên dưới).
+- **Đang ở:** Bước 1–9 đã xong; đã gộp toàn bộ dự án gốc vào `app/` (theo yêu cầu người dùng).
+- **Bước tiếp theo:** Bước 10 — chờ người dùng chọn tính năng.
 - **Đang làm dở:** không có.
 
 ## Ứng dụng hiện có
@@ -24,7 +24,7 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 ## Kế hoạch (làm lần lượt, không nhảy bước)
 
 - [x] **Bước 1** — App MVP: menu + giỏ hàng, chạy trên máy ảo iOS & Android, đưa lên Git, viết CLAUDE.md + PROGRESS.md.
-- [ ] **Bước 2** — Sửa cảnh báo (nay còn 3: `cart_screen.dart`, `menu_screen.dart`, `widgets.dart`) `flutter analyze`: `package:flutter/material.dart` đã bị deprecated, chuyển sang `package:material_ui/material_ui.dart` (đã có trong pubspec). Kiểm tra lại test + chạy app.
+- [x] **Bước 2** — Sửa 3 cảnh báo `flutter analyze` (`cart_screen.dart`, `menu_screen.dart`, `widgets.dart`): đổi import `package:flutter/material.dart` (deprecated) sang `package:material_ui/material_ui.dart`. Code: commit `ceebff1`.
 - [x] **Bước 3** — Dự án riêng `app/` (package `caphe_go`): màn giới thiệu quán "CàPhê Go" gói trong một file `app/lib/main.dart` (AppBar 2 dòng, banner #C2410C giờ mở cửa + địa chỉ, lưới 2 cột 4 món với ảnh là khối màu bo góc, List hằng `menuItems`), không gói ngoài, không ảnh mạng, xem tốt ở 360 px.
 - [x] **Bước 4** — Nút "Đặt trước" trên mỗi thẻ món → bottom sheet (tên món, họ tên, số điện thoại, giờ lấy); kiểm tra: họ tên ≥ 2 từ, SĐT đúng 10 số bắt đầu bằng 0, giờ lấy ≥ hiện tại + 10 phút; sai hiện errorText đỏ dưới ô, đúng đóng sheet + SnackBar 3 giây. Tất cả trong `lib/main.dart`.
 - [x] **Bước 5** — Nút − / + chọn số lượng trên mỗi thẻ (0–99, nút mờ khi chạm giới hạn); bảng Đặt trước mang theo số lượng + thành tiền (chưa chọn thì tính 1 phần), đặt xong số về 0; dòng tổng "Tổng: N món · tiền" ở cuối màn khi có món.
@@ -36,7 +36,6 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 
 ## Vấn đề đang mở
 
-- `flutter analyze`: 3 info `deprecated_member_use` (import `material.dart`) — sẽ xử lý ở Bước 2.
 - Sau khi gộp, `lib/main.dart` và test cũ của app Nhà Cà Phê bị thay bằng bản CàPhê Go (quy tắc: trùng thì giữ bản trong `app/`). Màn Menu/Giỏ hàng vẫn còn nhưng chưa được mở từ `main.dart` và chưa có test — bản cũ xem ở commit `6023d57`.
 - `android/.../kotlin/com/example/coffee_shop/MainActivity.kt` (từ dự án gốc) thừa, không được dùng (app dùng `com.caphego.caphe_go`).
 - `macos/`, `web/` lấy từ dự án gốc, cấu hình vẫn mang tên `coffee_shop`.
@@ -62,3 +61,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-07 | Bước 7: `.claude/settings.json` + ADR 0001 | `jq` đọc được (16/14/4 quy tắc); settings.json được Git theo dõi, settings.local.json bị chặn |
 | 2026-12-07 | Bước 8: theme.dart, config.dart, /health ở chân màn, Android debug cleartext; server Express | `flutter analyze` 3 info cũ; `flutter test` 18/18 pass; `npm install` 0 lỗ hổng; `npm test` 2/2 pass; manifest gộp: debug có `usesCleartextTraffic=true`, release không |
 | 2026-12-07 | Bước 9: `npm run dev` trong Terminal riêng | `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`; server nghe `*:3000` |
+| 2026-12-16 | Bước 2: đổi import sang `material_ui` ở 3 file cũ (commit `ceebff1`) | `flutter analyze`: No issues found (hết 3 info); `flutter test` 18/18 pass. Không chạy app: 3 màn này chưa được `main.dart` mở |
