@@ -39,7 +39,7 @@ app/
   pubspec.yaml         # package caphe_go
   lib/
     theme.dart         # brandColor #C2410C + buildAppTheme()
-    config.dart        # apiBaseUrl (mặc định http://10.0.2.2:3000/api/v1), apiTimeout
+    config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
     main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, chọn số lượng − / +, dòng tổng, nút Đặt trước + bottom sheet, dòng trạng thái máy chủ GET /health)
     models.dart        # (từ app Nhà Cà Phê) Product, CartItem, Cart, formatPrice
     menu_data.dart     # (từ app Nhà Cà Phê) categories + danh sách món
@@ -62,8 +62,8 @@ flutter test
 flutter emulators                                   # liệt kê máy ảo
 flutter emulators --launch Medium_Phone_API_37.0    # bật máy ảo Android
 flutter emulators --launch apple_ios_simulator      # bật máy ảo iOS
-flutter run -d emulator-5554                        # chạy trên Android
-flutter run -d "iPhone 17" --dart-define=API_BASE_URL=http://localhost:3000/api/v1   # iPhone 17 (máy ảo iOS)
+flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1   # Android (máy ảo) — phải thêm cờ
+flutter run -d "iPhone 17 Pro"                     # máy ảo iOS — địa chỉ mặc định, không cần cờ
 cd ../api && npm run dev                            # bật server (cổng 3000)
 npm test                                            # test server
 ```

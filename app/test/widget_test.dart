@@ -312,7 +312,7 @@ void main() {
 
   group('Cấu hình + theme', () {
     test('địa chỉ server mặc định, không cần cờ khi chạy', () {
-      expect(apiBaseUrl, 'http://10.0.2.2:3000/api/v1');
+      expect(apiBaseUrl, 'http://localhost:3000/api/v1');
     });
 
     testWidgets('màu chủ của app là #C2410C', (tester) async {
@@ -347,7 +347,7 @@ void main() {
         }),
       );
 
-      expect(requested, [Uri.parse('http://10.0.2.2:3000/api/v1/health')]);
+      expect(requested, [Uri.parse('http://localhost:3000/api/v1/health')]);
       expect(statusText(tester).data, 'Máy chủ trả về: ok');
       expect(statusText(tester).style?.color, ServerStatusBar.okColor);
       expect(find.byKey(const Key('server_retry')), findsNothing);

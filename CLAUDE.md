@@ -1,0 +1,59 @@
+# CLAUDE.md — CàPhê Go (gốc repo)
+
+Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.md](app/CLAUDE.md).
+
+## 1. Dự án là gì
+
+- **CàPhê Go**: app đặt trước cà phê — khách xem thực đơn, chọn số lượng, đặt trước rồi đến lấy.
+- `app/`: app Flutter (màn giới thiệu quán, lưới món, nút Đặt trước, dòng trạng thái máy chủ).
+- `api/`: máy chủ Node + Express cho app; hiện mới có `GET /api/v1/health`.
+- `docs/`: đặc tả (`dac-ta/`), quyết định kỹ thuật (`adr/`), bàn giao (`ban-giao/`).
+- Người dùng cuối, quy mô, ngày ra mắt: cần tôi bổ sung.
+
+## 2. Công nghệ
+
+- App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`.
+- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, test bằng `node:test` có sẵn.
+- Cơ sở dữ liệu: chưa chọn (`api/db/migrations`, `api/db/seeds` còn trống) — cần tôi bổ sung.
+- Thiết bị chạy thử: máy ảo iOS (iPhone 17 Pro) và máy ảo Android `Medium_Phone_API_37.0`.
+- Nơi triển khai server (máy chủ thật, https): cần tôi bổ sung.
+
+## 3. Lệnh hay dùng
+
+- App (chạy trong `app/`): `flutter analyze` · `flutter test` · `dart format lib test`.
+- Chạy app: `flutter run -d "iPhone 17 Pro"` (mặc định localhost); Android thêm `--dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1`.
+- Server (chạy trong `api/`): `npm run dev` (cổng 3000, tự nạp `.env` nếu có) · `npm test`.
+- Thử server: `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`.
+- Git: `git status` · `git diff`; commit và push luôn hỏi người dùng trước.
+
+## 4. Quy ước mã
+
+- Giao diện, comment, commit message: tiếng Việt. Tên biến/hàm/class/file: tiếng Anh.
+- Dart: mỗi màn một file trong `app/lib/screens/`, widget dùng chung ở `widgets.dart`, phần tử quan trọng có `Key` để test.
+- JS: CommonJS (`require`), `src/server.js` xuất `app` để test tự mở cổng tạm.
+- Mỗi tính năng mới có ít nhất 1 test (`app/test/`, `api/tests/*.test.js`); `flutter analyze` không có cảnh báo mới.
+- Commit bắt đầu bằng `feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:`; 1 bước = 1 commit.
+
+## 5. Quy ước API
+
+- Mọi đường dẫn bắt đầu bằng `/api/v1`; vào và ra đều là JSON.
+- Trả thành công: bọc trong `data`, vd `{"data":{"status":"ok"}}`.
+- Dạng trả lỗi (mã lỗi, thông báo) và mã HTTP cho từng loại lỗi: cần tôi bổ sung.
+- Xác thực người dùng / khoá API: cần tôi bổ sung.
+- Địa chỉ app gọi tới đặt trong `app/lib/config.dart` (`apiBaseUrl`, chờ tối đa 5 giây).
+
+## 6. Nhật ký làm việc
+
+- Đầu phiên: đọc [app/docs/PROGRESS.md](app/docs/PROGRESS.md), chạy `git status` + `git log --oneline -5`, báo "đang ở bước X".
+- Làm từng bước theo kế hoạch trong PROGRESS: Làm → Kiểm tra → Ghi chú → Commit.
+- Xong bước: đánh `[x]`, thêm 1 dòng nhật ký (ngày, việc đã làm, kết quả kiểm tra).
+- Lý do và chi tiết từng phiên: `app/docs/NHAT_KY_<ngày>.md`; quyết định lớn: `docs/adr/`.
+- Hết phiên mà chưa xong: ghi rõ "đang làm dở ở đâu" trong PROGRESS rồi mới dừng.
+
+## 7. Điều cấm
+
+- Không tính tiền, giảm giá hay điểm thưởng ở app — việc đó do server làm; app chỉ hiển thị số server trả về.
+- Không ghi bí mật (mật khẩu, khoá, token) vào mã; để trong `api/.env` (đã chặn Git), mẫu ở `.env.example`.
+- Không sửa `app/android/` và `app/ios/` khi chưa hỏi người dùng.
+- Không tự thêm gói (`flutter pub add`, `npm install <gói>`, sửa tay `pubspec.yaml`/`package.json`) — hỏi trước.
+- Không đọc `.env`, `key.properties`, `*.jks`; không tự nới quyền trong `.claude/settings.json`.
