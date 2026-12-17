@@ -11,6 +11,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
 - Sơ đồ dữ liệu (12 bảng, dữ liệu nằm ở điện thoại hay server): [docs/erd.md](docs/erd.md).
+- Câu SELECT hỏi dữ liệu (doanh thu, món bán chạy, đơn chờ, khách chưa đặt): [docs/du-lieu/cau-hoi.sql](docs/du-lieu/cau-hoi.sql).
 - Người dùng cuối, quy mô, ngày ra mắt: cần tôi bổ sung.
 
 ## 2. Công nghệ
@@ -29,6 +30,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - Thử server: `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`.
 - Database (chạy ở gốc, cần `.env` chép từ `.env.example`): `docker compose up -d --wait` · `docker compose ps` · `docker compose down`. **Không** dùng `down -v` (xóa mất dữ liệu).
 - Tạo bảng / nạp lại dữ liệu mẫu: `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q' < api/db/schema.sql` (hoặc `< api/db/seeds/001_du_lieu_mau.sql`); chi tiết ở README.md.
+- Chạy câu hỏi dữ liệu (chỉ đọc): `docker compose exec -T -e PGOPTIONS='-c default_transaction_read_only=on' db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < docs/du-lieu/cau-hoi.sql`.
 - Git: `git status` · `git diff`; commit và push luôn hỏi người dùng trước.
 
 ## 4. Quy ước mã
