@@ -4,8 +4,8 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1–10 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ).
-- **Bước tiếp theo:** Bước 11 — chờ người dùng chọn tính năng (đọc [docs/use-case.md](../../docs/use-case.md) và [docs/kien-truc.md](../../docs/kien-truc.md) trước).
+- **Đang ở:** Bước 1–11 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu).
+- **Bước tiếp theo:** Bước 12 — chờ người dùng chọn tính năng (đọc [docs/use-case.md](../../docs/use-case.md), [docs/kien-truc.md](../../docs/kien-truc.md) và [docs/erd.md](../../docs/erd.md) trước).
 - **Đang làm dở:** không có.
 
 ## Ứng dụng hiện có
@@ -33,7 +33,8 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [x] **Bước 8** — App: `lib/theme.dart` (màu chủ #C2410C), `lib/config.dart` (`apiBaseUrl` mặc định `http://10.0.2.2:3000/api/v1`), gói `http`, gọi GET /health khi mở app → chân màn xanh "Máy chủ trả về: ok" / đỏ "Chưa kết nối được máy chủ" + Thử lại; Android debug cho phép http. Server `api/`: Express `src/server.js`, cổng 3000 (PORT), `npm run dev`, `.env.example`, 2 test.
 - [x] **Bước 9** — `npm run dev` chạy trong cửa sổ Terminal riêng (đang mở). Thiết bị chưa được người dùng ghi rõ → giữ mặc định máy ảo Android.
 - [x] **Bước 10** — Tài liệu thiết kế: `docs/use-case.md` + `docs/use-case.puml` (14 use case), `docs/dac-ta/man-hinh.md`, `docs/kien-truc.md` (các khối, 3 dịch vụ ngoài, sơ đồ ký tự), `docs/adr/0002-chon-cong-nghe.md` (Flutter + Node.js 22/Express + PostgreSQL 16 + Docker Compose; vì sao không Supabase/Firebase); CLAUDE.md thêm 2 dòng chỉ đường, ghi PostgreSQL 16.
-- [ ] **Bước 11** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+- [x] **Bước 11** — Sơ đồ dữ liệu `docs/erd.md` (chưa có SQL): đúng 12 bảng (users, otp_codes, refresh_tokens, categories, products, product_options, orders, order_items, vouchers, point_history, devices, notifications), khóa chính/khóa ngoại, một–nhiều/nhiều–nhiều, sơ đồ Mermaid; giá và tùy chọn chép lại lúc bán; bảng dữ liệu nằm ở điện thoại hay server; 5 thứ app không được tự tính.
+- [ ] **Bước 12** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
@@ -45,6 +46,7 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - Bản release Android chưa có quyền INTERNET và chưa có địa chỉ https — chỉ bản debug gọi được server.
 - Đơn đặt trước chưa được lưu hay gửi đi đâu (chỉ hiện SnackBar). Số lượng đang chọn mất khi tắt app. Dòng tổng chỉ để xem, chưa có nút đặt cả giỏ. Ô giờ lấy chưa chặn ngoài giờ mở cửa (7:00–22:00). Hộp chọn giờ hiển thị tiếng Anh một phần (chưa bật flutter_localizations).
 - `docs/use-case.md` (mục Để sau) vẫn xếp "thông báo đẩy" là để sau, trong khi `docs/kien-truc.md` đã có khối báo về điện thoại — cần thống nhất. Hãng gửi email và cách xác nhận tiền VietQR chưa chọn.
+- `docs/erd.md`: nhiều chỗ [ĐOÁN] chờ chốt (trạng thái đơn, luật voucher/điểm, xóa tài khoản giữ dòng + xóa trắng email, giá size = giá gốc + tiền cộng thêm). Sơ đồ Mermaid chưa được xem hiển thị. Cất token ở Keychain/Keystore cần thêm gói: phải hỏi trước.
 - Máy ảo Android bị yêu cầu tắt khoảng 30 giây sau khi bật (2026-12-07), chưa rõ nguyên nhân; iPhone 17 không có cửa sổ vì Xcode 27.2 không còn Simulator.app (có DeviceHub.app).
 
 ## Nhật ký
@@ -65,3 +67,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-07 | Bước 9: `npm run dev` trong Terminal riêng | `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`; server nghe `*:3000` |
 | 2026-12-16 | Bước 2: đổi import sang `material_ui` ở 3 file cũ (commit `ceebff1`) | `flutter analyze`: No issues found (hết 3 info); `flutter test` 18/18 pass. Không chạy app: 3 màn này chưa được `main.dart` mở |
 | 2026-12-17 | Bước 10: use-case, đặc tả màn hình, kiến trúc (`docs/kien-truc.md`), ADR 0002 chọn công nghệ, CLAUDE.md chỉ đường | Chỉ đổi tài liệu. `flutter analyze`: No issues found; `flutter test` 18/18 pass; không có file `api/` đổi nên không chạy `npm test` |
+| 2026-12-17 | Bước 11: `docs/erd.md` — 12 bảng, sơ đồ Mermaid, dữ liệu nằm ở điện thoại hay server, những thứ app không được tự tính | Chỉ đổi tài liệu. `flutter analyze`: No issues found; `flutter test` 18/18 pass; không đổi `api/` nên không chạy `npm test`. Sơ đồ Mermaid: chưa kiểm tra hiển thị (máy không có công cụ vẽ) |
