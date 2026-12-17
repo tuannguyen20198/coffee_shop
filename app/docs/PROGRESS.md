@@ -4,8 +4,8 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1–12 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose).
-- **Bước tiếp theo:** Bước 13 — chờ người dùng chọn tính năng (đọc [docs/use-case.md](../../docs/use-case.md), [docs/kien-truc.md](../../docs/kien-truc.md) và [docs/erd.md](../../docs/erd.md) trước).
+- **Đang ở:** Bước 1–13 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu).
+- **Bước tiếp theo:** Bước 14 — chờ người dùng chọn tính năng (đọc [docs/use-case.md](../../docs/use-case.md), [docs/kien-truc.md](../../docs/kien-truc.md) và [docs/erd.md](../../docs/erd.md) trước).
 - **Đang làm dở:** không có.
 
 ## Ứng dụng hiện có
@@ -35,7 +35,8 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [x] **Bước 10** — Tài liệu thiết kế: `docs/use-case.md` + `docs/use-case.puml` (14 use case), `docs/dac-ta/man-hinh.md`, `docs/kien-truc.md` (các khối, 3 dịch vụ ngoài, sơ đồ ký tự), `docs/adr/0002-chon-cong-nghe.md` (Flutter + Node.js 22/Express + PostgreSQL 16 + Docker Compose; vì sao không Supabase/Firebase); CLAUDE.md thêm 2 dòng chỉ đường, ghi PostgreSQL 16.
 - [x] **Bước 11** — Sơ đồ dữ liệu `docs/erd.md` (chưa có SQL): đúng 12 bảng (users, otp_codes, refresh_tokens, categories, products, product_options, orders, order_items, vouchers, point_history, devices, notifications), khóa chính/khóa ngoại, một–nhiều/nhiều–nhiều, sơ đồ Mermaid; giá và tùy chọn chép lại lúc bán; bảng dữ liệu nằm ở điện thoại hay server; 5 thứ app không được tự tính.
 - [x] **Bước 12** — `docker-compose.yml` ở gốc: PostgreSQL 16.4 (container `caphego-db`, ổ chứa có tên `caphego-db-data`, healthcheck `pg_isready`) + Adminer 5.3.0 (http://localhost:8080), cả hai chỉ mở ở 127.0.0.1; tên đăng nhập/mật khẩu/database `caphego` trong `.env` ở gốc (chép từ `.env.example`, mật khẩu thử ngẫu nhiên, Git chặn).
-- [ ] **Bước 13** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+- [x] **Bước 13** — `api/db/schema.sql`: 12 bảng theo `docs/erd.md` kèm luật chặn (khóa ngoại, check số lượng ≥ 1, trạng thái trong 5 giá trị placed/preparing/ready/picked_up/cancelled, tổng = tạm tính − giảm…), đã nạp vào `caphego-db`. `api/db/seeds/001_du_lieu_mau.sql`: xóa sạch rồi nạp lại — 4 nhóm, 20 món (1 tên dài, 1 hết hàng), 120 tùy chọn, 1 chủ quán, 1 nhân viên, Lan 5 đơn đủ 5 trạng thái, Bảo 0 đơn, 3 voucher (GIAM20K dùng được, HETHAN10 hết hạn, HETLUOT hết lượt). README ghi lệnh nạp.
+- [ ] **Bước 14** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
@@ -49,6 +50,7 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - `docs/use-case.md` (mục Để sau) vẫn xếp "thông báo đẩy" là để sau, trong khi `docs/kien-truc.md` đã có khối báo về điện thoại — cần thống nhất. Hãng gửi email và cách xác nhận tiền VietQR chưa chọn.
 - `docs/erd.md`: nhiều chỗ [ĐOÁN] chờ chốt (trạng thái đơn, luật voucher/điểm, xóa tài khoản giữ dòng + xóa trắng email, giá size = giá gốc + tiền cộng thêm). Sơ đồ Mermaid chưa được xem hiển thị. Cất token ở Keychain/Keystore cần thêm gói: phải hỏi trước.
 - Container tự chạy lại sau khi khởi động máy chỉ khi Docker Desktop được bật lúc đăng nhập (chưa kiểm tra). Server `api/` chưa nối vào database. Adminer không có healthcheck riêng.
+- Database: `schema.sql` là một file tạo bảng, chưa chia thành migration trong `api/db/migrations`; các chỗ [ĐOÁN] của ERD (trạng thái đơn, luật điểm 10.000đ = 1 điểm, 1 điểm = 1.000đ…) đã thành bảng thật. Bảng `users` chưa có cột tên. Câu kiểm tra dữ liệu mẫu chỉ nằm ở thư mục tạm, chưa có test tự động trong repo.
 - Máy ảo Android bị yêu cầu tắt khoảng 30 giây sau khi bật (2026-12-07), chưa rõ nguyên nhân; iPhone 17 không có cửa sổ vì Xcode 27.2 không còn Simulator.app (có DeviceHub.app).
 
 ## Nhật ký
@@ -71,3 +73,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-17 | Bước 10: use-case, đặc tả màn hình, kiến trúc (`docs/kien-truc.md`), ADR 0002 chọn công nghệ, CLAUDE.md chỉ đường | Chỉ đổi tài liệu. `flutter analyze`: No issues found; `flutter test` 18/18 pass; không có file `api/` đổi nên không chạy `npm test` |
 | 2026-12-17 | Bước 11: `docs/erd.md` — 12 bảng, sơ đồ Mermaid, dữ liệu nằm ở điện thoại hay server, những thứ app không được tự tính | Chỉ đổi tài liệu. `flutter analyze`: No issues found; `flutter test` 18/18 pass; không đổi `api/` nên không chạy `npm test`. Sơ đồ Mermaid: chưa kiểm tra hiển thị (máy không có công cụ vẽ) |
 | 2026-12-17 | Bước 12: `docker-compose.yml` (PostgreSQL 16.4 `caphego-db` + Adminer), `.env.example` ở gốc, `.env` có mật khẩu thử | `docker compose up -d --wait`: caphego-db healthy, Adminer chạy (HTTP 200); `select version()` = PostgreSQL 16.4; cổng chỉ nghe ở 127.0.0.1:5432 và 127.0.0.1:8080; tạo bảng thử → `down` → `up` → dữ liệu còn (đã xóa bảng thử); `.env` bị Git chặn; `flutter analyze` No issues; `flutter test` 18/18 pass; không đổi `api/` |
+| 2026-12-17 | Bước 13: `api/db/schema.sql` (12 bảng + luật chặn) nạp vào caphego-db; `api/db/seeds/001_du_lieu_mau.sql`; README lệnh nạp | Thử phá (trong giao dịch rồi hoàn lại): số lượng 0, trạng thái lạ, tổng sai, khách không tồn tại → bị chặn lần lượt bởi `order_items_quantity_check`, `orders_status_check`, `orders_total_matches_check`, `orders_user_id_fkey`. Nạp dữ liệu mẫu 2 lần liền: số dòng giống hệt (users 4, products 20, product_options 120, orders 5, order_items 8, vouchers 3, point_history 2…), id bắt đầu lại từ 1; tiền, điểm, lượt voucher đều khớp. `flutter analyze` No issues; `flutter test` 18/18; `npm test` 2/2 |
