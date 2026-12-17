@@ -12,6 +12,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
 - Sơ đồ dữ liệu (12 bảng, dữ liệu nằm ở điện thoại hay server): [docs/erd.md](docs/erd.md).
 - Câu SELECT hỏi dữ liệu (doanh thu, món bán chạy, đơn chờ, khách chưa đặt): [docs/du-lieu/cau-hoi.sql](docs/du-lieu/cau-hoi.sql).
+- Tạo đơn mẫu trong một giao dịch (thử ROLLBACK / lỗi giữa chừng / COMMIT): [docs/du-lieu/tao-don.sql](docs/du-lieu/tao-don.sql).
 - Người dùng cuối, quy mô, ngày ra mắt: cần tôi bổ sung.
 
 ## 2. Công nghệ
