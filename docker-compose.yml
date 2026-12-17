@@ -1,0 +1,52 @@
+# Kho dữ liệu PostgreSQL cho CàPhê Go, chạy trên máy lập trình.
+# Bật:  docker compose up -d --wait     Tắt: docker compose down
+# Tên đăng nhập, mật khẩu, tên database lấy từ file .env cạnh file này
+# (chép từ .env.example). File .env không được đưa lên Git.
+#
+# CẢNH BÁO: KHÔNG chạy "docker compose down -v": chữ -v xóa luôn ổ chứa dữ liệu.
+
+name: caphego
+
+services:
+  db:
+    image: postgres:16.4
+    container_name: caphego-db
+    # Docker bật lại thì kho dữ liệu tự chạy lại (trừ khi đã tự tay tắt).
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Thiếu POSTGRES_USER trong .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Thiếu POSTGRES_DB trong .env}
+    ports:
+      # 127.0.0.1 = chỉ chính máy này vào được, máy khác trong mạng Wi-Fi không vào được.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Dữ liệu nằm trong ổ chứa có tên (named volume), ở ngoài container.
+      # Bỏ dòng này thì xóa container là mất hết dữ liệu.
+      - caphego-db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Hỏi PostgreSQL "sẵn sàng nhận kết nối chưa" mỗi 5 giây.
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  adminer:
+    # Trang web để xem dữ liệu: http://localhost:8080
+    image: adminer:5.3.0
+    container_name: caphego-adminer
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Ô "Server" trên trang đăng nhập Adminer điền sẵn là db.
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:${ADMINER_PORT:-8080}:8080"
+
+volumes:
+  # Ổ chứa dữ liệu. Còn nguyên khi tắt container, tắt Docker hay tắt máy.
+  caphego-db-data:
+    name: caphego-db-data
