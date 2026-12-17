@@ -4,8 +4,8 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1–16 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu; Bước 14: 4 câu SELECT hỏi dữ liệu; Bước 15: migration 002 thêm `orders.note`; Bước 16: tạo đơn trong một giao dịch).
-- **Bước tiếp theo:** Bước 17 — chờ người dùng chọn tính năng (đọc [docs/use-case.md](../../docs/use-case.md), [docs/kien-truc.md](../../docs/kien-truc.md) và [docs/erd.md](../../docs/erd.md) trước).
+- **Đang ở:** Bước 1–17 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu; Bước 14: 4 câu SELECT hỏi dữ liệu; Bước 15: migration 002 thêm `orders.note`; Bước 16: tạo đơn trong một giao dịch; Bước 17: lệnh `/kiem-truy-van`).
+- **Bước tiếp theo:** Bước 18 — chờ người dùng chọn tính năng (đọc [docs/use-case.md](../../docs/use-case.md), [docs/kien-truc.md](../../docs/kien-truc.md) và [docs/erd.md](../../docs/erd.md) trước).
 - **Đang làm dở:** không có.
 
 ## Ứng dụng hiện có
@@ -39,7 +39,8 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [x] **Bước 14** — `docs/du-lieu/cau-hoi.sql`: 4 câu SELECT, mỗi câu 1 dòng chú thích — doanh thu hôm nay theo nhóm món (giờ Asia/Ho_Chi_Minh, bỏ đơn hủy, tiền món trước voucher/điểm), 5 món bán chạy 7 ngày qua (từ 5 ly), đơn `placed` chờ quá 10 phút (schema không có `pending`), khách chưa đặt đơn nào.
 - [x] **Bước 15** — `api/db/migrations/002_them_ghi_chu_don.up.sql` / `.down.sql`: thêm cột `orders.note` (ghi chú của khách) cho phép rỗng, app cũ không gửi note vẫn tạo được đơn; đầu file up ghi 2 bước để dành (003 điền `''` cho dòng cũ, 004 `SET DEFAULT ''` + `NOT NULL`). Không sửa `schema.sql`.
 - [x] **Bước 16** — `docs/du-lieu/tao-don.sql`: tạo 1 đơn cho Lan (2 dòng món, voucher GIAM20K, cộng điểm) trong một khối BEGIN … COMMIT; biến psql `-v ket_thuc=ROLLBACK` và `-v sl2=0` để thử hoàn lại và lỗi giữa chừng.
-- [ ] **Bước 17** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
+- [x] **Bước 17** — `.claude/commands/kiem-truy-van.md`: gõ `/kiem-truy-van <câu SQL hoặc file .sql>` → bảng ĐẠT/KHÔNG ĐẠT 5 điều (tiền số nguyên + giờ Việt Nam; không xóa khách/đơn/món; đổi cấu trúc chỉ ở schema/migration; UPDATE/DELETE có WHERE; chỉ database `caphego`). Chỉ đọc, không chạy câu SQL.
+- [ ] **Bước 18** — _(chờ người dùng quyết định: ví dụ màn hình chi tiết món, chọn size/đá/đường, đặt hàng/thanh toán, lưu giỏ hàng, ...)_
 
 ## Vấn đề đang mở
 
@@ -57,6 +58,7 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - `docs/du-lieu/cau-hoi.sql`: đề bài nói đơn "pending" nhưng schema không có trạng thái này — đang hiểu là `placed`, chờ chủ quán chốt. Câu 1 tính tiền món trước khi trừ voucher/điểm (giảm giá nằm ở cả đơn), chưa có cách chia giảm giá về từng nhóm món. Dữ liệu mẫu không có món nào đủ 5 ly nên câu 2 ra 0 dòng.
 - Migration: `caphego-db` đã chạy 002 (có cột `note`) nhưng `schema.sql` chưa có → database tạo mới từ `schema.sql` phải chạy thêm `002…up.sql`. Chưa có migration 001, chưa có bảng ghi migration nào đã chạy (chạy 002 hai lần thì báo lỗi "đã có cột", không đổi gì). Chưa thử INSERT đơn không có note.
 - `tao-don.sql` cộng điểm ngay lúc đặt (theo đề bài), còn dữ liệu mẫu cộng khi khách đã nhận món — cần chủ quán chốt một cách. `caphego-db` hiện có thêm đơn CPG-0006 (id 8) của Lan, Lan còn 12 điểm; nạp lại dữ liệu mẫu thì về 5 đơn.
+- `/kiem-truy-van`: "không chạy SQL" chỉ là luật viết trong lệnh; `allowed-tools` (Read, Grep, Glob) chỉ cho đọc khỏi hỏi, không chặn Bash. Muốn chặn hẳn phải thêm luật vào `.claude/settings.json` (cần người dùng đồng ý). Mới thử với 1 file đạt cả 5 điều, chưa thử câu KHÔNG ĐẠT.
 - Máy ảo Android bị yêu cầu tắt khoảng 30 giây sau khi bật (2026-12-07), chưa rõ nguyên nhân; iPhone 17 không có cửa sổ vì Xcode 27.2 không còn Simulator.app (có DeviceHub.app).
 
 ## Nhật ký
@@ -83,3 +85,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-17 | Bước 14: `docs/du-lieu/cau-hoi.sql` — 4 câu SELECT (doanh thu hôm nay theo nhóm, 5 món bán chạy 7 ngày, đơn placed chờ > 10 phút, khách chưa đặt đơn) | Chạy bằng psql ở chế độ chỉ đọc (`default_transaction_read_only=on`): câu 1 ra Cà phê 109.000 / Trà 90.000 / Bánh 15.000 (khớp tính tay đơn 3–5); câu 2 ra 0 dòng (không món nào ≥ 5 ly), hạ ngưỡng còn 2 thì ra Trà đào + Bạc xỉu, Matcha của đơn hủy bị bỏ đúng; câu 3 ra CPG-0005; câu 4 ra bao@example.com. `flutter analyze` No issues; `flutter test` 18/18; `npm test` 2/2 |
 | 2026-12-17 | Bước 15: migration 002 thêm `orders.note` (up/down) | Chạy up → down → up trên caphego-db: `\d orders` có/không/có cột `note text` cho phép rỗng; `orders` giữ 5 dòng cả ba lần; `pg_dump -s -t orders` trước 002 và sau down giống hệt. `flutter analyze` No issues; `flutter test` 18/18; `npm test` 2/2 |
 | 2026-12-17 | Bước 16: `docs/du-lieu/tao-don.sql` tạo đơn trong một giao dịch | Lần 1 (ROLLBACK): 5/8/2 → 5/8/2 ĐẠT; lần 2 (món 2 số lượng 0, bị `order_items_quantity_check` chặn, ROLLBACK): 5/8/2 → 5/8/2 ĐẠT; lần 3 (COMMIT): 5/8/2 → 6/10/3 ĐẠT — CPG-0006, 105.000 − 20.000 = 85.000đ, +8 điểm (4 → 12). `flutter analyze` No issues; `flutter test` 18/18; `npm test` 2/2 |
+| 2026-12-17 | Bước 17: lệnh `/kiem-truy-van` (soát SQL theo 5 điều, chỉ đọc) | Thử `/kiem-truy-van docs/du-lieu/tao-don.sql`: in bảng 5 dòng, cả 5 ĐẠT, không chạy psql. Chưa thử câu KHÔNG ĐẠT. `flutter analyze` No issues; `flutter test` 18/18; `npm test` 2/2 |

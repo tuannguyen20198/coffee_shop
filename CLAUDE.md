@@ -32,6 +32,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - Database (chạy ở gốc, cần `.env` chép từ `.env.example`): `docker compose up -d --wait` · `docker compose ps` · `docker compose down`. **Không** dùng `down -v` (xóa mất dữ liệu).
 - Tạo bảng / nạp lại dữ liệu mẫu: `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q' < api/db/schema.sql` (hoặc `< api/db/seeds/001_du_lieu_mau.sql`); chi tiết ở README.md.
 - Chạy câu hỏi dữ liệu (chỉ đọc): `docker compose exec -T -e PGOPTIONS='-c default_transaction_read_only=on' db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < docs/du-lieu/cau-hoi.sql`.
+- Soát một câu SQL (chỉ đọc, không chạy): `/kiem-truy-van <câu SQL hoặc file .sql>` → bảng ĐẠT/KHÔNG ĐẠT 5 điều.
 - Git: `git status` · `git diff`; commit và push luôn hỏi người dùng trước.
 
 ## 4. Quy ước mã
