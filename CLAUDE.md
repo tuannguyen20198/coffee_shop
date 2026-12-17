@@ -8,13 +8,15 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - `app/`: app Flutter (màn giới thiệu quán, lưới món, nút Đặt trước, dòng trạng thái máy chủ).
 - `api/`: máy chủ Node + Express cho app; hiện mới có `GET /api/v1/health`.
 - `docs/`: đặc tả (`dac-ta/`), quyết định kỹ thuật (`adr/`), bàn giao (`ban-giao/`).
+- Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
+- Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
 - Người dùng cuối, quy mô, ngày ra mắt: cần tôi bổ sung.
 
 ## 2. Công nghệ
 
 - App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`.
 - Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, test bằng `node:test` có sẵn.
-- Cơ sở dữ liệu: chưa chọn (`api/db/migrations`, `api/db/seeds` còn trống) — cần tôi bổ sung.
+- Cơ sở dữ liệu: PostgreSQL 16, chạy bằng Docker Compose (`api/db/migrations`, `api/db/seeds` còn trống).
 - Thiết bị chạy thử: máy ảo iOS (iPhone 17 Pro) và máy ảo Android `Medium_Phone_API_37.0`.
 - Nơi triển khai server (máy chủ thật, https): cần tôi bổ sung.
 
@@ -33,6 +35,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - JS: CommonJS (`require`), `src/server.js` xuất `app` để test tự mở cổng tạm.
 - Mỗi tính năng mới có ít nhất 1 test (`app/test/`, `api/tests/*.test.js`); `flutter analyze` không có cảnh báo mới.
 - Commit bắt đầu bằng `feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:`; 1 bước = 1 commit.
+- Làm API hay màn hình nào thì đọc việc tương ứng trong [docs/use-case.md](docs/use-case.md) trước.
 
 ## 5. Quy ước API
 
