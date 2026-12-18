@@ -1,6 +1,11 @@
 // Dùng chung cho test: mở server ở cổng tạm, gọi JSON, biết có database để chạy test thật không.
 const { randomUUID } = require('node:crypto');
+
+// Khóa ký vé riêng cho test (chỉ đặt khi chưa có); phải đặt trước khi nạp server.
+process.env.AUTH_SECRET ||= 'khoa-ky-ve-chi-dung-cho-test-0123456789';
+
 const app = require('../src/server');
+const { signAccessToken } = require('../src/services/tokens');
 const db = require('../src/repositories/db');
 
 // Test cần database chỉ chạy khi có DATABASE_URL (trỏ vào database thử đã nạp dữ liệu mẫu).
@@ -55,4 +60,7 @@ const cart = (extra = {}) => ({
   ...extra,
 });
 
-module.exports = { startServer, dbSkip, closeDb: db.close, newCustomer, tomorrowAt8, cart };
+// Header đăng nhập cho người dùng id (server lấy vai trò từ database, không từ vé).
+const auth = (id) => ({ authorization: `Bearer ${signAccessToken({ id, role: 'customer' }).token}` });
+
+module.exports = { startServer, dbSkip, closeDb: db.close, newCustomer, tomorrowAt8, cart, auth };

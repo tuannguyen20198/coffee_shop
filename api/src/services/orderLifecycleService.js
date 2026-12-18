@@ -94,8 +94,7 @@ async function cancelOrder(user, orderCode) {
   });
 }
 
-// Việc 14: giao ở quầy. Chỉ ghi một lần; bấm lại trả already_picked_up: true.
-// [CHƯA PHÂN QUYỀN] chưa kiểm vai trò nhân viên / chủ quán.
+// Việc 14: giao ở quầy (nhân viên, chủ quán — kiểm ở routes). Chỉ ghi một lần; bấm lại trả already_picked_up: true.
 async function pickupOrder(user, orderCode) {
   return db.withTransaction(async (client) => {
     const order = await orderRepository.findByCode(orderCode, { client, forUpdate: true });
@@ -110,7 +109,7 @@ async function pickupOrder(user, orderCode) {
   });
 }
 
-// Việc 22: placed → preparing → ready. [CHƯA PHÂN QUYỀN] chưa kiểm vai trò.
+// Việc 22: placed → preparing → ready (nhân viên, chủ quán — kiểm ở routes).
 async function changeStatus(user, orderCode, to) {
   return db.withTransaction(async (client) => {
     const order = await orderRepository.findByCode(orderCode, { client, forUpdate: true });

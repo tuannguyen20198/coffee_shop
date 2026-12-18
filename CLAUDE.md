@@ -6,7 +6,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - **CàPhê Go**: app đặt trước cà phê — khách xem thực đơn, chọn số lượng, đặt trước rồi đến lấy.
 - `app/`: app Flutter (màn giới thiệu quán, lưới món, nút Đặt trước, dòng trạng thái máy chủ).
-- `api/`: máy chủ Node + Express cho app: health, thực đơn và đơn hàng (việc 7–12, 14, 22 trong `docs/api.md`); chưa có đăng nhập (tạm lấy khách từ header `X-User-Id`).
+- `api/`: máy chủ Node + Express cho app: health, đăng nhập (việc 1–6), thực đơn và đơn hàng (việc 7–12, 14, 22 trong `docs/api.md`).
 - `docs/`: đặc tả (`dac-ta/`), quyết định kỹ thuật (`adr/`), bàn giao (`ban-giao/`).
 - Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
@@ -19,7 +19,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 ## 2. Công nghệ
 
 - App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`.
-- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, `pg` (PostgreSQL), test bằng `node:test` có sẵn. Cần `DATABASE_URL` trong `api/.env` (mẫu ở `api/.env.example`).
+- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, `pg` (PostgreSQL), `jsonwebtoken` (ký vé), test bằng `node:test` có sẵn. Cần `DATABASE_URL` và `AUTH_SECRET` trong `api/.env` (mẫu ở `api/.env.example`). Chưa có hãng gửi email: mã 6 số in ra log server (`EMAIL_MODE=console`).
 - Cơ sở dữ liệu: PostgreSQL 16.4 trong container `caphego-db` (`docker-compose.yml` ở gốc), dữ liệu ở ổ chứa `caphego-db-data`; Adminer xem dữ liệu ở http://localhost:8080. Chỉ mở ở 127.0.0.1. Cấu trúc 12 bảng: `api/db/schema.sql` (chạy một lần trên database trống); dữ liệu mẫu: `api/db/seeds/001_du_lieu_mau.sql` (xóa sạch rồi nạp lại). Migration ở `api/db/migrations/NNN_ten.up.sql` / `.down.sql` (hiện có 002 thêm `orders.note`, đã chạy trên caphego-db; chạy bằng psql như lệnh dưới).
 - Thiết bị chạy thử: máy ảo iOS (iPhone 17 Pro) và máy ảo Android `Medium_Phone_API_37.0`.
 - Nơi triển khai server (máy chủ thật, https): cần tôi bổ sung.

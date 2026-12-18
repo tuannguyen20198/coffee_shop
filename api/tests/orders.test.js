@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const db = require('../src/repositories/db');
 const pointRepository = require('../src/repositories/pointRepository');
-const { startServer, dbSkip, closeDb, newCustomer, tomorrowAt8, cart } = require('./helpers');
+const { startServer, dbSkip, closeDb, newCustomer, tomorrowAt8, cart, auth } = require('./helpers');
 
 after(closeDb);
 
@@ -22,7 +22,7 @@ async function countRows(userId) {
 test('đặt đơn: 201, tiền server tự tính, gửi lại cùng mã thì trả đúng đơn cũ (200)', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
   const userId = await newCustomer();
-  const headers = { 'x-user-id': String(userId) };
+  const headers = { ...auth(userId) };
   const body = cart({ voucher_code: 'giam20k', note: 'ít ngọt giúp em' });
 
   const first = await call('POST', '/orders', { body, headers });
@@ -51,7 +51,7 @@ test('mã yêu cầu gửi bằng header Idempotency-Key', { skip: dbSkip }, asy
   const userId = await newCustomer();
   const key = randomUUID();
   const { request_id, ...body } = cart({ payment_method: 'vietqr' });
-  const headers = { 'x-user-id': String(userId), 'idempotency-key': key };
+  const headers = { ...auth(userId), 'idempotency-key': key };
   const first = await call('POST', '/orders', { body, headers });
   assert.equal(first.status, 201);
   assert.equal(first.body.data.payment_status, 'unpaid');
@@ -66,7 +66,7 @@ test('mã yêu cầu gửi bằng header Idempotency-Key', { skip: dbSkip }, asy
 test('dùng điểm: trừ tiền và ghi sổ điểm trong cùng giao dịch', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
   const userId = await newCustomer(10);
-  const res = await call('POST', '/orders', { body: cart({ points_to_use: 4 }), headers: { 'x-user-id': String(userId) } });
+  const res = await call('POST', '/orders', { body: cart({ points_to_use: 4 }), headers: { ...auth(userId) } });
   assert.equal(res.status, 201);
   assert.deepEqual([res.body.data.points_used, res.body.data.points_discount, res.body.data.total], [4, 4000, 101000]);
   assert.equal(await pointRepository.getBalance(userId), 6);
@@ -83,7 +83,7 @@ test('lỗi giữa chừng (sau khi đã ghi đơn và món) → không ghi gì'
   console.error = () => {};
   t.after(() => { console.error = errLog; });
 
-  const res = await call('POST', '/orders', { body: cart({ points_to_use: 4 }), headers: { 'x-user-id': String(userId) } });
+  const res = await call('POST', '/orders', { body: cart({ points_to_use: 4 }), headers: { ...auth(userId) } });
   assert.equal(res.status, 500);
   assert.equal(res.body.error.code, 'INTERNAL_ERROR');
   assert.deepEqual(await countRows(userId), before);
@@ -92,7 +92,7 @@ test('lỗi giữa chừng (sau khi đã ghi đơn và món) → không ghi gì'
 test('các ca sai không tạo đơn và trả đúng mã lỗi', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
   const userId = await newCustomer();
-  const headers = { 'x-user-id': String(userId) };
+  const headers = { ...auth(userId) };
   const post = (extra) => call('POST', '/orders', { body: cart(extra), headers });
   const expect = async (res, status, codeName, reason) => {
     assert.equal(res.status, status, JSON.stringify(res.body));
@@ -112,14 +112,14 @@ test('các ca sai không tạo đơn và trả đúng mã lỗi', { skip: dbSkip
   assert.deepEqual(await countRows(userId), { orders: 0, items: 0, points: 0 });
 
   await expect(await call('POST', '/orders', { body: cart() }), 401, 'UNAUTHENTICATED');
-  await expect(await call('POST', '/orders', { body: cart(), headers: { 'x-user-id': '999999' } }), 401, 'UNAUTHENTICATED');
+  await expect(await call('POST', '/orders', { body: cart(), headers: { ...auth(999999) } }), 401, 'UNAUTHENTICATED');
 });
 
 test('tạm tính: trả tiền, không tạo đơn', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
   const userId = await newCustomer();
   const { items } = cart();
-  const res = await call('POST', '/orders/quote', { body: { items, voucher_code: 'GIAM20K' }, headers: { 'x-user-id': String(userId) } });
+  const res = await call('POST', '/orders/quote', { body: { items, voucher_code: 'GIAM20K' }, headers: { ...auth(userId) } });
   assert.equal(res.status, 200);
   assert.deepEqual([res.body.data.subtotal, res.body.data.voucher_discount, res.body.data.total], [105000, 20000, 85000]);
   assert.deepEqual(await countRows(userId), { orders: 0, items: 0, points: 0 });

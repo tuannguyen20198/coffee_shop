@@ -3,7 +3,7 @@ const db = require('./db');
 
 // Tài khoản còn hoạt động (chưa xóa).
 async function findActiveById(id, client = db) {
-  const { rows } = await client.query('SELECT id, role FROM users WHERE id = $1 AND deleted_at IS NULL', [id]);
+  const { rows } = await client.query('SELECT id, email, role FROM users WHERE id = $1 AND deleted_at IS NULL', [id]);
   return rows[0] || null;
 }
 
@@ -14,4 +14,26 @@ async function lockById(client, id) {
   return rows[0] || null;
 }
 
-module.exports = { findActiveById, lockById };
+async function findActiveByEmail(client, email) {
+  const { rows } = await client.query(
+    'SELECT id, email, role FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL',
+    [email],
+  );
+  return rows[0] || null;
+}
+
+// Email chưa có tài khoản → tạo khách mới. Nhân viên, chủ quán do quán tạo sẵn (ADR 0003).
+async function createCustomer(client, email) {
+  const { rows } = await client.query(
+    "INSERT INTO users (email, role) VALUES ($1, 'customer') RETURNING id, email, role",
+    [email],
+  );
+  return rows[0];
+}
+
+// Xóa tài khoản (UC02) [ĐOÁN, docs/erd.md]: giữ dòng cho báo cáo, xóa trắng email, ghi giờ xóa.
+async function softDelete(client, id) {
+  await client.query('UPDATE users SET email = NULL, deleted_at = now() WHERE id = $1 AND deleted_at IS NULL', [id]);
+}
+
+module.exports = { findActiveById, lockById, findActiveByEmail, createCustomer, softDelete };

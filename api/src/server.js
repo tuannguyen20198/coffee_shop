@@ -5,6 +5,7 @@ const config = require('./config');
 const { AppError, validationFailed, notFound, internalError, toBody } = require('./errors');
 const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const authRoutes = require('./routes/authRoutes');
 
 const app = express();
 const api = express.Router();
@@ -16,6 +17,7 @@ api.get('/health', (req, res) => {
   res.json({ data: { status: 'ok' } });
 });
 
+api.use(authRoutes);
 api.use(menuRoutes);
 api.use(orderRoutes);
 

@@ -3,7 +3,7 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { checkTransition, checkCancellable } = require('../src/services/orderLifecycleService');
 const pointRepository = require('../src/repositories/pointRepository');
-const { startServer, dbSkip, closeDb, newCustomer, cart } = require('./helpers');
+const { startServer, dbSkip, closeDb, newCustomer, cart, auth } = require('./helpers');
 
 after(closeDb);
 
@@ -34,7 +34,7 @@ async function setup(t) {
   const call = await startServer(t);
   const customer = await newCustomer(10);
   const staff = await newCustomer(0, 'staff');
-  const as = (id) => ({ 'x-user-id': String(id) });
+  const as = (id) => ({ ...auth(id) });
   const place = async (extra) => {
     const res = await call('POST', '/orders', { body: cart(extra), headers: as(customer) });
     assert.equal(res.status, 201, JSON.stringify(res.body));

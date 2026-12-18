@@ -1,15 +1,29 @@
-// TẠM THỜI, chưa có đăng nhập: biết khách nào qua header X-User-Id (id trong bảng users).
-// Khi làm đăng nhập (ADR 0003) chỉ thay hàm này bằng kiểm `Authorization: Bearer <access_token>`.
+// Biết ai đang gọi: `Authorization: Bearer <access_token>` (ADR 0003).
+// Kiểm chữ ký vé, rồi xem tài khoản còn không (đã xóa thì mọi vé đều 401 — docs/api.md).
 const userRepository = require('../repositories/userRepository');
-const { unauthenticated } = require('../errors');
+const { verifyAccessToken } = require('../services/tokens');
+const { AppError, unauthenticated } = require('../errors');
 
 async function requireUser(req, res, next) {
-  const raw = req.get('x-user-id');
-  if (!raw || !/^[1-9]\d{0,15}$/.test(raw)) return next(unauthenticated());
-  const user = await userRepository.findActiveById(Number(raw));
+  const match = /^Bearer ([A-Za-z0-9._~+/=-]+)$/.exec(req.get('authorization') || '');
+  if (!match) return next(unauthenticated());
+  const userId = verifyAccessToken(match[1]);
+  if (!userId) return next(unauthenticated());
+  const user = await userRepository.findActiveById(userId);
   if (!user) return next(unauthenticated());
-  req.user = user;
+  req.user = user; // vai trò lấy từ database, không tin vai trò ghi trong vé
   next();
 }
 
-module.exports = { requireUser };
+// Đúng người nhưng sai vai trò → 403. Chủ quán làm được mọi việc của nhân viên.
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (roles.includes(req.user.role)) return next();
+    next(new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn không làm được việc này.'));
+  };
+}
+
+const customerOnly = [requireUser, requireRole('customer')];
+const staffOnly = [requireUser, requireRole('staff', 'owner')];
+
+module.exports = { requireUser, requireRole, customerOnly, staffOnly };
