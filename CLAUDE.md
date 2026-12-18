@@ -11,6 +11,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
 - Sơ đồ dữ liệu (12 bảng, dữ liệu nằm ở điện thoại hay server): [docs/erd.md](docs/erd.md).
+- Danh sách API (22 việc, khuôn trả lời, mã lỗi): [docs/api.md](docs/api.md).
 - Câu SELECT hỏi dữ liệu (doanh thu, món bán chạy, đơn chờ, khách chưa đặt): [docs/du-lieu/cau-hoi.sql](docs/du-lieu/cau-hoi.sql).
 - Tạo đơn mẫu trong một giao dịch (thử ROLLBACK / lỗi giữa chừng / COMMIT): [docs/du-lieu/tao-don.sql](docs/du-lieu/tao-don.sql).
 - Người dùng cuối, quy mô, ngày ra mắt: cần tôi bổ sung.
@@ -48,8 +49,9 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - Mọi đường dẫn bắt đầu bằng `/api/v1`; vào và ra đều là JSON.
 - Trả thành công: bọc trong `data`, vd `{"data":{"status":"ok"}}`.
-- Dạng trả lỗi (mã lỗi, thông báo) và mã HTTP cho từng loại lỗi: cần tôi bổ sung.
-- Xác thực người dùng / khoá API: cần tôi bổ sung.
+- Trả lỗi: `{"error":{"code":"VOUCHER_EXPIRED","message":"<câu tiếng Việt>","details":{…}}}`; `code` tiếng Anh cố định, `message` tiếng Việt hiện thẳng cho người dùng. Mã HTTP và mã lỗi từng việc: [docs/api.md](docs/api.md).
+- Tiền gửi/trả là số nguyên đồng; app không gửi giá. Giờ theo ISO 8601 có múi giờ. Danh sách trả đầy đủ, chưa chia trang.
+- Xác thực: mã 6 số qua email cho cả 3 vai trò; `Authorization: Bearer <access_token>` (15 phút) + `refresh_token` (30 ngày, đổi vé mới mỗi lần). Thực đơn và thông tin quán xem không cần đăng nhập. Chi tiết: [docs/adr/0003-dang-nhap.md](docs/adr/0003-dang-nhap.md).
 - Địa chỉ app gọi tới đặt trong `app/lib/config.dart` (`apiBaseUrl`, chờ tối đa 5 giây).
 
 ## 6. Nhật ký làm việc

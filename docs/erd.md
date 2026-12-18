@@ -176,7 +176,7 @@ Mỗi dòng là một người dùng app: khách, nhân viên quầy hoặc ch�
 
 - **Không có cột "số điểm hiện có".** Số điểm lấy từ dòng mới nhất của `point_history`, để chỉ có một nơi ghi điểm và không bao giờ lệch.
 - **Xóa tài khoản (UC02)** [ĐOÁN]: không xóa hẳn dòng, vì đơn cũ vẫn cần cho báo cáo doanh thu. Server ghi `deleted_at`, xóa trắng `email`, xóa vé đăng nhập và điện thoại của người đó. Khách đăng nhập lại bằng email cũ sẽ thành một tài khoản **mới**, không thấy dữ liệu cũ, đúng yêu cầu của UC02. Điểm, voucher và đơn chưa xong xử lý ra sao: cần hỏi chủ quán.
-- Nhân viên và chủ quán có đăng nhập bằng mã email như khách không: cần hỏi chủ quán. Bảng này dùng được cho cả hai cách.
+- Nhân viên và chủ quán đăng nhập bằng mã email như khách ([ADR 0003](adr/0003-dang-nhap.md)); server phân quyền theo `role`.
 
 **Trỏ sang bảng khác:** không có. Các bảng khác trỏ vào bảng này.
 
@@ -279,7 +279,7 @@ Mỗi dòng là một đơn mang đi của một khách: giờ lấy, cách tr�
 | `order_code` | **Mã đơn** khách đưa ở quầy | chữ | Duy nhất. Khác `id` để không ai đoán được đơn của người khác [ĐOÁN]. Số hay QR: cần hỏi chủ quán |
 | `user_id` | Khách đặt đơn | số | **Khóa ngoại → `users`** |
 | `request_id` | **Mã yêu cầu duy nhất** app gửi kèm mỗi lần đặt | chữ | Duy nhất theo từng khách. Mất mạng bấm lại thì server thấy mã này đã có và trả lại đơn cũ, không tạo đơn thứ hai (UC05) |
-| `status` | Trạng thái đơn | chữ | [ĐOÁN]: `awaiting_payment` (chờ chuyển khoản), `placed` (đã đặt), `preparing` (đang pha), `ready` (xong), `picked_up` (đã nhận), `cancelled` (đã hủy). Danh sách chính xác: cần hỏi chủ quán |
+| `status` | Trạng thái đơn | chữ | `placed` (đã đặt), `preparing` (đang pha), `ready` (xong), `picked_up` (đã nhận), `cancelled` (đã hủy) — khớp `schema.sql`. Không có "chờ chuyển khoản": đơn VietQR chưa trả là `placed` có `paid_at` trống; server trả thêm `payment_status` (xem [api.md](api.md#trạng-thái-đơn-và-trạng-thái-trả-tiền)). Ai đổi sang "đang pha", "xong": nhân viên quầy hoặc chủ quán (UC15) |
 | `pickup_at` | Giờ khách tới lấy | giờ kèm múi giờ | Phải trong 6:30 – 21:00 giờ Việt Nam; server kiểm tra lại |
 | `payment_method` | Cách trả: `cash` (tiền mặt tại quầy), `vietqr` (chuyển khoản) | chữ | |
 | `payment_deadline` | Hạn chót chuyển khoản | giờ kèm múi giờ | Chỉ đơn VietQR: lúc tạo đơn + 15 phút. Trống với đơn tiền mặt. Server khởi động lại vẫn đọc được hạn này để tự hủy (UC14) |
@@ -458,7 +458,7 @@ Cách làm: lúc đặt đơn, server **chép** mọi thứ ảnh hưởng tới
 
 ## Chỗ còn cần chốt
 
-- **Các trạng thái đơn** (`orders.status`) và ai đổi sang "đang pha", "xong": cần hỏi chủ quán.
+- **Các trạng thái đơn** (`orders.status`): đã chốt 5 giá trị của `schema.sql`, nhân viên/chủ quán đổi sang "đang pha", "xong" (UC15, [api.md](api.md)). Chủ quán vẫn có thể muốn thêm trạng thái khác.
 - **Luật voucher và luật điểm**: các cột của `vouchers` và `point_history.reason` mới là chỗ để sẵn.
 - **Xóa tài khoản**: giữ dòng, xóa trắng email là [ĐOÁN]; điểm, voucher và đơn chưa xong xử lý ra sao: cần hỏi chủ quán.
 - **Xác nhận tiền VietQR**: `orders.paid_at` do nhân viên bấm hay ngân hàng báo tự động: cần hỏi chủ quán.

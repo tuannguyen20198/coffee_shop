@@ -25,6 +25,7 @@ rectangle "App CàPhê Go" {
   usecase "Tạo voucher" as UC12
   usecase "Xem báo cáo ngày" as UC13
   usecase "Tự hủy đơn chuyển khoản\nquá 15 phút" as UC14
+  usecase "Đánh dấu đơn\nđang pha / xong" as UC15
 }
 
 ' Khách
@@ -40,6 +41,7 @@ Khach -- UC09
 
 ' Nhân viên quầy
 NhanVien -- UC10
+NhanVien -- UC15
 
 ' Chủ quán: mọi việc của Nhân viên quầy, cộng thêm
 ChuQuan --|> NhanVien

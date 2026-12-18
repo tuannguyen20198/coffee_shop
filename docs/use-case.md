@@ -1,7 +1,7 @@
 # Use case — CàPhê Go
 
 - **Nguồn:** [docs/dac-ta/nghiep-vu.md](dac-ta/nghiep-vu.md) và sơ đồ [docs/use-case.puml](use-case.puml).
-- **Phạm vi:** đúng 14 việc dưới đây. Ý tưởng ngoài danh sách ghi ở mục [Để sau](#để-sau).
+- **Phạm vi:** đúng 15 việc dưới đây (UC15 chuyển từ mục Để sau lên ngày 18/12/2026). Ý tưởng ngoài danh sách ghi ở mục [Để sau](#để-sau).
 - **Quy ước:**
   - Chỗ ghi "**cần hỏi chủ quán**" là chưa có thông tin. Khi làm app, không tự đoán.
   - Tiền, giảm giá và điểm luôn do **server tính**. App chỉ hiển thị số server trả về.
@@ -41,6 +41,7 @@
 | UC12 | [Tạo voucher](#uc12--tạo-voucher) | Cần hỏi chủ quán |
 | UC13 | [Xem báo cáo ngày](#uc13--xem-báo-cáo-ngày) | Chủ quán |
 | UC14 | [Tự hủy đơn chuyển khoản quá 15 phút](#uc14--tự-hủy-đơn-chuyển-khoản-quá-15-phút) | Thời gian |
+| UC15 | [Đánh dấu đơn đang pha / xong](#uc15--đánh-dấu-đơn-đang-pha--xong) | Nhân viên quầy, Chủ quán |
 
 ---
 
@@ -49,7 +50,7 @@
 **Ai làm, cần có gì trước**
 - Khách (customer).
 - Có một địa chỉ email nhận được thư.
-- Nhân viên quầy và Chủ quán có đăng nhập cùng cách này không: cần hỏi chủ quán.
+- Nhân viên quầy và Chủ quán đăng nhập cùng cách này ([ADR 0003](adr/0003-dang-nhap.md)).
 
 **Các bước suôn sẻ**
 1. Khách nhập email rồi bấm gửi mã.
@@ -102,7 +103,7 @@
 
 **Ai làm, cần có gì trước**
 - Khách (customer).
-- Phải đăng nhập mới xem được không: cần hỏi chủ quán.
+- Không cần đăng nhập ([ADR 0003](adr/0003-dang-nhap.md)); tới lúc đặt đơn (UC05) mới phải đăng nhập.
 
 **Các bước suôn sẻ**
 1. Khách mở màn thực đơn.
@@ -210,7 +211,7 @@
 - Khách (customer).
 - Đã đăng nhập, có đơn chưa nhận món.
 - **Quán chưa pha đơn đó** (luật đã chốt).
-- Ai đánh dấu đơn "đang pha", và đánh dấu bằng cách nào: cần hỏi chủ quán.
+- Nhân viên quầy hoặc Chủ quán đánh dấu đơn "đang pha" ở [UC15](#uc15--đánh-dấu-đơn-đang-pha--xong).
 
 **Các bước suôn sẻ**
 1. Khách mở đơn, bấm "Hủy đơn".
@@ -444,13 +445,41 @@
 
 ---
 
+## UC15 · Đánh dấu đơn đang pha / xong
+
+**Ai làm, cần có gì trước**
+- Nhân viên quầy (staff). Chủ quán (owner) cũng làm được.
+- Đơn đang ở trạng thái đã đặt hoặc đang pha.
+- Chuyển từ mục "Để sau" lên ngày 18/12/2026, vì UC06 cần trạng thái "đang pha".
+
+**Các bước suôn sẻ**
+1. Nhân viên mở đơn (nhập hoặc quét mã đơn, như UC10).
+2. Nhân viên bắt đầu pha, bấm "Đang pha". App gửi lên server; server đổi đơn sang đang pha. Từ lúc này khách không hủy được nữa (UC06).
+3. Pha xong, nhân viên bấm "Xong". Server đổi đơn sang xong.
+4. Khách mở đơn (UC07) thấy trạng thái mới.
+
+**Chuyện trục trặc**
+- **Đơn VietQR chưa trả:** server không cho chuyển sang đang pha, app báo "đơn chưa trả tiền". Cách quán biết đã nhận tiền: cần hỏi chủ quán.
+- **Đơn vừa bị khách hủy hoặc tự hủy (UC14):** server từ chối, app báo đơn đã hủy.
+- **Bấm sai thứ tự** (ví dụ đơn đã xong mà bấm "Đang pha"): server từ chối, không cho đi lùi.
+- **Mất mạng:** app báo mất mạng, đơn vẫn như cũ. Bấm lại cùng một nút thì server vẫn chỉ đổi một lần.
+- Có báo cho khách khi đơn xong không: thông báo đẩy còn ở mục "Để sau".
+
+**Kiểm tra**
+- Khi nhân viên bấm "Đang pha" ở đơn đã đặt thì đơn sang đang pha, và khách bấm hủy bị từ chối.
+- Khi nhân viên bấm "Xong" ở đơn đang pha thì đơn sang xong.
+- Khi bấm "Đang pha" ở đơn VietQR chưa trả thì server từ chối.
+- Khi bấm "Đang pha" ở đơn đã xong hoặc đã hủy thì server từ chối.
+- Khi tài khoản khách gọi việc này thì server từ chối.
+
+---
+
 ## Để sau
 
-Các ý dưới đây nằm ngoài 14 việc. Chưa làm.
+Các ý dưới đây nằm ngoài 15 việc. Chưa làm.
 
 - Đổi điểm lấy ly (luật điểm: cần hỏi chủ quán).
 - Thông báo đẩy khi đơn đổi trạng thái.
-- Nhân viên đánh dấu đơn "đang pha / xong" (UC06 cần trạng thái "đang pha").
 - Xử lý khách không tới lấy hoặc tới trễ.
 - Nhắc cập nhật app, và chỉ bắt buộc cập nhật khi bản cũ không dùng được nữa.
 - Xác nhận đã nhận tiền VietQR (tự động hay nhân viên xem).

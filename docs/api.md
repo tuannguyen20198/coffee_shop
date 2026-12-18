@@ -1,0 +1,203 @@
+# API — CàPhê Go
+
+Mọi việc app nhờ server làm: địa chỉ, ai được làm, app gửi gì, server trả gì, lỗi nào.
+Chưa có mã; mỗi việc khi làm phải đọc lại use case tương ứng.
+
+- **Nguồn:** [docs/use-case.md](use-case.md) (UC01–UC15), [docs/erd.md](erd.md), `api/db/schema.sql`,
+  migration `api/db/migrations/002_them_ghi_chu_don.up.sql` (cột `orders.note`).
+- **Đăng nhập:** [ADR 0003](adr/0003-dang-nhap.md).
+- **Trạng thái:** đã được người dùng duyệt ngày 18/12/2026. Chỗ "cần hỏi chủ quán" vẫn chưa chốt.
+- **Chưa chia trang:** danh sách trả đầy đủ một lần. Chia trang làm ở bài 5.3.
+
+## Quy ước chung
+
+- Mọi địa chỉ bắt đầu bằng `/api/v1`. Gửi lên và trả về đều là JSON (`Content-Type: application/json`).
+- **Tiền** là số nguyên đồng (`29000`). **App không gửi giá** lên server; mọi số tiền, giảm giá, điểm do server tính.
+- **Giờ** gửi và trả theo ISO 8601 có múi giờ, ví dụ `2026-12-18T07:30:00+07:00`.
+  Giờ mở cửa, "hôm nay" của báo cáo đều tính theo giờ Việt Nam (Asia/Ho_Chi_Minh).
+- **Việc cần đăng nhập** gửi kèm `Authorization: Bearer <access_token>` (xem [ADR 0003](adr/0003-dang-nhap.md)).
+- **Bấm lại không tạo hai lần:** đặt đơn có `request_id`; hủy đơn, giao đơn, đổi trạng thái, đăng xuất
+  bấm lại vẫn ra cùng kết quả; tạo voucher xem mục [Gửi lại khi tạo voucher](#gửi-lại-khi-tạo-voucher).
+
+### Khuôn trả lời
+
+Thành công (HTTP 200, hoặc 201 khi vừa tạo mới):
+
+```json
+{ "data": { "status": "ok" } }
+```
+
+Lỗi:
+
+```json
+{
+  "error": {
+    "code": "PRODUCT_UNAVAILABLE",
+    "message": "Có món trong giỏ đã hết, bạn bỏ ra rồi đặt lại nhé.",
+    "details": { "product_ids": [7] }
+  }
+}
+```
+
+- `code`: mã cố định, tiếng Anh, app dựa vào đây để rẽ nhánh. Không đổi tên mã đã phát hành.
+- `message`: câu tiếng Việt, app hiện thẳng cho người dùng.
+- `details`: có thể không có. Lỗi kiểm tra ô ghi `details.fields`, ví dụ `{"fields": {"email": "Email không đúng định dạng."}}`.
+
+### Lỗi việc nào cũng có thể gặp
+
+| HTTP | `code` | Khi nào | `message` mẫu |
+|---|---|---|---|
+| 400 | `VALIDATION_FAILED` | Thiếu ô, sai kiểu, sai định dạng | "Thông tin gửi lên chưa đúng." |
+| 401 | `UNAUTHENTICATED` | Chưa đăng nhập, token sai hoặc hết hạn | "Bạn cần đăng nhập lại." |
+| 403 | `FORBIDDEN` | Đúng người nhưng sai vai trò | "Tài khoản của bạn không làm được việc này." |
+| 404 | `NOT_FOUND` | Địa chỉ không có | "Không tìm thấy." |
+| 500 | `INTERNAL_ERROR` | Lỗi phía server | "Máy chủ đang gặp sự cố, bạn thử lại sau nhé." |
+
+Mất mạng do app tự xử lý (báo mất mạng, giữ nguyên chữ đã nhập, cho bấm lại), không có trong bảng.
+
+## Danh sách 22 việc
+
+Vai trò: **khách** (`customer`), **nhân viên** (`staff`), **chủ quán** (`owner`). Chủ quán làm được mọi việc của nhân viên.
+
+| # | Việc (UC) | Ai được làm | Địa chỉ | App gửi lên | Server trả về (`data`) | Lỗi riêng |
+|---|---|---|---|---|---|---|
+| 1 | Gửi mã đăng nhập (UC01) | Ai cũng được | `POST /api/v1/auth/otp` | `email` | `sent: true`, `resend_after_seconds` | 400 `EMAIL_INVALID` · 429 `OTP_TOO_SOON` (gửi lại quá sớm) · 502 `EMAIL_SEND_FAILED` |
+| 2 | Nhập mã, đăng nhập (UC01) | Ai cũng được | `POST /api/v1/auth/otp/verify` | `email`, `code` (6 số) | `access_token`, `access_expires_at`, `refresh_token`, `user {id, email, role}` | 400 `OTP_WRONG` (`details.attempts_left`) · 400 `OTP_EXPIRED` · 429 `OTP_TOO_MANY_ATTEMPTS` |
+| 3 | Giữ đăng nhập | Đã đăng nhập | `POST /api/v1/auth/refresh` | `refresh_token` | cặp `access_token`, `access_expires_at`, `refresh_token` mới (vé cũ bị hủy) | 401 `REFRESH_INVALID` |
+| 4 | Đăng xuất | Đã đăng nhập | `POST /api/v1/auth/logout` | `refresh_token` | `logged_out: true` (bấm lại vẫn vậy) | — |
+| 5 | Xem mình là ai | Đã đăng nhập | `GET /api/v1/me` | — | `id`, `email`, `role` | — |
+| 6 | Xóa tài khoản (UC02) | Khách | `DELETE /api/v1/me` | — | `deleted: true` | 409 `ACCOUNT_HAS_OPEN_ORDERS` (chỉ có nếu chủ quán chốt là chặn) |
+| 7 | Xem thực đơn (UC03) | Ai cũng được, **không cần đăng nhập** | `GET /api/v1/menu` | — | `categories[]` → `products[]` {`id`, `name`, `description`, `image_url`, `price` (giá size M), `options {size[], ice[], sugar[]}`}; mỗi tùy chọn có `id`, `name`, `price_delta`, `is_default`. Món tạm ẩn không có | — |
+| 8 | Xem tạm tính giỏ (UC05) | Khách | `POST /api/v1/orders/quote` | `items[]`, `voucher_code`, `points_to_use` như việc 9 | `items[]` kèm `unit_price`, `line_total`; `subtotal`, `voucher_discount`, `points_discount`, `total`. **Không tạo đơn**, chỉ để xem | các lỗi món, voucher, điểm như việc 9 |
+| 9 | Đặt đơn mang đi (UC05, UC08) | Khách | `POST /api/v1/orders` | `request_id`, `items[] {product_id, option_ids[], quantity}`, `pickup_at`, `payment_method` (`cash` / `vietqr`), `voucher_code`?, `points_to_use`?, `note`?. **Không gửi giá** | đơn đầy đủ như việc 11. Mới tạo: 201. `request_id` đã có: 200 kèm đúng đơn cũ | 409 `PRODUCT_UNAVAILABLE` (`details.product_ids`) · 400 `OPTION_INVALID` · 400 `PICKUP_TIME_INVALID` · 409 `VOUCHER_INVALID` (`details.reason`) · 409 `POINTS_NOT_ENOUGH` · 409 `REQUEST_ID_REUSED` |
+| 10 | Lịch sử đơn (UC07, UC08) | Khách | `GET /api/v1/orders` | — | mọi đơn của chính mình, mới nhất trước: `order_code`, `status`, `payment_status`, `pickup_at`, `total`, `item_count`, `created_at` | — |
+| 11 | Xem một đơn (UC07, UC08, UC10) | Khách (đơn của mình); nhân viên, chủ quán (mọi đơn) | `GET /api/v1/orders/{order_code}` | — | `order_code`, `status`, `payment_method`, `payment_status`, `payment_deadline`, `paid_at`, `vietqr` (nếu trả chuyển khoản), `pickup_at`, `items[]` (`product_id`, `product_name`, `options[]`, `unit_price`, `quantity`, `line_total`), `subtotal`, `voucher_code`, `voucher_discount`, `points_used`, `points_discount`, `total`, `note`, `cancel_reason`, `created_at` | 404 `ORDER_NOT_FOUND` (đơn của người khác cũng 404) |
+| 12 | Hủy đơn (UC06) | Khách (đơn của mình) | `POST /api/v1/orders/{order_code}/cancel` | — | đơn với `status: cancelled` (hủy lại vẫn vậy) | 404 `ORDER_NOT_FOUND` · 409 `ORDER_ALREADY_PREPARING` · 409 `ORDER_NOT_CANCELLABLE` |
+| 13 | Xem điểm (UC09) | Khách | `GET /api/v1/me/points` | — | `balance` | — |
+| 14 | Giao đơn ở quầy (UC10) | Nhân viên, chủ quán | `POST /api/v1/orders/{order_code}/pickup` | — | đơn với `status: picked_up`, `picked_up_at`, `already_picked_up` (chỉ ghi một lần) | 404 `ORDER_NOT_FOUND` · 409 `ORDER_CANCELLED` · 409 `PAYMENT_PENDING` |
+| 15 | Thực đơn để quản lý (UC11) | Chủ quán | `GET /api/v1/admin/menu` | — | như việc 7, thêm món đang ẩn, `is_hidden`, `price_m`, `price_l` | — |
+| 16 | Thêm món (UC11) | Chủ quán | `POST /api/v1/admin/products` | `category_id`, `name`, `description`?, `price_m`, `price_l` (chỉ đồ uống) | món vừa tạo | 404 `CATEGORY_NOT_FOUND` |
+| 17 | Sửa món, tạm ẩn món (UC11) | Chủ quán | `PATCH /api/v1/admin/products/{id}` | chỉ ô đổi: `name`, `description`, `price_m`, `price_l`, `is_hidden` | món sau khi sửa | 404 `PRODUCT_NOT_FOUND` |
+| 18 | Tạo voucher (UC12) | Chủ quán (tạm; ai được giao: cần hỏi chủ quán) | `POST /api/v1/admin/vouchers` | `code`, `discount_type` (`amount` / `percent`), `discount_value`, `max_discount`?, `min_order_amount`?, `starts_at`, `ends_at`, `max_uses`?, `max_uses_per_customer`? | voucher vừa tạo (201), hoặc voucher cũ y hệt (200) | 409 `VOUCHER_CODE_EXISTS` · 400 `VOUCHER_DATES_INVALID` |
+| 19 | Báo cáo ngày (UC13) | Chủ quán | `GET /api/v1/admin/reports/daily?date=YYYY-MM-DD` (bỏ trống = hôm nay, giờ Việt Nam) | — | `date` và các con số chủ quán chốt (số đơn, doanh thu, đơn hủy, món bán chạy…). Ngày không có đơn trả số 0 | 400 `DATE_INVALID` |
+| 20 | Kiểm tra server (đã có) | Ai cũng được | `GET /api/v1/health` | — | `status: "ok"` | — |
+| 21 | Thông tin quán | Ai cũng được, **không cần đăng nhập** | `GET /api/v1/shop` | — | `name`, `address`, `open_time` (`"06:30"`), `close_time` (`"21:00"`), `time_zone` (`"Asia/Ho_Chi_Minh"`) | — |
+| 22 | Đánh dấu đang pha / xong (UC15) | Nhân viên, chủ quán | `POST /api/v1/orders/{order_code}/status` | `status` (`preparing` / `ready`) | đơn sau khi đổi (gửi lại đúng trạng thái đang có vẫn trả 200) | 404 `ORDER_NOT_FOUND` · 409 `STATUS_TRANSITION_INVALID` · 409 `PAYMENT_PENDING` |
+
+Dấu `?` là ô không bắt buộc. Ngoài các lỗi riêng, việc nào cũng có thể gặp các [lỗi chung](#lỗi-việc-nào-cũng-có-thể-gặp).
+
+**Không có địa chỉ riêng:**
+- **UC04 (bỏ vào giỏ):** giỏ nằm trên điện thoại.
+- **UC14 (tự hủy đơn VietQR quá 15 phút):** server tự chạy theo giờ, dựa vào `orders.payment_deadline`.
+- **UC08 (đặt lại đơn cũ):** app lấy món cũ ở việc 11, so với thực đơn ở việc 7 để biết món nào còn bán.
+
+## Ví dụ: đặt đơn (việc 9)
+
+App gửi:
+
+```json
+{
+  "request_id": "6f1c2b4e-8a0d-4c1e-9b7a-2f5d3e1a9c00",
+  "items": [
+    { "product_id": 4, "option_ids": [26, 28, 31], "quantity": 2 },
+    { "product_id": 19, "option_ids": [], "quantity": 1 }
+  ],
+  "pickup_at": "2026-12-18T07:30:00+07:00",
+  "payment_method": "cash",
+  "voucher_code": "GIAM20K",
+  "note": "ít ngọt giúp em"
+}
+```
+
+Server trả (201):
+
+```json
+{
+  "data": {
+    "order_code": "CPG-0007",
+    "status": "placed",
+    "payment_method": "cash",
+    "payment_status": "not_required",
+    "payment_deadline": null,
+    "pickup_at": "2026-12-18T07:30:00+07:00",
+    "items": [
+      { "product_id": 4, "product_name": "Cà phê muối", "options": [{"group": "size", "name": "M"}, {"group": "ice", "name": "Ít đá"}, {"group": "sugar", "name": "Ít đường"}], "unit_price": 35000, "quantity": 2, "line_total": 70000 },
+      { "product_id": 19, "product_name": "Bánh tiramisu", "options": [], "unit_price": 35000, "quantity": 1, "line_total": 35000 }
+    ],
+    "subtotal": 105000,
+    "voucher_code": "GIAM20K",
+    "voucher_discount": 20000,
+    "points_used": 0,
+    "points_discount": 0,
+    "total": 85000,
+    "note": "ít ngọt giúp em",
+    "created_at": "2026-12-18T06:55:12+07:00"
+  }
+}
+```
+
+## Luật server phải giữ
+
+### Đặt đơn và tạm tính (việc 8, 9)
+
+- Tạm tính (việc 8) **chỉ để xem**. Đặt đơn (việc 9) luôn tính lại từ thực đơn hiện tại, không tin số của lần tạm tính.
+- Server kiểm tra lại mọi thứ app đã chặn: món còn bán, tùy chọn thuộc món đó, `quantity` ≥ 1, giờ lấy hợp lệ.
+- Món hết: từ chối **cả đơn**, không tạo đơn thiếu món (`PRODUCT_UNAVAILABLE`, `details.product_ids`).
+- `request_id`: cùng khách gửi lại cùng `request_id` → trả đúng đơn cũ (200), không tạo đơn thứ hai.
+  Cùng `request_id` mà giỏ khác → `REQUEST_ID_REUSED`. App chỉ tạo `request_id` mới khi khách sửa giỏ, giờ lấy, voucher, điểm hoặc cách trả.
+- `VOUCHER_INVALID` có `details.reason`: `expired` (hết hạn hoặc chưa tới ngày), `used_up` (hết lượt), `per_customer_limit`
+  (khách đã dùng đủ lượt), `min_order` (chưa đủ tiền tối thiểu), `inactive` (đã tắt), `not_found` (không có mã này).
+- `note`: không bắt buộc; app cũ không gửi thì vẫn đặt được (migration 002).
+
+### Giờ mở cửa (việc 9, 21)
+
+- Giờ mở cửa **6:30 – 21:00** giờ Việt Nam, theo [use-case.md](use-case.md).
+- Server đọc từ cấu hình `OPEN_TIME` / `CLOSE_TIME` trong `api/.env` (mặc định `06:30` / `21:00`), không ghi cứng trong mã.
+- App lấy giờ ở việc 21 để hiện banner và giới hạn ô chọn giờ, không ghi cứng.
+- `pickup_at` ngoài giờ → `PICKUP_TIME_INVALID`. Giờ lấy sớm nhất sau mấy phút, có cho hẹn sang hôm sau không: cần hỏi chủ quán.
+
+### Trạng thái đơn và trạng thái trả tiền
+
+- `status` (đúng 5 giá trị trong `schema.sql`): `placed` (đã đặt) → `preparing` (đang pha) → `ready` (xong) → `picked_up` (đã nhận);
+  hoặc `cancelled` (đã hủy). Không có `awaiting_payment`.
+- `payment_status` do server suy ra, không lưu thành cột riêng:
+
+| `payment_status` | Khi nào |
+|---|---|
+| `not_required` | `payment_method = cash` (thu tại quầy) |
+| `unpaid` | `payment_method = vietqr` và `paid_at` trống |
+| `paid` | `payment_method = vietqr` và `paid_at` đã có |
+
+- **Ai đổi gì:**
+
+| Từ → sang | Ai / cái gì | Việc |
+|---|---|---|
+| `placed` → `preparing` | Nhân viên, chủ quán. Đơn VietQR chưa trả thì bị chặn (`PAYMENT_PENDING`) | 22 |
+| `preparing` → `ready` | Nhân viên, chủ quán | 22 |
+| `placed` → `cancelled` | Khách (UC06) | 12 |
+| `placed` → `cancelled` | Server, đơn VietQR quá hạn trả (UC14) | — |
+| `placed` / `preparing` / `ready` → `picked_up` | Nhân viên, chủ quán. Đơn VietQR chưa trả thì bị chặn | 14 |
+
+- Đi lùi hoặc nhảy sai (ví dụ `ready` → `preparing`, đổi đơn đã hủy) → `STATUS_TRANSITION_INVALID`.
+- Hủy đơn đang `preparing` / `ready` → `ORDER_ALREADY_PREPARING` ("Quán đã bắt đầu pha, không hủy được nữa.");
+  đơn đã `picked_up` → `ORDER_NOT_CANCELLABLE`.
+
+### Gửi lại khi tạo voucher
+
+- Gửi lại đúng `code`, **nội dung y hệt** voucher đã có và do chính người đó tạo → trả 200 kèm voucher cũ, không tạo thêm.
+- Cùng `code` nhưng nội dung khác, hoặc người khác tạo → 409 `VOUCHER_CODE_EXISTS`. Chưa cần cột `request_id` cho bảng `vouchers`.
+
+### Đăng nhập và quyền
+
+- Cách đăng nhập, thời hạn vé: [ADR 0003](adr/0003-dang-nhap.md).
+- Khách xem đơn của người khác → 404 (không phải 403), để không ai dò được mã đơn.
+- Tài khoản đã xóa (`deleted_at` có giá trị) → mọi vé bị hủy, gọi gì cũng 401.
+
+## Còn cần hỏi chủ quán
+
+- Xác nhận đã nhận tiền VietQR (ai ghi `paid_at`, tự động hay nhân viên xem): còn ở mục "Để sau". Trước khi có, đơn VietQR không pha và không giao được.
+- Mã đơn là số hay QR; giờ lấy sớm nhất; hẹn sang hôm sau.
+- Luật voucher và điểm (cộng lúc đặt hay lúc nhận món, voucher và điểm có dùng chung không, hủy đơn có trả lại không).
+- Xóa tài khoản khi còn đơn chưa xong (`ACCOUNT_HAS_OPEN_ORDERS`).
+- Ai được tạo voucher; báo cáo ngày gồm những số nào.
+- Thông báo đẩy (đăng ký điện thoại, màn thông báo): để sau, bảng `devices` và `notifications` đã sẵn.
