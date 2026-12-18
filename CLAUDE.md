@@ -6,7 +6,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - **CàPhê Go**: app đặt trước cà phê — khách xem thực đơn, chọn số lượng, đặt trước rồi đến lấy.
 - `app/`: app Flutter (màn giới thiệu quán, lưới món, nút Đặt trước, dòng trạng thái máy chủ).
-- `api/`: máy chủ Node + Express cho app; hiện mới có `GET /api/v1/health`.
+- `api/`: máy chủ Node + Express cho app: health, thực đơn và đơn hàng (việc 7–12, 14, 22 trong `docs/api.md`); chưa có đăng nhập (tạm lấy khách từ header `X-User-Id`).
 - `docs/`: đặc tả (`dac-ta/`), quyết định kỹ thuật (`adr/`), bàn giao (`ban-giao/`).
 - Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
@@ -19,7 +19,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 ## 2. Công nghệ
 
 - App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`.
-- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, test bằng `node:test` có sẵn.
+- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, `pg` (PostgreSQL), test bằng `node:test` có sẵn. Cần `DATABASE_URL` trong `api/.env` (mẫu ở `api/.env.example`).
 - Cơ sở dữ liệu: PostgreSQL 16.4 trong container `caphego-db` (`docker-compose.yml` ở gốc), dữ liệu ở ổ chứa `caphego-db-data`; Adminer xem dữ liệu ở http://localhost:8080. Chỉ mở ở 127.0.0.1. Cấu trúc 12 bảng: `api/db/schema.sql` (chạy một lần trên database trống); dữ liệu mẫu: `api/db/seeds/001_du_lieu_mau.sql` (xóa sạch rồi nạp lại). Migration ở `api/db/migrations/NNN_ten.up.sql` / `.down.sql` (hiện có 002 thêm `orders.note`, đã chạy trên caphego-db; chạy bằng psql như lệnh dưới).
 - Thiết bị chạy thử: máy ảo iOS (iPhone 17 Pro) và máy ảo Android `Medium_Phone_API_37.0`.
 - Nơi triển khai server (máy chủ thật, https): cần tôi bổ sung.
@@ -28,7 +28,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - App (chạy trong `app/`): `flutter analyze` · `flutter test` · `dart format lib test`.
 - Chạy app: `flutter run -d "iPhone 17 Pro"` (mặc định localhost); Android thêm `--dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1`.
-- Server (chạy trong `api/`): `npm run dev` (cổng 3000, tự nạp `.env` nếu có) · `npm test`.
+- Server (chạy trong `api/`): `npm run dev` (cổng 3000, nghe 0.0.0.0, tự nạp `.env` nếu có) · `npm test` (test cần database chỉ chạy khi có `DATABASE_URL`; nên trỏ vào database thử, test có ghi đơn).
 - Thử server: `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`.
 - Database (chạy ở gốc, cần `.env` chép từ `.env.example`): `docker compose up -d --wait` · `docker compose ps` · `docker compose down`. **Không** dùng `down -v` (xóa mất dữ liệu).
 - Tạo bảng / nạp lại dữ liệu mẫu: `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q' < api/db/schema.sql` (hoặc `< api/db/seeds/001_du_lieu_mau.sql`); chi tiết ở README.md.
@@ -40,7 +40,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - Giao diện, comment, commit message: tiếng Việt. Tên biến/hàm/class/file: tiếng Anh.
 - Dart: mỗi màn một file trong `app/lib/screens/`, widget dùng chung ở `widgets.dart`, phần tử quan trọng có `Key` để test.
-- JS: CommonJS (`require`), `src/server.js` xuất `app` để test tự mở cổng tạm.
+- JS: CommonJS (`require`), `src/server.js` xuất `app` để test tự mở cổng tạm. Chia 3 thư mục: `src/routes/` (nhận và kiểm dữ liệu), `src/services/` (tính toán, hàm thuần test riêng được), `src/repositories/` (đọc ghi database, SQL luôn dùng `$1`, không ghép chuỗi). Lỗi ném `AppError` trong `src/errors.js`.
 - Mỗi tính năng mới có ít nhất 1 test (`app/test/`, `api/tests/*.test.js`); `flutter analyze` không có cảnh báo mới.
 - Commit bắt đầu bằng `feat:` / `fix:` / `docs:` / `test:` / `refactor:` / `chore:`; 1 bước = 1 commit.
 - Làm API hay màn hình nào thì đọc việc tương ứng trong [docs/use-case.md](docs/use-case.md) trước.
