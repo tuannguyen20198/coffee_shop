@@ -151,7 +151,7 @@ Map<int, Map<String, Object?>> sampleProducts() => {
   },
 };
 
-/// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), GET /health cần vé,
+/// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), xóa tài khoản (việc 6), GET /health cần vé,
 /// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8), đặt đơn (việc 9), lịch sử đơn (việc 10, chia trang), xem và hủy đơn (việc 11, 12),
 /// xem một món (việc 23).
 /// Ghi lại mọi lần gọi để test xem app gửi gì.
@@ -196,6 +196,15 @@ class FakeAuthServer {
 
   /// Lỗi trả cho lần đặt đơn kế tiếp (rồi tự xóa): (HTTP, code, message, details).
   (int, String, String, Map<String, Object?>?)? nextOrderError;
+
+  /// Tài khoản đã bị xóa (việc 6).
+  bool accountDeleted = false;
+
+  /// Chủ quán chốt "chặn xóa khi còn đơn chưa xong": việc 6 trả 409 ACCOUNT_HAS_OPEN_ORDERS.
+  bool blockDelete = false;
+
+  /// Lần xóa kế tiếp: server xóa xong thì "mất mạng" trước khi trả lời.
+  bool dropDeleteResponse = false;
 
   /// Lần đặt kế tiếp: server tạo đơn xong thì "mất mạng" trước khi trả lời.
   bool dropOrderResponse = false;
@@ -282,6 +291,27 @@ class FakeAuthServer {
       case ('POST', '/auth/logout'):
         validRefresh.remove(body['refresh_token']);
         return _ok({'logged_out': true});
+      case ('DELETE', '/me'):
+        final auth = request.headers['authorization'] ?? '';
+        if (!validAccess.contains(auth.replaceFirst('Bearer ', ''))) {
+          return _error(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập lại.');
+        }
+        if (blockDelete) {
+          return _error(
+            409,
+            'ACCOUNT_HAS_OPEN_ORDERS',
+            'Bạn còn đơn chưa nhận, nhận xong rồi xóa tài khoản nhé.',
+          );
+        }
+        // Như server: hủy mọi vé của khách.
+        accountDeleted = true;
+        validAccess.clear();
+        validRefresh.clear();
+        if (dropDeleteResponse) {
+          dropDeleteResponse = false;
+          throw http.ClientException('Connection reset');
+        }
+        return _ok({'deleted': true});
       case ('GET', '/health'):
         final auth = request.headers['authorization'];
         if (auth != null &&

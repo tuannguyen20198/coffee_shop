@@ -62,6 +62,16 @@ class AuthController extends ChangeNotifier {
     _set(AuthStatus.signedOut);
   }
 
+  /// Việc 6 (UC02): xóa tài khoản. Server hủy mọi vé; xong thì xóa phiên trên máy, về màn Đăng nhập.
+  /// Lỗi (mất mạng, server chặn) → ném ApiException, vẫn đăng nhập như cũ để khách bấm lại.
+  /// Nếu lần trước server đã xóa nhưng câu trả lời bị mất: lần bấm lại bị 401, đổi vé cũng hỏng
+  /// (vé đã hủy) → ApiClient báo phiên hết → cũng về màn Đăng nhập.
+  Future<void> deleteAccount() async {
+    await api.delete('/me');
+    await api.clearSession();
+    _set(AuthStatus.signedOut);
+  }
+
   void _onSessionExpired() => _set(AuthStatus.signedOut);
 
   void _set(AuthStatus next) {

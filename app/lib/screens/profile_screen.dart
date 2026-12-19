@@ -1,5 +1,7 @@
 // Màn 11 — Hồ sơ. Nội dung theo docs/dac-ta/man-hinh.md, mục 11 (UC02).
-// Có: email đang đăng nhập, nút "Đăng xuất". Chưa có: "Xóa tài khoản" (bài sau).
+// Có: email đang đăng nhập, nút "Đăng xuất", nút "Xóa tài khoản" (UC02, việc 6 DELETE /me — chỉ khách).
+// Xóa tài khoản: hỏi lại, nói rõ không hoàn tác được; khóa nút khi chờ; xong thì về màn Đăng nhập;
+// lỗi / mất mạng thì báo dưới nút, vẫn đăng nhập, bấm lại được.
 // Tạm thời: danh sách các màn phụ để bấm thử, CHỈ ở bản chạy thử (debug/profile),
 // bản phát hành không có. Bài sau mỗi màn sẽ mở từ đúng chỗ của nó và bỏ danh sách này.
 // Đăng nhập (khi chưa đăng nhập), Chi tiết món (bấm món ở Trang chủ), Giỏ hàng (nút giỏ ở Trang chủ),
@@ -8,6 +10,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api_client.dart';
 import '../auth_controller.dart';
 
 import 'notifications_screen.dart';
@@ -56,6 +59,10 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _loggingOut = false;
+  bool _deleting = false;
+  String? _deleteError;
+
+  bool get _busy => _loggingOut || _deleting;
 
   // Đăng xuất xong, app tự về màn Đăng nhập (main.dart nghe AuthController).
   Future<void> _logout() async {
@@ -67,10 +74,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _confirmDelete() async {
+    final email = widget.auth.user?.email ?? '';
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final error = Theme.of(context).colorScheme.error;
+        return AlertDialog(
+          title: const Text('Xóa tài khoản?'),
+          content: Text(
+            'Tài khoản $email sẽ bị xóa và không lấy lại được. '
+            'Mọi máy đang đăng nhập sẽ bị đăng xuất. '
+            'Lần sau đăng nhập bằng email này sẽ là tài khoản mới, '
+            'không còn lịch sử đơn và điểm cũ.',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('delete_dialog_no'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Không'),
+            ),
+            TextButton(
+              key: const Key('delete_dialog_yes'),
+              style: TextButton.styleFrom(foregroundColor: error),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Xóa tài khoản'),
+            ),
+          ],
+        );
+      },
+    );
+    if (yes != true || !mounted || _busy) return;
+
+    // Lấy trước: xóa xong màn này bị bỏ, thông báo hiện trên màn Đăng nhập.
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _deleting = true;
+      _deleteError = null;
+    });
+    try {
+      await widget.auth.deleteAccount();
+      messenger.showSnackBar(const SnackBar(content: Text('Đã xóa tài khoản')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _deleteError = e.isNetwork
+            ? 'Mất mạng, tài khoản vẫn còn. Bấm lại để thử.'
+            : e.message,
+      );
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final email = widget.auth.user?.email ?? '';
+    final isCustomer = widget.auth.user?.role == 'customer';
     return Scaffold(
       appBar: AppBar(title: const Text(ProfileScreen.title)),
       body: ListView(
@@ -94,7 +155,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: OutlinedButton.icon(
               key: const Key('logout_button'),
-              onPressed: _loggingOut ? null : _logout,
+              onPressed: _busy ? null : _logout,
               icon: _loggingOut
                   ? const SizedBox.square(
                       dimension: 18,
@@ -104,6 +165,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label: const Text('Đăng xuất'),
             ),
           ),
+          if (isCustomer) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextButton.icon(
+                key: const Key('delete_account_button'),
+                style: TextButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                onPressed: _busy ? null : _confirmDelete,
+                icon: _deleting
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_forever_outlined),
+                label: const Text('Xóa tài khoản'),
+              ),
+            ),
+            if (_deleteError != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  _deleteError!,
+                  key: const Key('delete_account_error'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+          ],
           if (widget.showDevList) ...[
             const Divider(),
             Padding(

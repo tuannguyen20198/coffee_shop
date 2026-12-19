@@ -43,7 +43,7 @@ app/
     config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
     session.dart       # Session (vé ngắn, vé dài, người dùng) + SecureSessionStore (Keychain/Keystore, gói flutter_secure_storage)
     api_client.dart    # ApiClient: mọi lần gọi server đi qua đây — kèm Bearer, tự đổi vé (một lần một lúc), ApiException tiếng Việt; getWithMeta / sendFull trả cả `meta` (chia trang)
-    auth_controller.dart # AuthController (ChangeNotifier): mở app đọc phiên, xin mã, nhập mã, đăng xuất, phiên hết → về Đăng nhập
+    auth_controller.dart # AuthController (ChangeNotifier): mở app đọc phiên, xin mã, nhập mã, đăng xuất, xóa tài khoản (việc 6), phiên hết → về Đăng nhập
     menu.dart          # MenuProduct/MenuOption/MenuCategory, fetchMenu (việc 7), fetchProduct (việc 23), previewPrice (chỉ để xem)
     cart.dart          # CartController (giỏ trên máy: món, size, đá, đường, số lượng 1–20), fetchQuote (việc 8: tiền + mã giảm giá do server tính)
     order.dart         # Đặt đơn việc 9 (placeOrder, RequestIdKeeper: bấm lại cùng request_id), giờ lấy giờ VN (pickupError, pickupIso), giờ mở cửa việc 21 (mặc định 6:30–21:00), noteError ≤ 200; OrderDetail + fetchOrder / cancelOrder (việc 11, 12)
@@ -59,8 +59,8 @@ app/
       # checkout_screen.dart: giờ lấy, tiền mặt / VietQR, ghi chú; Xác nhận gọi việc 9, khóa nút khi chờ; xong xóa giỏ, hiện mã đơn, "Xem đơn" → order_tracking_screen.dart.
       # history_screen.dart: tab Lịch sử, tải khi mở tab, cuộn tải trang sau, chạm đơn → Theo dõi đơn, Đặt lại → Giỏ hàng.
       # order_tracking_screen.dart: việc 11 (trạng thái, món, tiền, đếm ngược VietQR, lý do hủy), Tải lại bằng tay, Hủy đơn việc 12 khi chưa pha.
-      # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất; tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
-  test/                # format, theme, widgets, app_shell, api_client, login, menu, cart, checkout, order_tracking, history; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4, 7–12, 23; sampleOrder, orderItem)
+      # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất + Xóa tài khoản (chỉ khách); tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
+  test/                # format, theme, widgets, app_shell, api_client, login, menu, cart, checkout, order_tracking, history, delete_account; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4, 6–12, 23; sampleOrder, orderItem)
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```
