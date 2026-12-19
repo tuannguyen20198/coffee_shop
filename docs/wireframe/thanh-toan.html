@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe — Thanh toán</title>
+<style>
+  /* Hình phác: chỉ đen, trắng, viền xám. Không màu, không ảnh thật. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #fff; color: #000;
+         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { font-size: 12px; margin: 0 0 16px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .state { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+  .phone { width: 360px; height: 720px; border: 2px solid #777; border-radius: 24px;
+           padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .b { position: relative; border: 1px solid #999; border-radius: 6px; padding: 8px 8px 8px 34px; }
+  .b > .n { position: absolute; left: 6px; top: 7px; width: 20px; height: 20px; border-radius: 50%;
+            background: #000; color: #fff; font-size: 11px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; }
+  .alt { border-style: dashed; }               /* khối chỉ hiện ở một tình huống */
+  .grow { flex: 1; }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .btn { display: inline-block; border: 1px solid #000; border-radius: 6px; padding: 6px 12px;
+         background: #fff; font: inherit; }
+  .btn.main { display: block; width: 100%; text-align: center; background: #000; color: #fff; font-weight: 700; padding: 10px; }
+  .btn.off { border-color: #999; color: #777; background: #fff; }
+  .input { border: 1px solid #999; border-radius: 4px; padding: 6px 8px; color: #777; margin-top: 4px; }
+  .img { border: 1px solid #999; background: #fff; display: flex; align-items: center; justify-content: center;
+         color: #777; font-size: 12px;
+         background-image: linear-gradient(to top right, transparent 49.5%, #bbb 50%, transparent 50.5%),
+                           linear-gradient(to top left, transparent 49.5%, #bbb 50%, transparent 50.5%); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { border: 1px solid #999; border-radius: 14px; padding: 2px 10px; }
+  .chip.on { border: 2px solid #000; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .card { border: 1px solid #999; border-radius: 6px; padding: 6px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; }
+  .muted { color: #555; font-size: 12px; }
+  .err { font-size: 12px; font-weight: 600; }
+  .err::before { content: "⚠ "; }
+  .tabs { display: flex; justify-content: space-around; text-align: center; font-size: 12px; }
+  .tabs .on { font-weight: 700; text-decoration: underline; }
+  .tag { font-size: 11px; border: 1px solid #000; border-radius: 4px; padding: 0 4px; }
+  hr { border: 0; border-top: 1px solid #ccc; margin: 6px 0; }
+  /* Khối cuối khung (nút chính, thanh tab) ghim ở chân khung; phần trên cuộn được như điện thoại thật. */
+  .phone > .b:last-child { position: sticky; bottom: 0; background: #fff; flex-shrink: 0; }
+  .phone > .b { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<h1>Thanh toán (màn 6 · UC05)</h1>
+<p class="note">Mọi số tiền (tạm tính, giảm giá, tổng) do server tính. Số mẫu lấy theo ví dụ trong docs/api.md. Khung dài hơn 720 thì cuộn trong khung; nút chính đứng yên ở chân. Chữ lấy từ man-hinh.md, mục 6.</p>
+<div class="row"><div><p class="state">Trước khi đặt</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>‹ Thanh toán</span><span></span></div></div>
+<div class="b "><span class="n">2</span>Cà phê muối · M · Ít đá · Ít đường × 2<br>Bánh tiramisu × 1</div>
+<div class="b "><span class="n">3</span><div class="line"><span>Giờ lấy</span><span class="btn">07:30 ▾</span></div><div class="muted">Chỉ chọn được trong 6:30 – 21:00. Giờ sớm nhất, khung giờ đầy: cần hỏi chủ quán.</div></div>
+<div class="b "><span class="n">4</span>Voucher<div class="line"><div class="input grow">GIAM20K</div><span class="btn">Bỏ</span></div><div class="err">Voucher đã hết hạn</div><div class="muted">Dòng lỗi khi voucher không dùng được (server báo lý do)</div></div>
+<div class="b "><span class="n">5</span><div class="line"><span>Điểm: có 120 · dùng 0</span><span class="btn">Dùng điểm: Tắt</span></div><div class="muted">Voucher dùng cùng điểm được không: cần hỏi chủ quán.</div></div>
+<div class="b "><span class="n">6</span>Cách trả<div>◉ Tiền mặt tại quầy</div><div>○ Chuyển khoản VietQR</div></div>
+<div class="b "><span class="n">7</span><div class="line"><span>Tạm tính</span><span>105.000 đ</span></div><div class="line"><span>Giảm giá</span><span>−20.000 đ</span></div><div class="line"><b>Tổng tiền</b><b>85.000 đ</b></div><div class="muted">(server) Có tính trước khi bấm đặt không: [ĐOÁN]</div></div>
+<div class="b alt"><span class="n">8</span><div class="err">Món … vừa hết</div><div class="err">Giờ lấy không hợp lệ</div><div class="err">Mất mạng, bấm lại để thử</div><div class="muted">Bấm lại vẫn chỉ ra một đơn.</div></div>
+<div class="b "><span class="n">9</span><span class="btn main">Đặt trước</span><div class="muted">Bị khóa trong lúc chờ server trả lời</div></div>
+</div></div>
+<div><p class="state">Sau khi đặt thành công (chọn VietQR)</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>‹ Thanh toán</span><span></span></div></div>
+<div class="b "><span class="n">10</span>Mã đơn<div><b>CPG-0007</b></div></div>
+<div class="b "><span class="n">11</span><div class="line"><b>Tổng tiền</b><b>85.000 đ</b></div><div class="muted">(server)</div></div>
+<div class="b alt"><span class="n">12</span><div class="img" style="height:150px">mã VietQR</div><div class="line"><span>Thời gian còn lại</span><b>14:32</b></div><div class="muted">Trong 15 phút. Hiện ở màn này hay chuyển sang Theo dõi đơn: [ĐOÁN]</div></div>
+<div class="grow"></div>
+<div class="b alt"><span class="n">13</span><span class="btn" style="display:block;text-align:center">Mở app ngân hàng</span><div class="muted">[ĐOÁN], chỉ khi VietQR</div></div>
+<div class="b "><span class="n">14</span><span class="btn main">Xem đơn</span><div class="muted">→ Theo dõi đơn</div></div>
+</div></div></div></body></html>

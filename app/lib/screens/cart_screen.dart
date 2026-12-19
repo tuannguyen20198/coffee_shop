@@ -4,7 +4,7 @@
 //   Server chưa tính được (mất mạng...) thì ghi "Tổng tiền tính khi đặt", các dòng không hiện giá.
 // - Ô mã giảm giá: hỏi server ở việc 8; mã sai / hết hạn thì hiện câu tiếng Việt của server dưới ô.
 // - Giỏ trống: nút "Xem thực đơn" về Trang chủ.
-// - Nút "Thanh toán" tạm hiện "Sắp có" (màn Thanh toán làm ở bài sau).
+// - Nút "Thanh toán" mở màn Thanh toán (mang theo mã giảm giá đang áp dụng).
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +13,7 @@ import '../api_client.dart';
 import '../cart.dart';
 import '../models.dart';
 import '../widgets.dart';
+import 'checkout_screen.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key, required this.api, required this.cart});
@@ -148,13 +149,15 @@ class _CartScreenState extends State<CartScreen> {
     unawaited(_requote());
   }
 
-  void _checkout() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Sắp có'), duration: Duration(seconds: 2)),
-      );
-  }
+  void _checkout() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => CheckoutScreen(
+        api: widget.api,
+        cart: _cart,
+        voucherCode: _appliedCode,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {

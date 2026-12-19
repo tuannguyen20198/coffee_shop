@@ -336,11 +336,16 @@ void main() {
       expect(textOf(tester, 'cart_total'), vnd('87.000'));
     });
 
-    testWidgets('nút Thanh toán tạm hiện "Sắp có"', (tester) async {
+    testWidgets('nút Thanh toán mở màn Thanh toán, mang theo mã đang dùng', (
+      tester,
+    ) async {
       await openCart(tester);
+      await enterVoucher(tester, 'GIAM20K');
       await tester.tap(find.byKey(const Key('checkout_button')));
-      await tester.pump();
-      expect(find.text('Sắp có'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Thanh toán'), findsOneWidget);
+      expect(find.text('Mã giảm giá: GIAM20K'), findsOneWidget);
+      expect(find.text('Sắp có'), findsNothing);
     });
   });
 }

@@ -152,7 +152,7 @@ Map<int, Map<String, Object?>> sampleProducts() => {
 };
 
 /// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), GET /health cần vé,
-/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8) và xem một món (việc 23).
+/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8), đặt đơn (việc 9) và xem một món (việc 23).
 /// Ghi lại mọi lần gọi để test xem app gửi gì.
 class FakeAuthServer {
   FakeAuthServer({this.validCode = '123456'});
@@ -190,8 +190,17 @@ class FakeAuthServer {
   /// Mã đã hết hạn (VOUCHER_INVALID, reason expired).
   Set<String> expiredVouchers = {'HETHAN10'};
 
-  /// Món server báo đã hết khi tạm tính (PRODUCT_UNAVAILABLE).
+  /// Món server báo đã hết khi tạm tính / đặt đơn (PRODUCT_UNAVAILABLE).
   Set<int> unavailable = {};
+
+  /// Lỗi trả cho lần đặt đơn kế tiếp (rồi tự xóa): (HTTP, code, message, details).
+  (int, String, String, Map<String, Object?>?)? nextOrderError;
+
+  /// Lần đặt kế tiếp: server tạo đơn xong thì "mất mạng" trước khi trả lời.
+  bool dropOrderResponse = false;
+
+  /// Đơn đã tạo theo `request_id` (việc 9): gửi lại cùng mã trả đúng đơn cũ.
+  final Map<String, Map<String, Object?>> ordersByRequestId = {};
 
   /// Đường dẫn trả lỗi 500 (thử trạng thái lỗi). Xóa khỏi tập để "server chạy lại".
   final Set<String> failing = {};
@@ -278,6 +287,14 @@ class FakeAuthServer {
         return _ok({'status': 'ok'});
       case ('POST', '/orders/quote'):
         return _quote(body);
+      case ('POST', '/orders'):
+        final response = _placeOrder(body);
+        if (dropOrderResponse) {
+          // Server đã tạo đơn nhưng câu trả lời không tới được app.
+          dropOrderResponse = false;
+          throw http.ClientException('Connection reset');
+        }
+        return response;
       case ('GET', '/menu'):
         return _ok({'categories': menu});
       case ('GET', final p) when p.startsWith('/menu/products/'):
@@ -360,6 +377,61 @@ class FakeAuthServer {
     });
   }
 
+  // Việc 9: kiểm như server thật (không nhận ô giá/tiền, giờ lấy có múi giờ, ghi chú ≤ 200),
+  // tính tiền như việc 8, cùng request_id → đơn cũ (200).
+  http.Response _placeOrder(Map<String, dynamic> body) {
+    final money = body.keys.where(
+      (k) => RegExp('price|total|discount|amount').hasMatch(k),
+    );
+    if (money.isNotEmpty) {
+      return _error(400, 'VALIDATION_FAILED', 'Thông tin gửi lên chưa đúng.', {
+        'fields': {
+          for (final k in money)
+            k: 'App không gửi giá hay tiền; server tự tính từ thực đơn.',
+        },
+      });
+    }
+    final err = nextOrderError;
+    if (err != null) {
+      nextOrderError = null;
+      return _error(err.$1, err.$2, err.$3, err.$4);
+    }
+    final requestId = body['request_id'] as String;
+    final existing = ordersByRequestId[requestId];
+    if (existing != null) return _ok(existing, 200);
+
+    final priced = _quote(body);
+    if (priced.statusCode != 200) return priced;
+    final q =
+        (jsonDecode(utf8.decode(priced.bodyBytes)) as Map)['data']
+            as Map<String, dynamic>;
+    final code =
+        'CPG-${(ordersByRequestId.length + 7).toString().padLeft(4, '0')}';
+    final vietqr = body['payment_method'] == 'vietqr';
+    final order = <String, Object?>{
+      'order_code': code,
+      'status': 'placed',
+      'payment_method': body['payment_method'],
+      'payment_status': vietqr ? 'unpaid' : 'not_required',
+      'payment_deadline': vietqr ? '2026-12-19T08:15:00+07:00' : null,
+      'vietqr': vietqr
+          ? {'amount': q['total'], 'transfer_content': code}
+          : null,
+      'pickup_at': body['pickup_at'],
+      'items': q['items'],
+      'subtotal': q['subtotal'],
+      'voucher_code': q['voucher_code'],
+      'voucher_discount': q['voucher_discount'],
+      'points_used': 0,
+      'points_discount': 0,
+      'total': q['total'],
+      'note': body['note'],
+      'created_at': '2026-12-19T08:00:00+07:00',
+    };
+    ordersByRequestId[requestId] = order;
+    return _ok(order, 201);
+  }
+
   Map<String, String> _issue() {
     _serial++;
     final access = 'access-new-$_serial';
@@ -375,11 +447,12 @@ class FakeAuthServer {
     };
   }
 
-  static http.Response _ok(Object data) => http.Response.bytes(
-    utf8.encode(jsonEncode({'data': data})),
-    200,
-    headers: {'content-type': 'application/json; charset=utf-8'},
-  );
+  static http.Response _ok(Object data, [int status = 200]) =>
+      http.Response.bytes(
+        utf8.encode(jsonEncode({'data': data})),
+        status,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
 
   static http.Response _error(
     int status,
