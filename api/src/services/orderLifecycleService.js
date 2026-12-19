@@ -48,10 +48,23 @@ function checkCancellable(order) {
   throw new AppError(409, 'ORDER_NOT_CANCELLABLE', 'Đơn đã nhận rồi, không hủy được.');
 }
 
-// Việc 10.
-async function listOrders(userId) {
-  const rows = await orderRepository.listByUser(userId);
-  return rows.map((o) => ({
+// Hàm thuần: thông tin trang trả kèm danh sách.
+function pageMeta(page, perPage, total) {
+  return { page, per_page: perPage, total, has_next: page * perPage < total };
+}
+
+// Việc 10. filter: { statuses, page, perPage } từ parseOrderListQuery.
+// Trả { orders, meta }; trang quá cuối thì orders rỗng, không báo lỗi.
+async function listOrders(userId, { statuses = null, page = 1, perPage = 20 } = {}) {
+  const [total, rows] = await Promise.all([
+    orderRepository.countByUser(userId, { statuses }),
+    orderRepository.listByUser(userId, { statuses, limit: perPage, offset: (page - 1) * perPage }),
+  ]);
+  return { orders: rows.map(formatListItem), meta: pageMeta(page, perPage, total) };
+}
+
+function formatListItem(o) {
+  return {
     order_code: o.order_code,
     status: o.status,
     payment_status: o.payment_method === 'cash' ? 'not_required' : o.paid_at ? 'paid' : 'unpaid',
@@ -59,7 +72,7 @@ async function listOrders(userId) {
     total: o.total,
     item_count: o.item_count,
     created_at: toVnIso(o.created_at),
-  }));
+  };
 }
 
 // Việc 11.
@@ -121,5 +134,5 @@ async function changeStatus(user, orderCode, to) {
 }
 
 module.exports = {
-  listOrders, getOrder, cancelOrder, pickupOrder, changeStatus, checkTransition, checkCancellable, orderNotFound,
+  listOrders, pageMeta, getOrder, cancelOrder, pickupOrder, changeStatus, checkTransition, checkCancellable, orderNotFound,
 };

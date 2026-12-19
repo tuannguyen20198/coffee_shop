@@ -4,6 +4,7 @@ const { requireUser, customerOnly, staffOnly } = require('./identity');
 const {
   parseQuoteInput, parseOrderInput, isOrderCode, parseEmptyBody, parseStatusInput,
 } = require('./orderValidation');
+const { parseOrderListQuery } = require('./listQuery');
 const orderService = require('../services/orderService');
 const lifecycle = require('../services/orderLifecycleService');
 
@@ -27,9 +28,12 @@ router.param('orderCode', (req, res, next, value) => {
   next(isOrderCode(value) ? undefined : lifecycle.orderNotFound());
 });
 
-// GET /api/v1/orders — lịch sử đơn của chính mình, mới nhất trước, trả đủ một lần.
+// GET /api/v1/orders?status=&sort=-created_at&page=&per_page= — lịch sử đơn của chính mình, mới nhất trước.
+// `data` vẫn là danh sách đơn như trước; thông tin trang nằm ở `meta` bên cạnh.
 router.get('/orders', ...customerOnly, async (req, res) => {
-  res.json({ data: await lifecycle.listOrders(req.user.id) });
+  const filter = parseOrderListQuery(req.query);
+  const { orders, meta } = await lifecycle.listOrders(req.user.id, filter);
+  res.json({ data: orders, meta });
 });
 
 // GET /api/v1/orders/{order_code}

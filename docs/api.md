@@ -201,3 +201,101 @@ Server trả (201):
 - Xóa tài khoản khi còn đơn chưa xong (`ACCOUNT_HAS_OPEN_ORDERS`).
 - Ai được tạo voucher; báo cáo ngày gồm những số nào.
 - Thông báo đẩy (đăng ký điện thoại, màn thông báo): để sau, bảng `devices` và `notifications` đã sẵn.
+
+## Lọc và sắp xếp
+
+Gửi qua đường dẫn (query string), không gửi trong thân. Server **chỉ nhận đúng các ô và giá trị dưới đây**;
+không gửi ô nào thì trả như cũ. Danh sách vẫn trả đủ một lần, chưa chia trang.
+
+### Thực đơn (việc 7) — `GET /api/v1/menu`
+
+| Ô | Giá trị nhận | Ý nghĩa |
+|---|---|---|
+| `category_id` | số nguyên dương | Chỉ món của nhóm đó. Nhóm không có → 404 `CATEGORY_NOT_FOUND` ("Không có nhóm món này.") |
+| `q` | chữ, tối đa 50 ký tự | Tìm trong **tên món**, không phân biệt hoa thường, có dấu hay không (`tra` ra "Trà đào cam sả"). Để trống = không tìm |
+| `sort` | `price`, `-price`, `name`, `-name` | Giá (size M) rẻ trước / đắt trước; tên A→Z / Z→A theo bảng chữ tiếng Việt. Bỏ trống = thứ tự của quán |
+
+- Kết quả vẫn là `categories[]` → `products[]` như việc 7. Nhóm giữ thứ tự của quán, `sort` chỉ đổi chỗ món **trong từng nhóm**.
+  Nhóm không còn món nào sau khi lọc thì không có trong `categories`.
+- Món tạm ẩn vẫn không có, dù lọc hay tìm.
+- Ví dụ: `GET /api/v1/menu?category_id=2&sort=price` → chỉ nhóm Trà, món rẻ trước.
+
+### Lịch sử đơn của khách (việc 10) — `GET /api/v1/orders`
+
+| Ô | Giá trị nhận | Ý nghĩa |
+|---|---|---|
+| `status` | một hoặc nhiều trong `placed`, `preparing`, `ready`, `picked_up`, `cancelled`, cách nhau dấu phẩy | Chỉ đơn đang ở các trạng thái đó, ví dụ `status=placed,preparing` (đơn chưa xong) |
+| `sort` | `-created_at` | Mới nhất trước. Đây cũng là thứ tự mặc định; không có cách xếp nào khác |
+
+- Vẫn chỉ đơn của chính mình. Ví dụ: `GET /api/v1/orders?status=cancelled&sort=-created_at`.
+
+### Ô lạ, giá trị lạ
+
+Trả 400 `VALIDATION_FAILED`, `message` "Cách lọc hoặc sắp xếp chưa đúng.", `details.fields` ghi từng ô sai bằng câu tiếng Việt
+(sai mấy ô báo đủ mấy ô). Các trường hợp: ô không có trong bảng (`?order_by=price`), giá trị ngoài danh sách
+(`?sort=cost`, `?status=done`), `category_id` không phải số nguyên dương, `q` dài quá 50 ký tự, cùng một ô gửi hai lần.
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Cách lọc hoặc sắp xếp chưa đúng.",
+    "details": { "fields": { "sort": "Không sắp xếp được theo \"cost\". Chỉ nhận: price, -price, name, -name." } }
+  }
+}
+```
+
+Giá trị app gửi không bao giờ được ghép vào câu SQL: lọc dùng tham số `$1`, `$2`; tìm tên và sắp xếp món làm ở `services/menuService.js`.
+
+## Phân trang
+
+Chỉ **lịch sử đơn của khách (việc 10)** được chia trang. Thực đơn (việc 7) chỉ có khoảng 20 món nên vẫn trả đủ một lần.
+Mục này thay cho câu "chưa chia trang" ở đầu file và ở mục [Lọc và sắp xếp](#lọc-và-sắp-xếp), riêng với việc 10.
+
+### Gửi lên — `GET /api/v1/orders`
+
+| Ô | Giá trị nhận | Mặc định | Ý nghĩa |
+|---|---|---|---|
+| `page` | số nguyên 1 – 100000 | `1` | Trang thứ mấy, đếm từ 1 |
+| `per_page` | số nguyên 1 – 100 | `20` | Mỗi trang bao nhiêu đơn |
+
+- Dùng chung được với `status` và `sort` ở mục [Lọc và sắp xếp](#lọc-và-sắp-xếp):
+  `GET /api/v1/orders?status=placed,preparing&page=2&per_page=10`.
+- Thứ tự luôn là mới nhất trước; hai đơn cùng giờ tạo thì xếp theo mã nội bộ, nên lật trang không bị trùng hay sót đơn.
+
+### Server trả về
+
+`data` **vẫn là danh sách đơn** như việc 10 (app cũ đọc `data` vẫn chạy, chỉ thấy trang đầu). Thông tin trang nằm ở `meta`, cạnh `data`:
+
+```json
+{
+  "data": [
+    { "order_code": "CPG-0007", "status": "cancelled", "payment_status": "not_required", "pickup_at": "…", "total": 35000, "item_count": 1, "created_at": "…" }
+  ],
+  "meta": { "page": 1, "per_page": 3, "total": 4, "has_next": true }
+}
+```
+
+| Ô trong `meta` | Ý nghĩa |
+|---|---|
+| `page` | Đang ở trang mấy |
+| `per_page` | Mỗi trang bao nhiêu đơn |
+| `total` | Tổng số đơn **sau khi lọc** theo `status` (không lọc thì là mọi đơn của khách) |
+| `has_next` | Còn trang sau không (`page × per_page < total`) |
+
+- Xin trang quá cuối (ví dụ `page=4` khi chỉ có 7 đơn, 3 đơn mỗi trang): 200, `data: []`, `has_next: false`, không báo lỗi.
+- Khách chưa có đơn: `{"data": [], "meta": {"page": 1, "per_page": 20, "total": 0, "has_next": false}}`.
+
+### Xin sai
+
+Trả 400 `VALIDATION_FAILED`, `details.fields` ghi từng ô sai bằng câu tiếng Việt. Chỉ sai một ô chia trang thì `message` chính là câu của ô đó:
+
+| Gửi | `message` |
+|---|---|
+| `per_page=500` | "Mỗi trang tối đa 100 đơn, bạn đang xin 500." |
+| `per_page=0`, `per_page=abc`, `per_page=2.5` | "Số đơn mỗi trang là số nguyên từ 1 đến 100." |
+| `page=0`, `page=-1`, `page=abc` | "Số trang là số nguyên từ 1 đến 100000, ví dụ page=2." |
+| sai cả `page` và `per_page` | "Số trang hoặc số đơn mỗi trang chưa đúng." |
+| sai cả ô lọc (`status`, `sort`) lẫn ô trang | "Cách lọc hoặc sắp xếp chưa đúng." (như mục Lọc và sắp xếp) |
+
+Gửi cùng một ô hai lần (`?page=1&page=2`) cũng bị từ chối. `LIMIT` / `OFFSET` dùng tham số `$3`, `$4`, không ghép chuỗi.

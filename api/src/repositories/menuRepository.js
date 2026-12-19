@@ -1,16 +1,24 @@
 // Đọc thực đơn từ database. Chỉ đọc ghi, không tính toán.
 const db = require('./db');
 
-// Món đang bán (không ẩn) kèm nhóm, theo thứ tự hiển thị.
-async function listVisibleProducts() {
+// Món đang bán (không ẩn) kèm nhóm, theo thứ tự hiển thị. categoryId = null: mọi nhóm.
+async function listVisibleProducts({ categoryId = null } = {}) {
   const { rows } = await db.query(
     `SELECT p.id, p.category_id, c.name AS category_name, p.name, p.description, p.image_url, p.base_price
        FROM products p
        JOIN categories c ON c.id = p.category_id
       WHERE NOT p.is_hidden
+        AND ($1::bigint IS NULL OR p.category_id = $1::bigint)
       ORDER BY c.sort_order, c.id, p.sort_order, p.id`,
+    [categoryId],
   );
   return rows;
+}
+
+// Nhóm món có tồn tại không (lọc theo nhóm không có → 404 CATEGORY_NOT_FOUND).
+async function categoryExists(categoryId) {
+  const { rows } = await db.query('SELECT 1 FROM categories WHERE id = $1', [categoryId]);
+  return rows.length > 0;
 }
 
 // Tùy chọn đang bật của các món cho trước.
@@ -35,4 +43,4 @@ async function findProductsByIds(productIds, client = db) {
   return rows;
 }
 
-module.exports = { listVisibleProducts, listVisibleOptions, findProductsByIds };
+module.exports = { listVisibleProducts, categoryExists, listVisibleOptions, findProductsByIds };

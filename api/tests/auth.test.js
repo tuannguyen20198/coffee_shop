@@ -207,5 +207,6 @@ test('xóa tài khoản: hủy mọi vé, vé ngắn cũ cũng 401, đăng nhậ
   const again = await login(call, email);
   assert.notEqual(again.user.id, first.user.id);
   const orders = await call('GET', '/orders', { headers: { authorization: `Bearer ${again.access_token}` } });
-  assert.deepEqual(orders.body, { data: [] }, 'không thấy dữ liệu cũ (UC02)');
+  assert.deepEqual(orders.body.data, [], 'không thấy dữ liệu cũ (UC02)');
+  assert.equal(orders.body.meta.total, 0);
 });

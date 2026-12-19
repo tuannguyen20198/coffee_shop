@@ -1,5 +1,6 @@
 // Ghép thực đơn cho app (việc 7): nhóm → món → tùy chọn theo size / ice / sugar.
 const menuRepository = require('../repositories/menuRepository');
+const { AppError } = require('../errors');
 
 const OPTION_GROUPS = ['size', 'ice', 'sugar'];
 
@@ -39,10 +40,50 @@ function buildMenu(products, options) {
   return { categories };
 }
 
-async function getMenu() {
-  const products = await menuRepository.listVisibleProducts();
+// Bỏ dấu, viết thường để "tra", "TRÀ", "trà" đều tìm ra "Trà đào cam sả".
+function foldVietnamese(text) {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+}
+
+const nameCollator = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
+
+const SORT_KEYS = {
+  price: (a, b) => a.base_price - b.base_price,
+  name: (a, b) => nameCollator.compare(a.name, b.name),
+};
+
+// Hàm thuần: tìm theo tên rồi sắp xếp món. Nhóm giữ nguyên thứ tự hiển thị của quán,
+// chỉ món trong từng nhóm đổi chỗ. sort: 'price' | '-price' | 'name' | '-name' | null (thứ tự của quán).
+function filterAndSortProducts(products, { search = null, sort = null } = {}) {
+  let result = products;
+  if (search) {
+    const needle = foldVietnamese(search);
+    result = result.filter((p) => foldVietnamese(p.name).includes(needle));
+  }
+  if (!sort) return result;
+
+  const descending = sort.startsWith('-');
+  const compareKey = SORT_KEYS[descending ? sort.slice(1) : sort];
+  const categoryRank = new Map();
+  for (const p of products) if (!categoryRank.has(p.category_id)) categoryRank.set(p.category_id, categoryRank.size);
+  return [...result].sort((a, b) => {
+    const byCategory = categoryRank.get(a.category_id) - categoryRank.get(b.category_id);
+    if (byCategory !== 0) return byCategory;
+    const byKey = compareKey(a, b);
+    if (byKey !== 0) return descending ? -byKey : byKey;
+    return a.id - b.id; // bằng nhau thì theo mã món để lần nào cũng ra cùng thứ tự
+  });
+}
+
+// query: kết quả của parseMenuQuery (categoryId, search, sort); không truyền = cả thực đơn như cũ.
+async function getMenu({ categoryId = null, search = null, sort = null } = {}) {
+  if (categoryId !== null && !(await menuRepository.categoryExists(categoryId))) {
+    throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Không có nhóm món này.', { category_id: categoryId });
+  }
+  const rows = await menuRepository.listVisibleProducts({ categoryId });
+  const products = filterAndSortProducts(rows, { search, sort });
   const options = await menuRepository.listVisibleOptions(products.map((p) => p.id));
   return buildMenu(products, options);
 }
 
-module.exports = { getMenu, buildMenu };
+module.exports = { getMenu, buildMenu, filterAndSortProducts, foldVietnamese };

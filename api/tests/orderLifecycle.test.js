@@ -67,7 +67,9 @@ test('lịch sử đơn và xem một đơn; đơn người khác là 404', { sk
   assert.equal((await call('GET', `/orders/${first}`, { headers: as(staff) })).status, 200);
   assert.equal((await call('GET', '/orders/CPG-999999', { headers: as(customer) })).body.error.code, 'ORDER_NOT_FOUND');
   assert.equal((await call('GET', '/orders/%27%20OR%201=1', { headers: as(customer) })).body.error.code, 'ORDER_NOT_FOUND');
-  assert.deepEqual((await call('GET', '/orders', { headers: as(stranger) })).body, { data: [] });
+  assert.deepEqual((await call('GET', '/orders', { headers: as(stranger) })).body, {
+    data: [], meta: { page: 1, per_page: 20, total: 0, has_next: false },
+  });
 });
 
 test('hủy đơn: trả lại điểm, hủy lại vẫn vậy, người khác không hủy được', { skip: dbSkip }, async (t) => {

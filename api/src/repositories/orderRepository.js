@@ -75,17 +75,33 @@ async function findByCode(orderCode, { client = db, forUpdate = false } = {}) {
   return attachItems(rows[0], client);
 }
 
-// Mọi đơn của một khách, mới nhất trước; item_count = tổng số ly/cái. Chưa chia trang (bài 5.3).
-async function listByUser(userId) {
+// Một trang đơn của một khách, mới nhất trước; item_count = tổng số ly/cái.
+// statuses = null: mọi trạng thái; có danh sách thì chỉ lấy đơn đang ở các trạng thái đó.
+// Xếp thêm theo id để hai đơn cùng giờ tạo không nhảy qua lại giữa các trang.
+async function listByUser(userId, { statuses = null, limit, offset = 0 }) {
   const { rows } = await db.query(
     `SELECT o.order_code, o.status, o.payment_method, o.paid_at, o.pickup_at, o.total, o.created_at,
             (SELECT coalesce(sum(i.quantity), 0) FROM order_items i WHERE i.order_id = o.id) AS item_count
        FROM orders o
       WHERE o.user_id = $1
-      ORDER BY o.created_at DESC, o.id DESC`,
-    [userId],
+        AND ($2::text[] IS NULL OR o.status = ANY($2::text[]))
+      ORDER BY o.created_at DESC, o.id DESC
+      LIMIT $3 OFFSET $4`,
+    [userId, statuses, limit, offset],
   );
   return rows;
+}
+
+// Tổng số đơn của khách sau khi lọc (cùng điều kiện với listByUser), để biết có bao nhiêu trang.
+async function countByUser(userId, { statuses = null } = {}) {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS total
+       FROM orders o
+      WHERE o.user_id = $1
+        AND ($2::text[] IS NULL OR o.status = ANY($2::text[]))`,
+    [userId, statuses],
+  );
+  return rows[0].total;
 }
 
 async function markCancelled(client, orderId, reason) {
@@ -110,6 +126,6 @@ async function setStatus(client, orderId, status) {
 }
 
 module.exports = {
-  nextOrderCode, insertOrder, insertItems, findById, findByRequestId, findByCode, listByUser,
+  nextOrderCode, insertOrder, insertItems, findById, findByRequestId, findByCode, listByUser, countByUser,
   markCancelled, markPickedUp, setStatus,
 };
