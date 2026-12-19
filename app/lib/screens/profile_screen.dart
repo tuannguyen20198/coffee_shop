@@ -1,12 +1,15 @@
 // Màn 11 — Hồ sơ. Nội dung theo docs/dac-ta/man-hinh.md, mục 11 (UC02).
-// Tạm thời: tên màn + danh sách các màn phụ để bấm thử, CHỈ ở bản chạy thử (debug/profile),
+// Có: email đang đăng nhập, nút "Đăng xuất". Chưa có: "Xóa tài khoản" (bài sau).
+// Tạm thời: danh sách các màn phụ để bấm thử, CHỈ ở bản chạy thử (debug/profile),
 // bản phát hành không có. Bài sau mỗi màn sẽ mở từ đúng chỗ của nó và bỏ danh sách này.
+// Đăng nhập (khi chưa đăng nhập) đã mở từ đúng chỗ nên không còn trong danh sách.
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../auth_controller.dart';
+
 import 'cart_screen.dart';
 import 'checkout_screen.dart';
-import 'login_screen.dart';
 import 'notifications_screen.dart';
 import 'order_tracking_screen.dart';
 import 'product_detail_screen.dart';
@@ -23,7 +26,6 @@ final List<({String key, String title, WidgetBuilder builder})> devScreens = [
     title: WelcomeScreen.title,
     builder: (_) => const WelcomeScreen(),
   ),
-  (key: 'login', title: LoginScreen.title, builder: (_) => const LoginScreen()),
   (
     key: 'product_detail',
     title: ProductDetailScreen.title,
@@ -52,32 +54,75 @@ final List<({String key, String title, WidgetBuilder builder})> devScreens = [
   ),
 ];
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, this.showDevList = showDevScreenList});
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({
+    super.key,
+    required this.auth,
+    this.showDevList = showDevScreenList,
+  });
 
   static const String title = 'Hồ sơ';
+
+  final AuthController auth;
 
   /// Để test bật / tắt danh sách màn chạy thử.
   final bool showDevList;
 
   @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _loggingOut = false;
+
+  // Đăng xuất xong, app tự về màn Đăng nhập (main.dart nghe AuthController).
+  Future<void> _logout() async {
+    setState(() => _loggingOut = true);
+    try {
+      await widget.auth.logout();
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final email = widget.auth.user?.email ?? '';
     return Scaffold(
-      appBar: AppBar(title: const Text(title)),
+      appBar: AppBar(title: const Text(ProfileScreen.title)),
       body: ListView(
         children: [
           Padding(
             padding: const EdgeInsets.all(24),
             child: Center(
               child: Text(
-                title,
+                ProfileScreen.title,
                 key: const Key('screen_title'),
                 style: theme.textTheme.headlineSmall,
               ),
             ),
           ),
-          if (showDevList) ...[
+          ListTile(
+            leading: const Icon(Icons.mail_outline),
+            title: const Text('Email đang đăng nhập'),
+            subtitle: Text(email, key: const Key('profile_email')),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: OutlinedButton.icon(
+              key: const Key('logout_button'),
+              onPressed: _loggingOut ? null : _logout,
+              icon: _loggingOut
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.logout),
+              label: const Text('Đăng xuất'),
+            ),
+          ),
+          if (widget.showDevList) ...[
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

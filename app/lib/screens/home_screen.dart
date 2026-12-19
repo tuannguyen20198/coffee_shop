@@ -2,26 +2,25 @@
 // Tạm thời chỉ hiện tên màn và dòng trạng thái máy chủ (GET /health); bài sau làm lưới món.
 import 'dart:async';
 
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import '../api_client.dart';
 import '../health.dart';
 import '../widgets.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.httpClient});
+  const HomeScreen({super.key, required this.api});
 
   static const String title = 'Trang chủ';
 
-  /// Để test thay bằng máy chủ giả; bỏ trống thì gọi mạng thật.
-  final http.Client? httpClient;
+  /// Mọi lần gọi server đi qua đây (kèm vé, tự đổi vé).
+  final ApiClient api;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final http.Client _client = widget.httpClient ?? http.Client();
   ServerStatus _status = ServerStatus.checking;
   String _reply = '';
 
@@ -31,18 +30,12 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_checkServer());
   }
 
-  @override
-  void dispose() {
-    if (widget.httpClient == null) _client.close();
-    super.dispose();
-  }
-
   Future<void> _checkServer() async {
     if (_status != ServerStatus.checking) {
       setState(() => _status = ServerStatus.checking);
     }
     try {
-      final reply = await fetchHealthStatus(_client);
+      final reply = await fetchHealthStatus(widget.api);
       if (!mounted) return;
       setState(() {
         _status = ServerStatus.ok;

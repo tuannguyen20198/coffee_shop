@@ -1,14 +1,32 @@
-// Dùng chung cho test: máy chủ giả, màn 360 px như điện thoại nhỏ.
+// Dùng chung cho test: máy chủ giả, phiên mẫu, màn 360 px như điện thoại nhỏ.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:caphe_go/api_client.dart';
+import 'package:caphe_go/auth_controller.dart';
+import 'package:caphe_go/session.dart';
+import 'package:caphe_go/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:caphe_go/theme.dart';
-
-/// Máy chủ giả luôn trả {"data":{"status":"ok"}}: test không gọi mạng thật.
+/// Máy chủ giả chỉ trả {"data":{"status":"ok"}} cho mọi đường dẫn.
 http.Client okServer() =>
     MockClient((_) async => http.Response('{"data":{"status":"ok"}}', 200));
+
+/// Phiên mẫu: vé ngắn còn hạn 15 phút.
+Session sampleSession({
+  String access = 'access-1',
+  String refresh = 'refresh-1',
+  DateTime? expiresAt,
+  String email = 'lan@example.com',
+}) => Session(
+  accessToken: access,
+  accessExpiresAt: expiresAt ?? DateTime.now().add(const Duration(minutes: 15)),
+  refreshToken: refresh,
+  user: SessionUser(id: 7, email: email, role: 'customer'),
+);
 
 /// Màn rộng 360 px (điện thoại nhỏ).
 void usePhoneSize(WidgetTester tester) {
@@ -23,3 +41,162 @@ Widget themed(Widget child, {Brightness brightness = Brightness.light}) =>
       theme: buildAppTheme(brightness),
       home: Scaffold(body: child),
     );
+
+/// AuthController đã đăng nhập sẵn, cho test một màn riêng lẻ.
+Future<AuthController> signedInAuth([http.Client? client]) async {
+  final auth = AuthController(
+    ApiClient(
+      httpClient: client ?? okServer(),
+      store: MemorySessionStore(sampleSession()),
+    ),
+  );
+  await auth.restore();
+  return auth;
+}
+
+/// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4) và GET /health cần vé.
+/// Ghi lại mọi lần gọi để test xem app gửi gì.
+class FakeAuthServer {
+  FakeAuthServer({this.validCode = '123456'});
+
+  final String validCode;
+  final List<http.Request> requests = [];
+
+  /// Đặt để làm server "mất mạng" (ném lỗi) cho mọi lần gọi.
+  bool offline = false;
+
+  /// Đặt để giữ câu trả lời lại (thử khóa nút trong lúc chờ).
+  Completer<void>? hold;
+
+  /// Mã đã hết hạn (OTP_EXPIRED) dù nhập đúng.
+  bool codeExpired = false;
+
+  /// Đã xin mã quá 5 lần trong 15 phút (OTP_RATE_LIMITED).
+  bool rateLimited = false;
+
+  /// Vé ngắn server còn nhận; vé khác bị 401 UNAUTHENTICATED.
+  final Set<String> validAccess = {};
+
+  /// Vé dài server còn nhận; dùng rồi thì bị thu hồi.
+  final Set<String> validRefresh = {};
+
+  /// Đường dẫn trả lỗi 500 (thử trạng thái lỗi). Xóa khỏi tập để "server chạy lại".
+  final Set<String> failing = {};
+
+  int _attemptsLeft = 5;
+  int _serial = 0;
+
+  /// Bắt đầu với một phiên đang hợp lệ ở server.
+  void accept(Session s) {
+    validAccess.add(s.accessToken);
+    validRefresh.add(s.refreshToken);
+  }
+
+  late final http.Client client = MockClient(_handle);
+
+  Iterable<http.Request> to(String path) =>
+      requests.where((r) => r.url.path.endsWith(path));
+
+  Future<http.Response> _handle(http.Request request) async {
+    requests.add(request);
+    if (hold != null) await hold!.future;
+    if (offline) throw http.ClientException('Connection refused');
+    final path = request.url.path.replaceFirst('/api/v1', '');
+    if (failing.contains(path)) {
+      return _error(
+        500,
+        'INTERNAL_ERROR',
+        'Máy chủ đang gặp sự cố, bạn thử lại sau nhé.',
+      );
+    }
+    final body = request.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
+
+    switch ((request.method, path)) {
+      case ('POST', '/auth/otp'):
+        if (rateLimited) {
+          return _error(
+            429,
+            'OTP_RATE_LIMITED',
+            'Bạn đã xin mã quá 5 lần trong 15 phút, thử lại sau 12 phút nhé.',
+          );
+        }
+        _attemptsLeft = 5;
+        return _ok({'message': 'Nếu email hợp lệ, mã đã được gửi.'});
+      case ('POST', '/auth/otp/verify'):
+        if (codeExpired) {
+          return _error(
+            400,
+            'OTP_EXPIRED',
+            'Mã đã hết hạn, bạn bấm gửi lại mã nhé.',
+          );
+        }
+        if (body['code'] != validCode) {
+          _attemptsLeft--;
+          return _error(
+            400,
+            'OTP_WRONG',
+            'Mã không đúng, bạn còn $_attemptsLeft lần thử.',
+          );
+        }
+        return _ok({
+          ..._issue(),
+          'user': {'id': 7, 'email': body['email'], 'role': 'customer'},
+        });
+      case ('POST', '/auth/refresh'):
+        if (!validRefresh.remove(body['refresh_token'])) {
+          return _error(
+            401,
+            'REFRESH_INVALID',
+            'Phiên đăng nhập đã hết, bạn đăng nhập lại nhé.',
+          );
+        }
+        return _ok(_issue());
+      case ('POST', '/auth/logout'):
+        validRefresh.remove(body['refresh_token']);
+        return _ok({'logged_out': true});
+      case ('GET', '/health'):
+        final auth = request.headers['authorization'];
+        if (auth != null &&
+            !validAccess.contains(auth.replaceFirst('Bearer ', ''))) {
+          return _error(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập lại.');
+        }
+        return _ok({'status': 'ok'});
+      default:
+        return _error(404, 'NOT_FOUND', 'Không tìm thấy.');
+    }
+  }
+
+  Map<String, String> _issue() {
+    _serial++;
+    final access = 'access-new-$_serial';
+    final refresh = 'refresh-new-$_serial';
+    validAccess.add(access);
+    validRefresh.add(refresh);
+    return {
+      'access_token': access,
+      'access_expires_at': DateTime.now()
+          .add(const Duration(minutes: 15))
+          .toIso8601String(),
+      'refresh_token': refresh,
+    };
+  }
+
+  static http.Response _ok(Object data) => http.Response.bytes(
+    utf8.encode(jsonEncode({'data': data})),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
+
+  static http.Response _error(int status, String code, String message) =>
+      http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'error': {'code': code, 'message': message},
+          }),
+        ),
+        status,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+}

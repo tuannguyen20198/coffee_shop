@@ -1,46 +1,108 @@
-// Điểm vào app CàPhê Go: theme sáng / tối theo máy, khung 4 tab dưới đáy.
+// Điểm vào app CàPhê Go: theme sáng / tối theo máy.
+// Chưa đăng nhập → màn Đăng nhập; đã đăng nhập → khung 4 tab (Trang chủ, Lịch sử, Điểm, Hồ sơ).
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
+import 'api_client.dart';
+import 'auth_controller.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/points_screen.dart';
 import 'screens/profile_screen.dart';
+import 'session.dart';
 import 'theme.dart';
 
 void main() => runApp(const CaPheGoApp());
 
-class CaPheGoApp extends StatelessWidget {
+class CaPheGoApp extends StatefulWidget {
   const CaPheGoApp({
     super.key,
     this.httpClient,
+    this.sessionStore,
+    this.api,
     this.themeMode = ThemeMode.system,
   });
 
   /// Để test thay bằng máy chủ giả; bỏ trống thì gọi mạng thật.
   final http.Client? httpClient;
 
+  /// Để test thay bằng chỗ cất trong bộ nhớ; bỏ trống thì cất trong két sắt của máy.
+  final SessionStore? sessionStore;
+
+  /// Để test đưa sẵn bộ gọi server (thay cho [httpClient] + [sessionStore]).
+  final ApiClient? api;
+
   /// Mặc định theo cài đặt sáng / tối của máy.
   final ThemeMode themeMode;
+
+  @override
+  State<CaPheGoApp> createState() => _CaPheGoAppState();
+}
+
+class _CaPheGoAppState extends State<CaPheGoApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final http.Client _http = widget.httpClient ?? http.Client();
+  late final ApiClient _api =
+      widget.api ??
+      ApiClient(
+        httpClient: _http,
+        store: widget.sessionStore ?? SecureSessionStore(),
+      );
+  late final AuthController _auth = AuthController(_api);
+
+  @override
+  void initState() {
+    super.initState();
+    _auth.addListener(_onAuthChanged);
+    _auth.restore();
+  }
+
+  @override
+  void dispose() {
+    _auth
+      ..removeListener(_onAuthChanged)
+      ..dispose();
+    if (widget.httpClient == null) _http.close();
+    super.dispose();
+  }
+
+  // Đăng xuất hoặc phiên hết khi đang ở màn phụ: đóng hết màn phụ để về thẳng màn Đăng nhập.
+  void _onAuthChanged() {
+    if (_auth.status == AuthStatus.signedOut) {
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'CàPhê Go',
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),
-      themeMode: themeMode,
-      home: MainShell(httpClient: httpClient),
+      themeMode: widget.themeMode,
+      home: ListenableBuilder(
+        listenable: _auth,
+        builder: (context, _) => switch (_auth.status) {
+          AuthStatus.restoring => const Scaffold(
+            key: Key('splash'),
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          AuthStatus.signedOut => LoginScreen(auth: _auth),
+          AuthStatus.signedIn => MainShell(auth: _auth),
+        },
+      ),
     );
   }
 }
 
 /// Khung 4 tab: Trang chủ, Lịch sử, Điểm, Hồ sơ. Đổi tab vẫn giữ nguyên trạng thái từng tab.
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, this.httpClient});
+  const MainShell({super.key, required this.auth});
 
-  final http.Client? httpClient;
+  final AuthController auth;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -55,10 +117,10 @@ class _MainShellState extends State<MainShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(httpClient: widget.httpClient),
+          HomeScreen(api: widget.auth.api),
           const HistoryScreen(),
           const PointsScreen(),
-          const ProfileScreen(),
+          ProfileScreen(auth: widget.auth),
         ],
       ),
       bottomNavigationBar: NavigationBar(

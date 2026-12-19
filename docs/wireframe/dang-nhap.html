@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe — Đăng nhập</title>
+<style>
+  /* Hình phác: chỉ đen, trắng, viền xám. Không màu, không ảnh thật. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #fff; color: #000;
+         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { font-size: 12px; margin: 0 0 16px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .state { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+  .phone { width: 360px; height: 720px; border: 2px solid #777; border-radius: 24px;
+           padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .b { position: relative; border: 1px solid #999; border-radius: 6px; padding: 8px 8px 8px 34px; }
+  .b > .n { position: absolute; left: 6px; top: 7px; width: 20px; height: 20px; border-radius: 50%;
+            background: #000; color: #fff; font-size: 11px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; }
+  .alt { border-style: dashed; }               /* khối chỉ hiện ở một tình huống */
+  .grow { flex: 1; }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .btn { display: inline-block; border: 1px solid #000; border-radius: 6px; padding: 6px 12px;
+         background: #fff; font: inherit; }
+  .btn.main { display: block; width: 100%; text-align: center; background: #000; color: #fff; font-weight: 700; padding: 10px; }
+  .btn.off { border-color: #999; color: #777; background: #fff; }
+  .input { border: 1px solid #999; border-radius: 4px; padding: 6px 8px; color: #777; margin-top: 4px; }
+  .img { border: 1px solid #999; background: #fff; display: flex; align-items: center; justify-content: center;
+         color: #777; font-size: 12px;
+         background-image: linear-gradient(to top right, transparent 49.5%, #bbb 50%, transparent 50.5%),
+                           linear-gradient(to top left, transparent 49.5%, #bbb 50%, transparent 50.5%); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { border: 1px solid #999; border-radius: 14px; padding: 2px 10px; }
+  .chip.on { border: 2px solid #000; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .card { border: 1px solid #999; border-radius: 6px; padding: 6px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; }
+  .muted { color: #555; font-size: 12px; }
+  .err { font-size: 12px; font-weight: 600; }
+  .err::before { content: "⚠ "; }
+  .tabs { display: flex; justify-content: space-around; text-align: center; font-size: 12px; }
+  .tabs .on { font-weight: 700; text-decoration: underline; }
+  .tag { font-size: 11px; border: 1px solid #000; border-radius: 4px; padding: 0 4px; }
+  hr { border: 0; border-top: 1px solid #ccc; margin: 6px 0; }
+  /* Khối cuối khung (nút chính, thanh tab) ghim ở chân khung; phần trên cuộn được như điện thoại thật. */
+  .phone > .b:last-child { position: sticky; bottom: 0; background: #fff; flex-shrink: 0; }
+  .phone > .b { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<h1>Đăng nhập (màn 2 · UC01)</h1>
+<p class="note">Hai bước trên cùng một màn. Khối viền nét đứt chỉ hiện khi có lỗi. Chữ lấy từ docs/dac-ta/man-hinh.md, mục 2.</p>
+<div class="row">
+<div><p class="state">Bước 1 — nhập email</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>Đăng nhập</span></div></div>
+<div class="b "><span class="n">2</span>Email<div class="input">lan@example.com</div></div>
+<div class="b alt"><span class="n">3</span><div class="err">Email không đúng định dạng</div></div>
+<div class="b "><span class="n">4</span><span class="btn main">Gửi mã</span></div>
+<div class="b alt"><span class="n">5</span><div class="err">Mất mạng, thử lại</div></div>
+<div class="grow"></div></div></div>
+<div><p class="state">Bước 2 — nhập mã 6 số</p><div class="phone">
+<div class="b "><span class="n">6</span><div class="bar"><span>Đăng nhập</span></div></div>
+<div class="b "><span class="n">7</span>Đã gửi mã tới lan@example.com</div>
+<div class="b "><span class="n">8</span>Mã 6 số<div class="input">_ _ _ _ _ _</div><div class="muted">Mã hết hạn sau bao lâu: cần hỏi chủ quán. Đồng hồ đếm ngược [ĐOÁN].</div></div>
+<div class="b alt"><span class="n">9</span><div class="err">Mã không đúng</div><div class="err">Mã đã hết hạn</div><div class="err">Mất mạng, thử lại</div></div>
+<div class="b "><span class="n">10</span><span class="btn main">Xác nhận</span></div>
+<div class="b "><span class="n">11</span><span class="btn">Gửi lại mã</span> <div class="muted">Chờ bao lâu mới bấm được: cần hỏi chủ quán.</div></div>
+<div class="b "><span class="n">12</span><span class="btn">Đổi email</span> <span class="muted">[ĐOÁN] → về bước 1</span></div>
+<div class="grow"></div></div></div></div></body></html>

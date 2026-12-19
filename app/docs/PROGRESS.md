@@ -4,8 +4,8 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1–18 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu; Bước 14: 4 câu SELECT hỏi dữ liệu; Bước 15: migration 002 thêm `orders.note`; Bước 16: tạo đơn trong một giao dịch; Bước 17: lệnh `/kiem-truy-van`; Bước 18: tài liệu API + ADR 0003 đăng nhập; Bước 19: server API thực đơn + đơn hàng nối PostgreSQL; Bước 20: đăng nhập theo ADR 0003 + phân quyền + xóa tài khoản; Bước 21: dựng nền app — theme sáng/tối, 4 tab, 12 màn tạm, thành phần dùng chung).
-- **Bước tiếp theo:** Bước 22 — chờ người dùng chọn (ví dụ: làm thật từng màn, mở mỗi màn từ đúng chỗ của nó; màn đăng nhập + gọi `GET /menu`).
+- **Đang ở:** Bước 1–18 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu; Bước 14: 4 câu SELECT hỏi dữ liệu; Bước 15: migration 002 thêm `orders.note`; Bước 16: tạo đơn trong một giao dịch; Bước 17: lệnh `/kiem-truy-van`; Bước 18: tài liệu API + ADR 0003 đăng nhập; Bước 19: server API thực đơn + đơn hàng nối PostgreSQL; Bước 20: đăng nhập theo ADR 0003 + phân quyền + xóa tài khoản; Bước 21: dựng nền app — theme sáng/tối, 4 tab, 12 màn tạm, thành phần dùng chung; Bước 22: màn Đăng nhập thật + vé + tự đổi vé + Đăng xuất).
+- **Bước tiếp theo:** Bước 23 — chờ người dùng chọn (ví dụ: Trang chủ lưới món thật — `GET /menu`, màn Chi tiết món).
 - **Đang làm dở:** không có.
 
 ## Ứng dụng hiện có
@@ -15,7 +15,8 @@ App **CàPhê Go** (Bước 21, `lib/main.dart`): khung 4 tab dưới đáy **Tr
 - Tab Hồ sơ tạm có danh sách 8 màn phụ để bấm thử, **chỉ ở bản chạy thử** (debug / profile); bài sau mỗi màn mở từ đúng chỗ của nó rồi bỏ danh sách.
 - Thành phần dùng chung (`lib/widgets.dart`): thẻ món, nút chính, ô nhập, màn trống, màn lỗi. Giá hiện `29.000 đ`.
 - Màn giới thiệu cũ và code app Nhà Cà Phê (menu_screen, cart_screen, menu_data, Cart tự tính tiền) đã bỏ hẳn (người dùng chọn 19/12/2026); lấy lại được từ Git.
-- **Test**: 18 test — đều pass.
+- **Đăng nhập (Bước 22):** chưa đăng nhập thì mở màn Đăng nhập (email → mã 6 số, lỗi tiếng Việt của server dưới ô, khóa nút khi chờ, giữ chữ khi lỗi). Đúng mã → cất phiên ở Keychain/Keystore (gói `flutter_secure_storage`, người dùng duyệt 19/12/2026) → Trang chủ. Mọi lần gọi server qua `ApiClient`: kèm Bearer, vé ngắn hết thì tự đổi bằng vé dài (một lần một lúc) rồi gọi lại; vé dài bị từ chối → về Đăng nhập. Hồ sơ: email + Đăng xuất.
+- **Test**: 40 test app — đều pass.
 
 ## Kế hoạch (làm lần lượt, không nhảy bước)
 
@@ -40,7 +41,8 @@ App **CàPhê Go** (Bước 21, `lib/main.dart`): khung 4 tab dưới đáy **Tr
 - [x] **Bước 19** — Server `api/` theo `docs/api.md`, chia 3 thư mục: `src/routes/` (nhận và kiểm), `src/services/` (tính toán), `src/repositories/` (đọc ghi PostgreSQL bằng gói `pg`, SQL có tham số, địa chỉ từ `DATABASE_URL`). Việc 7 `GET /menu`; việc 8 `POST /orders/quote`; việc 9 `POST /orders` (giá/tổng server tự tính, số lượng 1–20, một giao dịch, `Idempotency-Key` hoặc `request_id` lưu vào `orders.request_id`, gửi lại trả đơn cũ 200, lượt voucher đếm từ đơn chưa hủy); việc 10 `GET /orders`, 11 `GET /orders/{code}`, 12 hủy (trả lại điểm), 14 giao ở quầy, 22 đang pha / xong. Lỗi đúng khuôn `error {code, message tiếng Việt, details}`. Nghe `0.0.0.0:3000`. Chưa đăng nhập/phân quyền: tạm lấy khách từ header `X-User-Id`. Chi tiết: [NHAT_KY_2026-12-18.md](NHAT_KY_2026-12-18.md).
 - [x] **Bước 20** — Đăng nhập theo ADR 0003 (việc 1–6): `POST /auth/otp`, `/auth/otp/verify`, `/auth/refresh`, `/auth/logout`, `GET /me`, `DELETE /me`. Vé ngắn 15 phút ký HS256 bằng gói `jsonwebtoken` (khóa `AUTH_SECRET`), vé dài 30 ngày chỉ lưu bản xáo, đổi vé thì hủy vé cũ. Mã 6 số 5 phút · sai 5 lần · chờ 60 giây (đổi được qua `.env`), xáo HMAC kèm email; tạm in mã ra log server (`EMAIL_MODE=console`). Bỏ header tạm `X-User-Id`, thay bằng `Authorization: Bearer`; phân quyền 403 theo bảng docs/api.md. Xóa tài khoản: xóa trắng email, hủy mọi vé, xóa máy nhận thông báo.
 - [x] **Bước 21** — Dựng nền app: `theme.dart` sáng / tối (màu chủ #C2410C, `AppFontSizes`, `AppColors`), 4 tab, 12 màn tạm theo man-hinh.md, danh sách màn chạy thử ở Hồ sơ (chỉ bản chạy thử), `widgets.dart` (ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView), `formatPrice` → `29.000 đ`. Bỏ màn giới thiệu cũ và code Nhà Cà Phê.
-- [ ] **Bước 22** — _(chờ người dùng quyết định)_
+- [x] **Bước 22** — Màn Đăng nhập (việc 1, 2), cất phiên ở két sắt của máy (`flutter_secure_storage`), `ApiClient` kèm vé + tự đổi vé (việc 3) một lần một lúc, Đăng xuất ở Hồ sơ (việc 4). Chưa đăng nhập thì app mở thẳng màn Đăng nhập (lệch ADR 0003 mục 5 — xem Vấn đề đang mở).
+- [ ] **Bước 23** — _(chờ người dùng quyết định)_
 
 ## Vấn đề đang mở
 
@@ -64,6 +66,8 @@ App **CàPhê Go** (Bước 21, `lib/main.dart`): khung 4 tab dưới đáy **Tr
 - Bước 19 (server): chưa làm: tự hủy đơn VietQR quá 15 phút (UC14), ghi `paid_at` (đơn VietQR chưa pha/giao được), cộng điểm khi mua, `GET /shop`, `GET /me/points`, phần quản lý (việc 15–19). `vietqr` trong đơn tạm chỉ có `amount` + `transfer_content`. Giờ lấy chưa chặn hẹn sang hôm sau. Các luật [ĐOÁN] (1 điểm = 1.000đ, voucher + điểm dùng chung, hủy trả lại điểm, đơn hủy không tính lượt voucher) chờ chủ quán chốt.
 - Bước 20 (đăng nhập): mã 6 số đang in ra log server — chưa chọn hãng gửi email, không dùng được trên máy thật. Xóa tài khoản tạm cho cả khi còn đơn chưa xong (chưa dùng `ACCOUNT_HAS_OPEN_ORDERS`), điểm/đơn cũ giữ nguyên — chờ chủ quán. Chưa giới hạn gửi mã theo IP (chỉ theo email). App chưa có màn đăng nhập, chưa gửi Bearer token; cất vé ở Keychain/Keystore cần thêm gói (phải hỏi). Chưa thử đăng nhập trên database `caphego` thật.
 - Bước 19 (máy): `api/.env` chưa có trên máy (cần cả `DATABASE_URL` và `AUTH_SECRET`) → `npm start` chạy nhưng `/menu` trả 500 "Chưa đặt DATABASE_URL"; người dùng cần tự tạo (Claude bị chặn đọc/ghi `.env`). Database thử `caphego_test` (vai trò `caphego_test`) Claude tạo trong container để chạy `npm test`, chưa có trong README/docker-compose; xóa bằng `DROP DATABASE caphego_test; DROP ROLE caphego_test;`. `caphego` thật có thêm đơn thử CPG-0007 (đã hủy). Mật khẩu database hiện tại quá dễ đoán — nên đổi trước khi dùng thật.
+
+- Bước 22: app bắt đăng nhập ngay khi mở, trong khi ADR 0003 mục 5 nói xem thực đơn không cần đăng nhập — chờ người dùng chốt khi làm Trang chủ thật. iOS giữ Keychain sau khi xóa app (cài lại vẫn còn phiên). Chưa thử đăng nhập thật với server + email trên máy ảo (người dùng tự thử).
 
 ## Nhật ký
 
@@ -95,3 +99,4 @@ App **CàPhê Go** (Bước 21, `lib/main.dart`): khung 4 tab dưới đáy **Tr
 | 2026-12-18 | Bước 20: đăng nhập theo ADR 0003 (việc 1–6), phân quyền 403, xóa tài khoản, gói `jsonwebtoken`, 9 test mới, test cũ chuyển sang Bearer | `npm test` 42/42 pass trên database thử (không có `DATABASE_URL`: 23 pass, 19 bỏ qua); gọi tay trên database thử: gửi mã → nhập mã → `/me` → đổi vé đúng; dùng lại vé dài cũ 401, khách giao đơn 403, `X-User-Id` 401, sai mã 400 còn 4 lần. Chưa thử trên `caphego` thật. `flutter analyze` No issues; `flutter test` 18/18 |
 | 2026-12-19 | Ngoài kế hoạch (theo yêu cầu): lọc + sắp xếp thực đơn (`category_id`, `q`, `sort`), lọc đơn theo `status`, chia trang lịch sử đơn (`page`, `per_page` ≤ 100, `meta`); ô/giá trị lạ → 400 câu tiếng Việt; thêm mục "Lọc và sắp xếp", "Phân trang" cuối `docs/api.md`; 7 test mới, 2 test cũ sửa khuôn `{data: []}` | `npm test` 58/58 pass trên `caphego` thật (không có `DATABASE_URL`: 34 pass, 24 bỏ qua); gọi tay trên `caphego`: lọc trà rẻ trước đúng, `sort=cost` 400, chia trang 7 đơn × 3/trang đúng. Dữ liệu thử đã xóa, 12 bảng giống hệt trước khi chạy (so md5). Không đổi `app/` nên không chạy `flutter` |
 | 2026-12-19 | Bước 21: dựng nền app — theme sáng/tối, 4 tab, 12 màn tạm, danh sách màn chạy thử ở Hồ sơ, 5 thành phần dùng chung, giá `29.000 đ`; bỏ màn giới thiệu cũ + code Nhà Cà Phê | `flutter analyze` No issues; `flutter test` 18/18; chạy máy ảo iPhone 17 Pro sáng + tối: đúng 4 tab, tiêu đề, dòng máy chủ (lần đầu dòng máy chủ che cả màn → sửa `Align(heightFactor: 1)`, thêm test). Chưa chạy Android |
+| 2026-12-19 | Bước 22: màn Đăng nhập 2 bước, `SessionStore` (Keychain/Keystore), `ApiClient` (Bearer, tự đổi vé một lần một lúc, phiên hết → Đăng nhập), `AuthController`, Đăng xuất ở Hồ sơ; thêm gói `flutter_secure_storage` 11.2.0 | `flutter analyze` No issues; `flutter test` 40/40 (máy chủ giả việc 1–4); build + mở máy ảo iPhone 17 Pro: màn Đăng nhập hiện đúng. Chưa thử với server thật |

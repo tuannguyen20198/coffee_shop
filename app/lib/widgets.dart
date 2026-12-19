@@ -1,5 +1,6 @@
 // Thành phần dùng chung của app CàPhê Go.
 // Màu và cỡ chữ lấy từ theme (lib/theme.dart), không khai ở đây.
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'health.dart';
@@ -121,6 +122,8 @@ class AppTextField extends StatelessWidget {
     this.maxLength,
     this.onChanged,
     this.onSubmitted,
+    this.inputFormatters,
+    this.autofillHints,
   });
 
   final String label;
@@ -132,6 +135,12 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
 
+  /// Lọc chữ gõ vào, ví dụ chỉ nhận chữ số cho ô mã 6 số.
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// Gợi ý cho máy tự điền (email, mã một lần nhận qua tin nhắn / email).
+  final Iterable<String>? autofillHints;
+
   @override
   Widget build(BuildContext context) {
     return TextField(
@@ -140,6 +149,9 @@ class AppTextField extends StatelessWidget {
       maxLength: maxLength,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
+      inputFormatters: inputFormatters,
+      autofillHints: autofillHints,
+      autocorrect: false,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,

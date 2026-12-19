@@ -38,18 +38,21 @@ Dự án Flutter nằm trong `app/` (mọi lệnh `flutter ...` chạy trong `ap
 app/
   pubspec.yaml         # package caphe_go
   lib/
-    main.dart          # CaPheGoApp (theme sáng/tối theo máy) + MainShell: 4 tab Trang chủ, Lịch sử, Điểm, Hồ sơ
+    main.dart          # CaPheGoApp (theme sáng/tối theo máy): chưa đăng nhập → LoginScreen, đã đăng nhập → MainShell 4 tab
     theme.dart         # brandColor #C2410C, AppFontSizes, AppColors, buildAppTheme(Brightness) — màu và cỡ chữ chỉ ở đây
     config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
-    health.dart        # fetchHealthStatus(): GET /health
+    session.dart       # Session (vé ngắn, vé dài, người dùng) + SecureSessionStore (Keychain/Keystore, gói flutter_secure_storage)
+    api_client.dart    # ApiClient: mọi lần gọi server đi qua đây — kèm Bearer, tự đổi vé (một lần một lúc), ApiException tiếng Việt
+    health.dart        # fetchHealthStatus(ApiClient): GET /health kèm vé (dòng trạng thái máy chủ ở Trang chủ)
+    auth_controller.dart # AuthController (ChangeNotifier): mở app đọc phiên, xin mã, nhập mã, đăng xuất, phiên hết → về Đăng nhập
     models.dart        # formatPrice(): 29000 → "29.000 đ"
     widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, ScreenPlaceholder, ServerStatusBar
     screens/           # 12 màn theo docs/dac-ta/man-hinh.md, mỗi màn một file (tạm chỉ hiện tên màn)
       welcome_screen.dart login_screen.dart home_screen.dart product_detail_screen.dart cart_screen.dart
       checkout_screen.dart order_tracking_screen.dart history_screen.dart points_screen.dart
       notifications_screen.dart profile_screen.dart shop_admin_screen.dart
-      # profile_screen.dart: tạm có danh sách màn phụ để bấm thử, chỉ ở bản chạy thử (!kReleaseMode)
-  test/                # format, theme, widgets, app_shell (tab + danh sách màn), health; helpers.dart dùng chung
+      # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất; tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
+  test/                # format, theme, widgets, app_shell, api_client, login, health; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4)
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```

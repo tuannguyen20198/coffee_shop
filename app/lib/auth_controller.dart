@@ -1,0 +1,92 @@
+// Trạng thái đăng nhập của app: đang mở, chưa đăng nhập, đã đăng nhập.
+// Màn hình nghe thay đổi qua ChangeNotifier (chưa dùng thư viện quản lý state ngoài).
+import 'package:material_ui/material_ui.dart';
+
+import 'api_client.dart';
+import 'session.dart';
+
+enum AuthStatus { restoring, signedOut, signedIn }
+
+class AuthController extends ChangeNotifier {
+  AuthController(this.api) {
+    api.onSessionExpired = _onSessionExpired;
+  }
+
+  final ApiClient api;
+  AuthStatus _status = AuthStatus.restoring;
+
+  AuthStatus get status => _status;
+  SessionUser? get user => api.session?.user;
+
+  /// Lúc mở app: có phiên đã cất trên máy thì vào thẳng, không hỏi server
+  /// (mất mạng vẫn mở được; vé ngắn hết hạn thì lần gọi đầu tự đổi vé).
+  Future<void> restore() async {
+    final session = await api.restoreSession();
+    _set(session == null ? AuthStatus.signedOut : AuthStatus.signedIn);
+  }
+
+  /// Việc 1: xin mã. Server luôn trả cùng một câu (kể cả email chưa có tài khoản).
+  Future<void> requestCode(String email) =>
+      api.send('POST', '/auth/otp', body: {'email': email}, withSession: false);
+
+  /// Việc 2: nhập mã. Đúng thì cất phiên lên két sắt của máy và chuyển sang đã đăng nhập.
+  Future<void> verifyCode(String email, String code) async {
+    final data = await api.send(
+      'POST',
+      '/auth/otp/verify',
+      body: {'email': email, 'code': code},
+      withSession: false,
+    );
+    final session = _sessionFrom(data);
+    if (session == null) throw const ApiException.network();
+    await api.setSession(session);
+    _set(AuthStatus.signedIn);
+  }
+
+  /// Việc 4: đăng xuất. Thu hồi vé dài ở server nếu gọi được; dù mất mạng vẫn xóa vé trên máy.
+  Future<void> logout() async {
+    final session = api.session;
+    if (session != null) {
+      try {
+        await api.send(
+          'POST',
+          '/auth/logout',
+          body: {'refresh_token': session.refreshToken},
+          withSession: false,
+        );
+      } on ApiException {
+        // Mất mạng: vé dài ở server tự hết sau 30 ngày; trên máy vẫn xóa ngay.
+      }
+    }
+    await api.clearSession();
+    _set(AuthStatus.signedOut);
+  }
+
+  void _onSessionExpired() => _set(AuthStatus.signedOut);
+
+  void _set(AuthStatus next) {
+    if (_status == next) return;
+    _status = next;
+    notifyListeners();
+  }
+
+  static Session? _sessionFrom(Object? data) {
+    if (data case {
+      'access_token': final String access,
+      'access_expires_at': final String expiresAt,
+      'refresh_token': final String refresh,
+      'user': final Object userJson,
+    }) {
+      final user = SessionUser.fromJson(userJson);
+      final expires = DateTime.tryParse(expiresAt);
+      if (user == null || expires == null) return null;
+      return Session(
+        accessToken: access,
+        accessExpiresAt: expires,
+        refreshToken: refresh,
+        user: user,
+      );
+    }
+    return null;
+  }
+}

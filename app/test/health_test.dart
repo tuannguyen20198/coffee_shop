@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:caphe_go/config.dart';
 import 'package:caphe_go/main.dart';
+import 'package:caphe_go/session.dart';
 import 'package:caphe_go/theme.dart';
 import 'package:caphe_go/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +21,11 @@ void main() {
   Future<void> pumpWith(WidgetTester tester, http.Client client) async {
     usePhoneSize(tester);
     await tester.pumpWidget(
-      CaPheGoApp(httpClient: client, themeMode: ThemeMode.light),
+      CaPheGoApp(
+        httpClient: client,
+        sessionStore: MemorySessionStore(sampleSession()),
+        themeMode: ThemeMode.light,
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -92,8 +97,10 @@ void main() {
     await tester.pumpWidget(
       CaPheGoApp(
         httpClient: MockClient((_) => Completer<http.Response>().future),
+        sessionStore: MemorySessionStore(sampleSession()),
       ),
     );
+    await tester.pump(); // đọc phiên đã cất → Trang chủ
     expect(statusText(tester).data, 'Đang kết nối máy chủ…');
     await tester.pump(apiTimeout + const Duration(milliseconds: 1));
     expect(statusText(tester).data, 'Chưa kết nối được máy chủ');
