@@ -1,6 +1,8 @@
 // Máy chủ API của CàPhê Go (Node + Express).
 // Chia ba phần: routes/ (nhận và kiểm), services/ (tính toán), repositories/ (đọc ghi dữ liệu).
+const path = require('node:path');
 const express = require('express');
+const swaggerUi = require('swagger-ui-express');
 const config = require('./config');
 const { AppError, validationFailed, notFound, internalError, toBody } = require('./errors');
 const menuRoutes = require('./routes/menuRoutes');
@@ -22,6 +24,21 @@ api.use(menuRoutes);
 api.use(orderRoutes);
 
 app.use('/api/v1', api);
+
+// Trang tài liệu Swagger: http://localhost:3000/docs (đọc api/openapi.yaml, chỉ để xem và thử gọi).
+// Nằm ngoài /api/v1 nên không đổi cách các việc cũ chạy.
+const OPENAPI_FILE = path.join(__dirname, '..', 'openapi.yaml');
+app.get('/docs/openapi.yaml', (req, res) => {
+  res.type('text/yaml').sendFile(OPENAPI_FILE);
+});
+app.use(
+  '/docs',
+  swaggerUi.serve,
+  swaggerUi.setup(null, {
+    customSiteTitle: 'CàPhê Go API',
+    swaggerOptions: { url: '/docs/openapi.yaml', persistAuthorization: true },
+  }),
+);
 
 // Địa chỉ không có.
 app.use((req, res, next) => next(notFound()));
