@@ -4,22 +4,18 @@
 
 ## Trạng thái hiện tại
 
-- **Đang ở:** Bước 1–18 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu; Bước 14: 4 câu SELECT hỏi dữ liệu; Bước 15: migration 002 thêm `orders.note`; Bước 16: tạo đơn trong một giao dịch; Bước 17: lệnh `/kiem-truy-van`; Bước 18: tài liệu API + ADR 0003 đăng nhập; Bước 19: server API thực đơn + đơn hàng nối PostgreSQL; Bước 20: đăng nhập theo ADR 0003 + phân quyền + xóa tài khoản).
-- **Bước tiếp theo:** Bước 21 — chờ người dùng chọn (ví dụ: app màn đăng nhập + gọi `GET /menu` + đặt đơn bằng Bearer token, chọn hãng gửi email, chia trang ở bài 5.3).
+- **Đang ở:** Bước 1–18 đã xong (Bước 10: tài liệu thiết kế + chốt công nghệ; Bước 11: sơ đồ dữ liệu; Bước 12: PostgreSQL bằng Docker Compose; Bước 13: 12 bảng + dữ liệu mẫu; Bước 14: 4 câu SELECT hỏi dữ liệu; Bước 15: migration 002 thêm `orders.note`; Bước 16: tạo đơn trong một giao dịch; Bước 17: lệnh `/kiem-truy-van`; Bước 18: tài liệu API + ADR 0003 đăng nhập; Bước 19: server API thực đơn + đơn hàng nối PostgreSQL; Bước 20: đăng nhập theo ADR 0003 + phân quyền + xóa tài khoản; Bước 21: dựng nền app — theme sáng/tối, 4 tab, 12 màn tạm, thành phần dùng chung).
+- **Bước tiếp theo:** Bước 22 — chờ người dùng chọn (ví dụ: làm thật từng màn, mở mỗi màn từ đúng chỗ của nó; màn đăng nhập + gọi `GET /menu`).
 - **Đang làm dở:** không có.
 
 ## Ứng dụng hiện có
 
-App **CàPhê Go** (`lib/main.dart`, mở khi chạy app):
-- AppBar "CàPhê Go" / "Đặt trước, lấy liền"; banner cam `#C2410C` (giờ mở cửa 7:00 – 22:00, địa chỉ tạm).
-- Lưới 2 cột 4 món (Cà phê sữa 29k, Bạc xỉu 32k, Trà đào 35k, Bánh mì 27k), ảnh là khối màu bo góc.
-- Hàng **− số +** trên mỗi thẻ để chọn số lượng (0–99); dòng **tổng** ở cuối màn khi đã chọn món.
-- Nút **Đặt trước** trên mỗi thẻ → bottom sheet (món × số lượng · thành tiền, họ tên, SĐT, giờ lấy); có kiểm tra, báo lỗi đỏ dưới ô, gửi đúng hiện SnackBar 3 giây và đưa số lượng món đó về 0.
-- **Test**: 11 test — đều pass.
-
-Code cũ của app **Nhà Cà Phê** vẫn còn trong `lib/` (`screens/menu_screen.dart`, `screens/cart_screen.dart`, `models.dart`, `menu_data.dart`, `widgets.dart`: menu 9 món, lọc danh mục, giỏ hàng, phí giao 15.000đ) nhưng **chưa được `main.dart` mở** và chưa có test.
-
-Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_KY_2026-12-07.md).
+App **CàPhê Go** (Bước 21, `lib/main.dart`): khung 4 tab dưới đáy **Trang chủ · Lịch sử · Điểm · Hồ sơ**, theme sáng / tối theo máy, màu chủ `#C2410C` (màu và cỡ chữ chỉ ở `lib/theme.dart`).
+- 12 màn đặt tên đúng `docs/dac-ta/man-hinh.md`, mỗi màn một file trong `lib/screens/`, **tạm chỉ hiện tên màn**. Trang chủ có thêm dòng trạng thái máy chủ (GET /health).
+- Tab Hồ sơ tạm có danh sách 8 màn phụ để bấm thử, **chỉ ở bản chạy thử** (debug / profile); bài sau mỗi màn mở từ đúng chỗ của nó rồi bỏ danh sách.
+- Thành phần dùng chung (`lib/widgets.dart`): thẻ món, nút chính, ô nhập, màn trống, màn lỗi. Giá hiện `29.000 đ`.
+- Màn giới thiệu cũ và code app Nhà Cà Phê (menu_screen, cart_screen, menu_data, Cart tự tính tiền) đã bỏ hẳn (người dùng chọn 19/12/2026); lấy lại được từ Git.
+- **Test**: 18 test — đều pass.
 
 ## Kế hoạch (làm lần lượt, không nhảy bước)
 
@@ -43,7 +39,8 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 - [x] **Bước 18** — `docs/api.md`: 22 việc (địa chỉ `/api/v1`, ai được làm, gửi gì, trả gì, lỗi nào), khuôn trả lời `data` / `error {code, message tiếng Việt, details}`, tiền do server tính, chưa chia trang; thêm việc 21 `GET /shop` (giờ mở cửa 6:30–21:00 từ cấu hình) và việc 22 đổi trạng thái đơn (UC15 mới). `docs/adr/0003-dang-nhap.md`: mã email cho cả 3 vai trò, access 15 phút + refresh 30 ngày, thực đơn xem không cần đăng nhập. Sửa `docs/erd.md` (bỏ `awaiting_payment`, dùng `payment_status` suy ra), `docs/use-case.md` + `.puml` (UC15), `CLAUDE.md` §5. Chưa viết mã.
 - [x] **Bước 19** — Server `api/` theo `docs/api.md`, chia 3 thư mục: `src/routes/` (nhận và kiểm), `src/services/` (tính toán), `src/repositories/` (đọc ghi PostgreSQL bằng gói `pg`, SQL có tham số, địa chỉ từ `DATABASE_URL`). Việc 7 `GET /menu`; việc 8 `POST /orders/quote`; việc 9 `POST /orders` (giá/tổng server tự tính, số lượng 1–20, một giao dịch, `Idempotency-Key` hoặc `request_id` lưu vào `orders.request_id`, gửi lại trả đơn cũ 200, lượt voucher đếm từ đơn chưa hủy); việc 10 `GET /orders`, 11 `GET /orders/{code}`, 12 hủy (trả lại điểm), 14 giao ở quầy, 22 đang pha / xong. Lỗi đúng khuôn `error {code, message tiếng Việt, details}`. Nghe `0.0.0.0:3000`. Chưa đăng nhập/phân quyền: tạm lấy khách từ header `X-User-Id`. Chi tiết: [NHAT_KY_2026-12-18.md](NHAT_KY_2026-12-18.md).
 - [x] **Bước 20** — Đăng nhập theo ADR 0003 (việc 1–6): `POST /auth/otp`, `/auth/otp/verify`, `/auth/refresh`, `/auth/logout`, `GET /me`, `DELETE /me`. Vé ngắn 15 phút ký HS256 bằng gói `jsonwebtoken` (khóa `AUTH_SECRET`), vé dài 30 ngày chỉ lưu bản xáo, đổi vé thì hủy vé cũ. Mã 6 số 5 phút · sai 5 lần · chờ 60 giây (đổi được qua `.env`), xáo HMAC kèm email; tạm in mã ra log server (`EMAIL_MODE=console`). Bỏ header tạm `X-User-Id`, thay bằng `Authorization: Bearer`; phân quyền 403 theo bảng docs/api.md. Xóa tài khoản: xóa trắng email, hủy mọi vé, xóa máy nhận thông báo.
-- [ ] **Bước 21** — _(chờ người dùng quyết định)_
+- [x] **Bước 21** — Dựng nền app: `theme.dart` sáng / tối (màu chủ #C2410C, `AppFontSizes`, `AppColors`), 4 tab, 12 màn tạm theo man-hinh.md, danh sách màn chạy thử ở Hồ sơ (chỉ bản chạy thử), `widgets.dart` (ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView), `formatPrice` → `29.000 đ`. Bỏ màn giới thiệu cũ và code Nhà Cà Phê.
+- [ ] **Bước 22** — _(chờ người dùng quyết định)_
 
 ## Vấn đề đang mở
 
@@ -97,3 +94,4 @@ Chi tiết từng việc đã làm và lý do: xem [NHAT_KY_2026-12-07.md](NHAT_
 | 2026-12-18 | Bước 19: server API thực đơn + đơn hàng (việc 7–12, 14, 22), gói `pg`, 3 thư mục routes/services/repositories, 31 test mới | `npm test` 33/33 pass trên database thử (không có `DATABASE_URL`: 21 pass, 12 bỏ qua); gọi tay trên database thử: đúng + sai mỗi phần, 3 lần đặt cùng lúc cùng `request_id` → 1 đơn; trên `caphego` thật: đặt CPG-0007 (201, 35.000đ) → hủy (200) → hủy lại (200), đơn 6→7, điểm Lan 12→12. `flutter analyze` No issues; `flutter test` 18/18 |
 | 2026-12-18 | Bước 20: đăng nhập theo ADR 0003 (việc 1–6), phân quyền 403, xóa tài khoản, gói `jsonwebtoken`, 9 test mới, test cũ chuyển sang Bearer | `npm test` 42/42 pass trên database thử (không có `DATABASE_URL`: 23 pass, 19 bỏ qua); gọi tay trên database thử: gửi mã → nhập mã → `/me` → đổi vé đúng; dùng lại vé dài cũ 401, khách giao đơn 403, `X-User-Id` 401, sai mã 400 còn 4 lần. Chưa thử trên `caphego` thật. `flutter analyze` No issues; `flutter test` 18/18 |
 | 2026-12-19 | Ngoài kế hoạch (theo yêu cầu): lọc + sắp xếp thực đơn (`category_id`, `q`, `sort`), lọc đơn theo `status`, chia trang lịch sử đơn (`page`, `per_page` ≤ 100, `meta`); ô/giá trị lạ → 400 câu tiếng Việt; thêm mục "Lọc và sắp xếp", "Phân trang" cuối `docs/api.md`; 7 test mới, 2 test cũ sửa khuôn `{data: []}` | `npm test` 58/58 pass trên `caphego` thật (không có `DATABASE_URL`: 34 pass, 24 bỏ qua); gọi tay trên `caphego`: lọc trà rẻ trước đúng, `sort=cost` 400, chia trang 7 đơn × 3/trang đúng. Dữ liệu thử đã xóa, 12 bảng giống hệt trước khi chạy (so md5). Không đổi `app/` nên không chạy `flutter` |
+| 2026-12-19 | Bước 21: dựng nền app — theme sáng/tối, 4 tab, 12 màn tạm, danh sách màn chạy thử ở Hồ sơ, 5 thành phần dùng chung, giá `29.000 đ`; bỏ màn giới thiệu cũ + code Nhà Cà Phê | `flutter analyze` No issues; `flutter test` 18/18; chạy máy ảo iPhone 17 Pro sáng + tối: đúng 4 tab, tiêu đề, dòng máy chủ (lần đầu dòng máy chủ che cả màn → sửa `Align(heightFactor: 1)`, thêm test). Chưa chạy Android |

@@ -23,10 +23,10 @@ File này được Claude đọc tự động mỗi phiên. Mọi người (và 
 ## 2. Quy ước code
 
 - Ngôn ngữ giao diện và comment: **tiếng Việt**. Tên biến/hàm/class: tiếng Anh.
-- Giá tiền lưu kiểu `int` (đơn vị đồng), hiển thị bằng `formatPrice()` trong `lib/models.dart`.
-- State giỏ hàng: `Cart extends ChangeNotifier` (chưa dùng thư viện state management ngoài). Muốn thêm thư viện (provider, riverpod, ...) → hỏi trước.
+- Giá tiền lưu kiểu `int` (đơn vị đồng, server trả về), hiển thị bằng `formatPrice()` trong `lib/models.dart` → `29.000 đ`. App không tự tính tiền.
+- Màu và cỡ chữ chỉ khai trong `lib/theme.dart` (`brandColor`, `AppFontSizes`, `AppColors`, sáng + tối); chỗ khác lấy qua `Theme.of(context)` / `AppColors.of(context)`.
+- Chưa dùng thư viện state management ngoài. Muốn thêm thư viện (provider, riverpod, ...) → hỏi trước.
 - Widget dùng chung đặt ở `lib/widgets.dart`; mỗi màn hình một file trong `lib/screens/`.
-- Dữ liệu menu tĩnh ở `lib/menu_data.dart`.
 - Nút/phần tử quan trọng có `Key` để test (vd `Key('add_<productId>')`, `Key('cart_bar')`).
 - Mỗi tính năng mới phải có ít nhất 1 test trong `test/`.
 
@@ -38,16 +38,18 @@ Dự án Flutter nằm trong `app/` (mọi lệnh `flutter ...` chạy trong `ap
 app/
   pubspec.yaml         # package caphe_go
   lib/
-    theme.dart         # brandColor #C2410C + buildAppTheme()
+    main.dart          # CaPheGoApp (theme sáng/tối theo máy) + MainShell: 4 tab Trang chủ, Lịch sử, Điểm, Hồ sơ
+    theme.dart         # brandColor #C2410C, AppFontSizes, AppColors, buildAppTheme(Brightness) — màu và cỡ chữ chỉ ở đây
     config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
-    main.dart          # CaPheGoApp — màn giới thiệu "CàPhê Go" (AppBar, banner, lưới 4 món, chọn số lượng − / +, dòng tổng, nút Đặt trước + bottom sheet, dòng trạng thái máy chủ GET /health)
-    models.dart        # (từ app Nhà Cà Phê) Product, CartItem, Cart, formatPrice
-    menu_data.dart     # (từ app Nhà Cà Phê) categories + danh sách món
-    widgets.dart       # (từ app Nhà Cà Phê) ProductEmoji, QuantityStepper
-    screens/
-      menu_screen.dart # (từ app Nhà Cà Phê) menu, lọc danh mục, thanh giỏ hàng — hiện chưa được main.dart mở
-      cart_screen.dart # (từ app Nhà Cà Phê) giỏ hàng, phí giao 15.000đ — hiện chưa được main.dart mở
-  test/widget_test.dart  # Test formatPrice, màn giới thiệu ở 360 px, kiểm tra & luồng đặt trước, chọn số lượng, dòng tổng
+    health.dart        # fetchHealthStatus(): GET /health
+    models.dart        # formatPrice(): 29000 → "29.000 đ"
+    widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, ScreenPlaceholder, ServerStatusBar
+    screens/           # 12 màn theo docs/dac-ta/man-hinh.md, mỗi màn một file (tạm chỉ hiện tên màn)
+      welcome_screen.dart login_screen.dart home_screen.dart product_detail_screen.dart cart_screen.dart
+      checkout_screen.dart order_tracking_screen.dart history_screen.dart points_screen.dart
+      notifications_screen.dart profile_screen.dart shop_admin_screen.dart
+      # profile_screen.dart: tạm có danh sách màn phụ để bấm thử, chỉ ở bản chạy thử (!kReleaseMode)
+  test/                # format, theme, widgets, app_shell (tab + danh sách màn), health; helpers.dart dùng chung
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```
