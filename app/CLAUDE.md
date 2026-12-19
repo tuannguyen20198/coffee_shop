@@ -42,11 +42,12 @@ app/
     theme.dart         # brandColor #C2410C, AppFontSizes, AppColors, buildAppTheme(Brightness) — màu và cỡ chữ chỉ ở đây
     config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
     session.dart       # Session (vé ngắn, vé dài, người dùng) + SecureSessionStore (Keychain/Keystore, gói flutter_secure_storage)
-    api_client.dart    # ApiClient: mọi lần gọi server đi qua đây — kèm Bearer, tự đổi vé (một lần một lúc), ApiException tiếng Việt
+    api_client.dart    # ApiClient: mọi lần gọi server đi qua đây — kèm Bearer, tự đổi vé (một lần một lúc), ApiException tiếng Việt; getWithMeta / sendFull trả cả `meta` (chia trang)
     auth_controller.dart # AuthController (ChangeNotifier): mở app đọc phiên, xin mã, nhập mã, đăng xuất, phiên hết → về Đăng nhập
     menu.dart          # MenuProduct/MenuOption/MenuCategory, fetchMenu (việc 7), fetchProduct (việc 23), previewPrice (chỉ để xem)
     cart.dart          # CartController (giỏ trên máy: món, size, đá, đường, số lượng 1–20), fetchQuote (việc 8: tiền + mã giảm giá do server tính)
     order.dart         # Đặt đơn việc 9 (placeOrder, RequestIdKeeper: bấm lại cùng request_id), giờ lấy giờ VN (pickupError, pickupIso), giờ mở cửa việc 21 (mặc định 6:30–21:00), noteError ≤ 200; OrderDetail + fetchOrder / cancelOrder (việc 11, 12)
+    history.dart       # Lịch sử việc 10 (OrderSummary, fetchOrderHistory có chia trang), Đặt lại UC08 (planReorder: so món cũ việc 11 với thực đơn việc 7)
     models.dart        # formatPrice(): 29000 → "29.000 đ"
     widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, QuantityStepper, ScreenPlaceholder
     screens/           # 12 màn theo docs/dac-ta/man-hinh.md, mỗi màn một file (tạm chỉ hiện tên màn)
@@ -56,9 +57,10 @@ app/
       # home_screen.dart: lưới món GET /menu (4 trạng thái). product_detail_screen.dart: GET /menu/products/{id}, size/đá/đường, món tạm hết.
       # cart_screen.dart: mở từ nút giỏ ở Trang chủ; giá/giảm/tổng từ việc 8, ô mã giảm giá, nút Thanh toán → checkout_screen.dart.
       # checkout_screen.dart: giờ lấy, tiền mặt / VietQR, ghi chú; Xác nhận gọi việc 9, khóa nút khi chờ; xong xóa giỏ, hiện mã đơn, "Xem đơn" → order_tracking_screen.dart.
+      # history_screen.dart: tab Lịch sử, tải khi mở tab, cuộn tải trang sau, chạm đơn → Theo dõi đơn, Đặt lại → Giỏ hàng.
       # order_tracking_screen.dart: việc 11 (trạng thái, món, tiền, đếm ngược VietQR, lý do hủy), Tải lại bằng tay, Hủy đơn việc 12 khi chưa pha.
       # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất; tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
-  test/                # format, theme, widgets, app_shell, api_client, login, menu, cart, checkout, order_tracking; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4, 7, 8, 9, 11, 12, 23; sampleOrder)
+  test/                # format, theme, widgets, app_shell, api_client, login, menu, cart, checkout, order_tracking, history; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4, 7–12, 23; sampleOrder, orderItem)
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```

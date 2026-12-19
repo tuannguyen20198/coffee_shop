@@ -128,7 +128,12 @@ class _MainShellState extends State<MainShell> {
         index: _index,
         children: [
           HomeScreen(api: widget.auth.api, cart: _cart),
-          const HistoryScreen(),
+          HistoryScreen(
+            api: widget.auth.api,
+            cart: _cart,
+            active: _index == 1,
+            onBrowseMenu: () => setState(() => _index = 0),
+          ),
           const PointsScreen(),
           ProfileScreen(auth: widget.auth),
         ],

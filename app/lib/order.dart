@@ -238,13 +238,19 @@ enum OrderStatus {
 /// Một dòng món trong đơn. Tùy chọn và tiền đều do server trả (chép lại lúc bán).
 class OrderLine {
   const OrderLine({
+    required this.productId,
     required this.productName,
     required this.optionsLabel,
     required this.quantity,
     required this.lineTotal,
+    this.options = const {},
   });
 
+  final int productId;
   final String productName;
+
+  /// Tùy chọn đã chọn lúc đặt: nhóm (`size` / `ice` / `sugar`) → tên. Việc 11 không trả mã tùy chọn.
+  final Map<String, String> options;
 
   /// "Size M · Ít đá · Ít đường"; rỗng nếu món không có tùy chọn.
   final String optionsLabel;
@@ -253,18 +259,23 @@ class OrderLine {
 
   static OrderLine? fromJson(Object? json) {
     if (json case {
+      'product_id': final int productId,
       'product_name': final String name,
       'quantity': final int quantity,
       'line_total': final int lineTotal,
     }) {
-      final options = [
+      final options = {
         for (final o in (json['options'] as List?) ?? const [])
-          if (o case {'group': final String g, 'name': final String n})
-            g == 'size' ? 'Size $n' : n,
-      ];
+          if (o case {'group': final String g, 'name': final String n}) g: n,
+      };
       return OrderLine(
+        productId: productId,
         productName: name,
-        optionsLabel: options.join(' · '),
+        options: options,
+        optionsLabel: [
+          for (final e in options.entries)
+            e.key == 'size' ? 'Size ${e.value}' : e.value,
+        ].join(' · '),
         quantity: quantity,
         lineTotal: lineTotal,
       );

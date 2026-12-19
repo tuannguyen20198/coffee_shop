@@ -152,7 +152,7 @@ Map<int, Map<String, Object?>> sampleProducts() => {
 };
 
 /// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), GET /health cần vé,
-/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8), đặt đơn (việc 9), xem và hủy đơn (việc 11, 12),
+/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8), đặt đơn (việc 9), lịch sử đơn (việc 10, chia trang), xem và hủy đơn (việc 11, 12),
 /// xem một món (việc 23).
 /// Ghi lại mọi lần gọi để test xem app gửi gì.
 class FakeAuthServer {
@@ -299,6 +299,8 @@ class FakeAuthServer {
           throw http.ClientException('Connection reset');
         }
         return response;
+      case ('GET', '/orders'):
+        return _history(request.url.queryParameters);
       case ('GET', final p) when p.startsWith('/orders/'):
         final order = ordersByCode[Uri.decodeComponent(p.substring(8))];
         if (order == null) return _orderNotFound();
@@ -444,6 +446,43 @@ class FakeAuthServer {
     return _ok(order, 201);
   }
 
+  // Việc 10: đơn mới thêm sau cùng được coi là mới nhất (đứng đầu); trả `meta` như server.
+  http.Response _history(Map<String, String> query) {
+    final page = int.parse(query['page'] ?? '1');
+    final perPage = int.parse(query['per_page'] ?? '20');
+    final all = ordersByCode.values.toList().reversed.toList();
+    final slice = all.skip((page - 1) * perPage).take(perPage);
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'data': [
+            for (final o in slice)
+              {
+                'order_code': o['order_code'],
+                'status': o['status'],
+                'payment_status': o['payment_status'],
+                'pickup_at': o['pickup_at'],
+                'total': o['total'],
+                'item_count': (o['items']! as List).fold<int>(
+                  0,
+                  (sum, i) => sum + ((i as Map)['quantity'] as int),
+                ),
+                'created_at': o['created_at'],
+              },
+          ],
+          'meta': {
+            'page': page,
+            'per_page': perPage,
+            'total': all.length,
+            'has_next': page * perPage < all.length,
+          },
+        }),
+      ),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  }
+
   static http.Response _orderNotFound() =>
       _error(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn này.');
 
@@ -521,6 +560,8 @@ Map<String, Object?> sampleOrder({
   String? cancelReason,
   int pointsUsed = 0,
   String? note,
+  List<Map<String, Object?>>? items,
+  String createdAt = '2026-12-19T07:55:00+07:00',
 }) => {
   'order_code': code,
   'status': status,
@@ -534,28 +575,7 @@ Map<String, Object?> sampleOrder({
       ? {'amount': 85000 - pointsUsed * 1000, 'transfer_content': code}
       : null,
   'pickup_at': pickupAt,
-  'items': [
-    {
-      'product_id': 4,
-      'product_name': 'Cà phê muối',
-      'options': [
-        {'group': 'size', 'name': 'M'},
-        {'group': 'ice', 'name': 'Ít đá'},
-        {'group': 'sugar', 'name': 'Ít đường'},
-      ],
-      'unit_price': 35000,
-      'quantity': 2,
-      'line_total': 70000,
-    },
-    {
-      'product_id': 19,
-      'product_name': 'Bánh tiramisu',
-      'options': <Object>[],
-      'unit_price': 35000,
-      'quantity': 1,
-      'line_total': 35000,
-    },
-  ],
+  'items': items ?? sampleOrderItems(),
   'subtotal': 105000,
   'voucher_code': 'GIAM20K',
   'voucher_discount': 20000,
@@ -564,5 +584,34 @@ Map<String, Object?> sampleOrder({
   'total': 85000 - pointsUsed * 1000,
   'note': note,
   'cancel_reason': cancelReason,
-  'created_at': '2026-12-19T07:55:00+07:00',
+  'created_at': createdAt,
 };
+
+/// Một dòng món trong đơn (việc 11): tùy chọn chỉ có nhóm + tên.
+Map<String, Object?> orderItem(
+  int productId,
+  String name, {
+  Map<String, String> options = const {},
+  int quantity = 1,
+  int unitPrice = 35000,
+}) => {
+  'product_id': productId,
+  'product_name': name,
+  'options': [
+    for (final e in options.entries) {'group': e.key, 'name': e.value},
+  ],
+  'unit_price': unitPrice,
+  'quantity': quantity,
+  'line_total': unitPrice * quantity,
+};
+
+/// Món của [sampleOrder]: 2 Cà phê muối (M · Ít đá · Ít đường) + 1 Bánh tiramisu.
+List<Map<String, Object?>> sampleOrderItems() => [
+  orderItem(
+    4,
+    'Cà phê muối',
+    options: {'size': 'M', 'ice': 'Ít đá', 'sugar': 'Ít đường'},
+    quantity: 2,
+  ),
+  orderItem(19, 'Bánh tiramisu'),
+];

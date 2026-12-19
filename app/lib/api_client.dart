@@ -49,6 +49,9 @@ class ApiException implements Exception {
   String toString() => 'ApiException($status $code: $message)';
 }
 
+/// Câu trả lời thành công: `data`, và `meta` nếu server có gửi (chia trang ở việc 10).
+typedef ApiReply = ({dynamic data, Map<String, dynamic>? meta});
+
 class ApiClient {
   ApiClient({
     required http.Client httpClient,
@@ -93,9 +96,21 @@ class ApiClient {
       send('POST', path, body: body);
   Future<dynamic> delete(String path) => send('DELETE', path);
 
+  /// GET trả cả `data` lẫn `meta` (thông tin trang, chỉ việc 10 có; docs/api.md mục Phân trang).
+  Future<ApiReply> getWithMeta(String path) => sendFull('GET', path);
+
   /// Gọi một việc, trả về phần `data`. Lỗi thì ném [ApiException].
   /// [withSession] = false cho các việc đăng nhập (xin mã, nhập mã, đổi vé, đăng xuất): không kèm vé, không tự đổi vé.
   Future<dynamic> send(
+    String method,
+    String path, {
+    Object? body,
+    bool withSession = true,
+  }) async =>
+      (await sendFull(method, path, body: body, withSession: withSession)).data;
+
+  /// Như [send] nhưng trả cả `meta`.
+  Future<ApiReply> sendFull(
     String method,
     String path, {
     Object? body,
@@ -131,9 +146,9 @@ class ApiClient {
 
   Future<Session?> _doRefresh(Session stale) async {
     try {
-      final data = await _call('POST', '/auth/refresh', {
+      final data = (await _call('POST', '/auth/refresh', {
         'refresh_token': stale.refreshToken,
-      }, null);
+      }, null)).data;
       if (data case {
         'access_token': final String access,
         'access_expires_at': final String expiresAt,
@@ -160,7 +175,7 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> _call(
+  Future<ApiReply> _call(
     String method,
     String path,
     Object? body,
@@ -191,7 +206,15 @@ class ApiClient {
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (json case {'data': final data}) return data;
+      if (json case {'data': final data}) {
+        return (
+          data: data,
+          meta: switch (json) {
+            {'meta': final Map<String, dynamic> m} => m,
+            _ => null,
+          },
+        );
+      }
       throw const ApiException.network();
     }
     if (json case {
