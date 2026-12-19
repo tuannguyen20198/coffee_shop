@@ -401,3 +401,43 @@ Gửi `Authorization: Bearer <access_token>`. Thiếu vé, sai dạng, sai chữ
 
 Không ghi khóa hay thông tin gửi email vào mã. **Mã không bao giờ được ghi ra log server**, kể cả khi gửi lỗi
 (không còn `EMAIL_MODE=console`).
+
+## Phân quyền
+
+Ba vai trò: khách (`customer`), nhân viên (`staff`), chủ quán (`owner`). Lập từ cột "Ai được làm" ở bảng 22 việc.
+
+### Vai trò lấy từ đâu
+
+- Server đọc mã người dùng trong vé ngắn (`sub`), rồi **tra vai trò trong database** (`users.role`, tài khoản chưa xóa).
+  Không tin ô `role` ghi trong vé, cũng không tin vai trò hay ô nào app gửi lên (thân, header, query).
+- Vì vậy đổi vai trò một người trong database có hiệu lực ngay ở lần gọi sau, không chờ vé 15 phút hết hạn.
+- Vé sửa tay hoặc ký bằng khóa khác: sai chữ ký → 401 `UNAUTHENTICATED`.
+
+### Bảng quyền
+
+✅ được làm · **401** `UNAUTHENTICATED` "Bạn cần đăng nhập lại." · **403** `FORBIDDEN` "Tài khoản của bạn không làm được việc này."
+
+| # | Việc | Chưa đăng nhập | Khách | Nhân viên | Chủ quán |
+|---|---|---|---|---|---|
+| 1, 2 | Gửi mã, nhập mã đăng nhập | ✅ | ✅ | ✅ | ✅ |
+| 3, 4 | Giữ đăng nhập, đăng xuất (kiểm bằng `refresh_token`) | ✅ | ✅ | ✅ | ✅ |
+| 5 | Xem mình là ai | 401 | ✅ | ✅ | ✅ |
+| 6 | Xóa tài khoản | 401 | ✅ (chính mình) | 403 | 403 |
+| 7, 20, 21 | Thực đơn, kiểm tra server, thông tin quán | ✅ | ✅ | ✅ | ✅ |
+| 8 | Tạm tính giỏ | 401 | ✅ | 403 | 403 |
+| 9 | Đặt đơn | 401 | ✅ | 403 | 403 |
+| 10 | Lịch sử đơn | 401 | ✅ (chỉ đơn của mình) | 403 | 403 |
+| 11 | Xem một đơn | 401 | ✅ đơn của mình · đơn người khác 404 `ORDER_NOT_FOUND` | ✅ mọi đơn | ✅ mọi đơn |
+| 12 | Hủy đơn | 401 | ✅ đơn của mình · đơn người khác 404 `ORDER_NOT_FOUND` | 403 | 403 |
+| 13 | Xem điểm | 401 | ✅ | 403 | 403 |
+| 14 | Giao đơn ở quầy | 401 | 403 | ✅ | ✅ |
+| 15–19 | Quản lý thực đơn, voucher, báo cáo | 401 | 403 | 403 | ✅ |
+| 22 | Đánh dấu đang pha / xong | 401 | 403 | ✅ | ✅ |
+
+- Thứ tự kiểm: chưa đăng nhập → 401; sai vai trò → 403; đúng vai trò nhưng đơn không phải của mình → 404.
+- Khách đổi mã đơn sang đơn người khác nhận **404** `ORDER_NOT_FOUND` "Không tìm thấy đơn này." như đơn không có,
+  không phải 403, để không dò được mã đơn nào có thật (mục "Đăng nhập và quyền").
+- Chủ quán làm được mọi việc của nhân viên; không làm việc chỉ dành cho khách (6, 8–10, 12, 13).
+- Việc 13, 15–19, 21 chưa có trong server (gọi vào trả 404 `NOT_FOUND`); khi làm phải theo đúng bảng này.
+- Mã: bộ chặn vai trò ở `api/src/routes/identity.js`; kiểm đơn của ai ở `api/src/services/orderLifecycleService.js`.
+- Test: `api/tests/permissions.test.js` (khách Lan, khách Bảo, nhân viên; cần `DATABASE_URL`).
