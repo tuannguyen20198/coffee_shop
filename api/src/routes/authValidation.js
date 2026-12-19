@@ -20,9 +20,14 @@ function parseEmail(value) {
   return email;
 }
 
+// Việc 1: email sai định dạng trả null (không báo lỗi), để câu trả lời luôn giống nhau.
 function parseOtpRequest(body) {
   onlyFields(body, ['email']);
-  return parseEmail(body.email);
+  try {
+    return parseEmail(body.email);
+  } catch {
+    return null;
+  }
 }
 
 // Mã là chuỗi đúng 6 chữ số (gửi số thì mất số 0 đầu, nên không nhận số).

@@ -299,3 +299,105 @@ Trả 400 `VALIDATION_FAILED`, `details.fields` ghi từng ô sai bằng câu ti
 | sai cả ô lọc (`status`, `sort`) lẫn ô trang | "Cách lọc hoặc sắp xếp chưa đúng." (như mục Lọc và sắp xếp) |
 
 Gửi cùng một ô hai lần (`?page=1&page=2`) cũng bị từ chối. `LIMIT` / `OFFSET` dùng tham số `$3`, `$4`, không ghép chuỗi.
+
+## Đăng nhập
+
+Đăng nhập bằng mã 6 số gửi qua email, cho cả 3 vai trò (việc 1–5, [ADR 0003](adr/0003-dang-nhap.md)), dùng ba bảng có sẵn
+`users`, `otp_codes`, `refresh_tokens`. Mục này **thay cho cột "Server trả về" và "Lỗi riêng" của việc 1** trong bảng 22 việc
+(không còn `sent`, `resend_after_seconds`, `EMAIL_INVALID`, `OTP_TOO_SOON`, `EMAIL_SEND_FAILED` ở việc 1).
+
+### Luồng
+
+```
+app ── POST /auth/otp {email} ─────────────▶ server: sinh mã 6 số, lưu bản băm, gửi email
+app ◀─ "Nếu email hợp lệ, mã đã được gửi." ─
+app ── POST /auth/otp/verify {email, code} ▶ server: đúng mã → tạo khách nếu chưa có
+app ◀─ access_token (15 phút) + refresh_token (30 ngày)
+app ── Authorization: Bearer <access_token> ▶ các việc cần đăng nhập
+app ── POST /auth/refresh {refresh_token} ─▶ cặp vé mới, vé dài cũ bị thu hồi
+app ── POST /auth/logout {refresh_token} ──▶ thu hồi vé dài
+```
+
+### Xin mã (việc 1) — `POST /api/v1/auth/otp`
+
+- Gửi `{"email": "..."}`. Mã 6 số sinh ngẫu nhiên (`crypto.randomInt`), **sống 5 phút**; xin mã mới thì chỉ mã mới nhất dùng được.
+- **Luôn trả cùng một câu**, dù email có tài khoản hay chưa, sai định dạng, hay gửi email bị lỗi:
+
+```json
+{ "data": { "message": "Nếu email hợp lệ, mã đã được gửi." } }
+```
+
+- Email sai định dạng: không lưu, không gửi gì. App nên tự kiểm định dạng trước khi gửi, vì server không báo email gõ sai.
+- Gửi email lỗi: mã không được lưu và không tính vào lượt của email; server chỉ ghi lỗi của hãng email vào log, không ghi mã.
+- Gửi ô lạ (ví dụ `role`) hoặc không phải JSON object: 400 `VALIDATION_FAILED` như mọi việc.
+
+**Giới hạn lượt:** mỗi **email** và mỗi **IP** tối đa **5 lần trong 15 phút** (khung trượt). Quá thì:
+
+```json
+{
+  "error": {
+    "code": "OTP_RATE_LIMITED",
+    "message": "Bạn đã xin mã quá 5 lần trong 15 phút, thử lại sau 12 phút nhé.",
+    "details": { "retry_after_seconds": 702 }
+  }
+}
+```
+
+| Đếm theo | Đếm gì | Lưu ở đâu |
+|---|---|---|
+| Email (không phân biệt hoa thường) | Số mã đã cấp trong 15 phút | Bảng `otp_codes` (cột `created_at`) |
+| IP | Mọi lần gọi được nhận, kể cả email sai định dạng và lần bị chặn vì email | Bộ nhớ của server (bảng không có cột IP). Tắt server là mất số đếm; chạy nhiều server thì mỗi server đếm riêng |
+
+Lần bị chặn (429) không tạo mã, không gửi email. Đặt server sau proxy thì phải bật `trust proxy` của Express mới lấy đúng IP khách.
+
+### Nhập mã (việc 2) — `POST /api/v1/auth/otp/verify`
+
+- Gửi `{"email": "...", "code": "012345"}` (`code` là chuỗi đúng 6 chữ số).
+- Sai: 400 `OTP_WRONG`, "Mã không đúng, bạn còn N lần thử.", `details.attempts_left`.
+- **Sai đến lần thứ 5 thì mã bị hủy:** 429 `OTP_TOO_MANY_ATTEMPTS`; từ đó nhập cả mã đúng cũng bị từ chối, phải xin mã mới.
+- Hết 5 phút, đã dùng, hoặc chưa xin mã: 400 `OTP_EXPIRED`, "Mã đã hết hạn, bạn bấm gửi lại mã nhé."
+- Đúng: email chưa có tài khoản thì tạo **khách** mới (nhân viên, chủ quán do quán tạo sẵn). Trả:
+  `access_token`, `access_expires_at`, `refresh_token`, `user {id, email, role}`.
+
+### Vé
+
+| Vé | Sống | Dạng | Server lưu gì |
+|---|---|---|---|
+| Vé ngắn `access_token` | 15 phút | JWT ký HS256 bằng `AUTH_SECRET` | Không lưu; mỗi lần gọi kiểm chữ ký và hạn |
+| Vé dài `refresh_token` | 30 ngày | 32 byte ngẫu nhiên (43 ký tự) | Chỉ bản băm SHA-256 ở `refresh_tokens.token_hash` |
+
+Mã 6 số cũng chỉ lưu bản băm (HMAC-SHA256 có khóa `AUTH_SECRET`, gắn với email) ở `otp_codes.code_hash`.
+Không có khóa thì người đọc được database cũng không thử ngược ra mã.
+
+### Đổi vé (việc 3) — `POST /api/v1/auth/refresh`
+
+- Gửi `{"refresh_token": "..."}`. Mỗi lần đổi: cấp **cặp vé mới**, **thu hồi vé dài cũ**.
+- **Vé dài đã thu hồi mà bị dùng lại** (đã đổi rồi, hoặc đã đăng xuất): coi như vé bị lộ → **thu hồi mọi phiên** của người đó
+  (mọi vé dài trên mọi máy), trả 401 `REFRESH_INVALID`. Người đó đăng nhập lại bằng mã là dùng tiếp được.
+- Vé sai, hết 30 ngày, tài khoản đã xóa: 401 `REFRESH_INVALID`, "Phiên đăng nhập đã hết, bạn đăng nhập lại nhé."
+- App phải gọi đổi vé **một lần một lúc**: hai lần cùng lúc với cùng vé dài thì lần sau bị coi là dùng lại và mọi phiên bị thu hồi.
+
+### Đăng xuất (việc 4) — `POST /api/v1/auth/logout`
+
+- Gửi `{"refresh_token": "..."}`; thu hồi vé dài đó. Bấm lại, vé sai hay đã thu hồi đều trả `{"data": {"logged_out": true}}`.
+- Vé ngắn đang có vẫn dùng được tới khi hết 15 phút (không lưu nên không thu hồi được); app tự xóa vé khi đăng xuất.
+
+### Việc cần đăng nhập
+
+Gửi `Authorization: Bearer <access_token>`. Thiếu vé, sai dạng, sai chữ ký, hết hạn, hoặc tài khoản đã xóa: 401 `UNAUTHENTICATED`,
+"Bạn cần đăng nhập lại." App gặp 401 thì đổi vé (việc 3) rồi gọi lại một lần; đổi vé cũng 401 thì về màn đăng nhập.
+
+### Biến môi trường (`api/.env`, mẫu ở `api/.env.example`)
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `AUTH_SECRET` | (bắt buộc, ≥ 32 ký tự) | Khóa ký vé ngắn và băm mã. Đổi khóa = mọi vé ngắn và mã đang chờ hết hiệu lực |
+| `OTP_TTL_SECONDS` | `300` | Mã sống bao lâu |
+| `OTP_MAX_ATTEMPTS` | `5` | Nhập sai tối đa mấy lần |
+| `OTP_RATE_LIMIT`, `OTP_RATE_WINDOW_SECONDS` | `5`, `900` | Mỗi email / IP xin tối đa mấy lần trong bao nhiêu giây |
+| `EMAIL_MODE` | `file` | Cách gửi email. Chưa chọn hãng: `file` = ghi thư vào hộp thư giả trên máy, chỉ khi phát triển (`NODE_ENV=production` thì từ chối) |
+| `EMAIL_FROM` | `CàPhê Go <no-reply@caphego.local>` | Người gửi |
+| `EMAIL_MAILBOX_DIR` | `api/.dev-mailbox/` | Thư mục hộp thư giả (đã chặn Git, file quyền 600) |
+
+Không ghi khóa hay thông tin gửi email vào mã. **Mã không bao giờ được ghi ra log server**, kể cả khi gửi lỗi
+(không còn `EMAIL_MODE=console`).

@@ -17,6 +17,18 @@ async function findLatest(client, email) {
   return rows[0] || null;
 }
 
+// Số mã đã cấp cho email trong khung giờ gần nhất, và còn bao nhiêu giây mới có lượt mới.
+async function countRecent(client, email, windowSeconds) {
+  const { rows } = await client.query(
+    `SELECT count(*)::int AS count,
+            ceil(extract(epoch FROM min(created_at) + make_interval(secs => $2) - now()))::int AS retry_after_seconds
+       FROM otp_codes
+      WHERE lower(email) = lower($1) AND created_at > now() - make_interval(secs => $2)`,
+    [email, windowSeconds],
+  );
+  return rows[0];
+}
+
 async function insert(client, { email, codeHash, ttlSeconds }) {
   await client.query(
     `INSERT INTO otp_codes (email, code_hash, expires_at)
@@ -37,4 +49,4 @@ async function markUsed(client, id) {
   await client.query('UPDATE otp_codes SET used_at = now() WHERE id = $1', [id]);
 }
 
-module.exports = { lockEmail, findLatest, insert, addAttempt, markUsed };
+module.exports = { lockEmail, findLatest, countRecent, insert, addAttempt, markUsed };

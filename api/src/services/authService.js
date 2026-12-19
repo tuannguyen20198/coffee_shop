@@ -8,36 +8,55 @@ const userRepository = require('../repositories/userRepository');
 const deviceRepository = require('../repositories/deviceRepository');
 const tokens = require('./tokens');
 const emailSender = require('./emailSender');
+const { createRateLimiter } = require('./rateLimiter');
 const { toVnIso } = require('./time');
 
 const refreshInvalid = () =>
   new AppError(401, 'REFRESH_INVALID', 'Phiên đăng nhập đã hết, bạn đăng nhập lại nhé.');
 
-// Việc 1: gửi mã. Phải chờ otpResendSeconds kể từ lần gửi trước.
-async function requestOtp(email) {
-  return db.withTransaction(async (client) => {
-    await otpRepository.lockEmail(client, email);
-    const last = await otpRepository.findLatest(client, email);
-    if (last) {
-      const waited = (Date.now() - last.created_at.getTime()) / 1000;
-      if (waited < config.otpResendSeconds) {
-        const retryAfter = Math.ceil(config.otpResendSeconds - waited);
-        throw new AppError(429, 'OTP_TOO_SOON', `Bạn chờ ${retryAfter} giây rồi gửi lại mã nhé.`, {
-          retry_after_seconds: retryAfter,
-        });
-      }
-    }
-    const code = tokens.newOtpCode();
-    await otpRepository.insert(client, { email, codeHash: tokens.hashOtp(email, code), ttlSeconds: config.otpTtlSeconds });
-    // Gửi trong giao dịch: gửi lỗi thì không lưu mã, khách bấm gửi lại được ngay.
-    try {
+// Việc 1 luôn trả đúng câu này: không ai dò được email nào có tài khoản, email nào gõ sai.
+const OTP_REQUESTED = { message: 'Nếu email hợp lệ, mã đã được gửi.' };
+
+// Lượt xin mã theo IP (giữ trong bộ nhớ, xem rateLimiter.js). Test gọi otpIpLimiter.reset().
+const otpIpLimiter = createRateLimiter({
+  limit: config.otpRateLimit,
+  windowMs: config.otpRateWindowSeconds * 1000,
+});
+
+function tooManyOtpRequests(retryAfterSeconds) {
+  const windowMinutes = Math.round(config.otpRateWindowSeconds / 60);
+  const waitMinutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  return new AppError(
+    429,
+    'OTP_RATE_LIMITED',
+    `Bạn đã xin mã quá ${config.otpRateLimit} lần trong ${windowMinutes} phút, thử lại sau ${waitMinutes} phút nhé.`,
+    { retry_after_seconds: retryAfterSeconds },
+  );
+}
+
+// Việc 1: xin mã. email = null khi sai định dạng: không gửi gì nhưng vẫn trả cùng câu.
+// Mỗi lần gọi (kể cả email sai, kể cả bị chặn vì email) tính một lượt cho IP.
+async function requestOtp(email, ip) {
+  const byIp = otpIpLimiter.hit(ip || 'unknown');
+  if (!byIp.allowed) throw tooManyOtpRequests(byIp.retryAfterSeconds);
+  if (email === null) return OTP_REQUESTED;
+
+  try {
+    await db.withTransaction(async (client) => {
+      await otpRepository.lockEmail(client, email);
+      const recent = await otpRepository.countRecent(client, email, config.otpRateWindowSeconds);
+      if (recent.count >= config.otpRateLimit) throw tooManyOtpRequests(recent.retry_after_seconds);
+      const code = tokens.newOtpCode();
+      await otpRepository.insert(client, { email, codeHash: tokens.hashOtp(email, code), ttlSeconds: config.otpTtlSeconds });
+      // Gửi trong giao dịch: gửi lỗi thì mã không được lưu và không tính vào lượt của email.
       await emailSender.send(email, code);
-    } catch (err) {
-      console.error(err);
-      throw new AppError(502, 'EMAIL_SEND_FAILED', 'Chưa gửi được email, bạn thử lại sau ít phút nhé.');
-    }
-    return { sent: true, resend_after_seconds: config.otpResendSeconds };
-  });
+    });
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    // Gửi lỗi vẫn trả cùng câu. Chỉ ghi lỗi của hãng email, không bao giờ ghi mã.
+    console.error('Gửi mã đăng nhập lỗi:', err.message);
+  }
+  return OTP_REQUESTED;
 }
 
 // Cấp cặp vé mới (dùng khi đăng nhập và khi đổi vé).
@@ -87,14 +106,23 @@ function tooManyAttempts() {
   return new AppError(429, 'OTP_TOO_MANY_ATTEMPTS', 'Bạn nhập sai quá nhiều lần, bấm gửi lại để nhận mã mới nhé.');
 }
 
-// Việc 3: đổi vé. Vé dài cũ bị hủy; dùng lại vé đã hủy → REFRESH_INVALID.
+// Việc 3: đổi vé. Vé dài cũ bị thu hồi, cấp cặp vé mới.
+// Vé dài đã thu hồi mà bị dùng lại = có thể vé đã lọt ra ngoài → thu hồi mọi phiên của người đó.
+// Việc thu hồi phải được ghi (COMMIT) rồi mới báo lỗi, nên lỗi trả qua `failure`, không ném trong giao dịch.
 async function refresh(refreshToken) {
-  return db.withTransaction(async (client) => {
+  const result = await db.withTransaction(async (client) => {
     const row = await refreshTokenRepository.findForUpdate(client, tokens.hashRefreshToken(refreshToken));
-    if (!row || row.revoked_at || row.expires_at <= new Date() || row.deleted_at) throw refreshInvalid();
+    if (!row || row.deleted_at) return { failure: refreshInvalid() };
+    if (row.revoked_at) {
+      await refreshTokenRepository.revokeAllForUser(client, row.user_id);
+      return { failure: refreshInvalid() };
+    }
+    if (row.expires_at <= new Date()) return { failure: refreshInvalid() };
     await refreshTokenRepository.revoke(client, row.id);
-    return issueTokens(client, { id: row.user_id, role: row.role });
+    return { data: await issueTokens(client, { id: row.user_id, role: row.role }) };
   });
+  if (result.failure) throw result.failure;
+  return result.data;
 }
 
 // Việc 4: đăng xuất máy này. Vé sai, đã hủy hay bấm lại đều trả cùng kết quả.
@@ -119,4 +147,4 @@ async function deleteAccount(userId) {
   return { deleted: true };
 }
 
-module.exports = { requestOtp, verifyOtp, refresh, logout, deleteAccount };
+module.exports = { requestOtp, verifyOtp, refresh, logout, deleteAccount, otpIpLimiter, OTP_REQUESTED };

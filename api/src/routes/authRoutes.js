@@ -7,9 +7,11 @@ const authService = require('../services/authService');
 
 const router = express.Router();
 
-// POST /api/v1/auth/otp — ai cũng gọi được.
+// POST /api/v1/auth/otp — ai cũng gọi được. Luôn trả cùng một câu (trừ khi xin quá nhiều lần: 429).
+// req.ip là địa chỉ máy gọi tới; đặt sau proxy thì phải bật "trust proxy" của Express mới đúng IP khách.
 router.post('/auth/otp', async (req, res) => {
-  res.json({ data: await authService.requestOtp(parseOtpRequest(req.body)) });
+  const email = parseOtpRequest(req.body);
+  res.json({ data: await authService.requestOtp(email, req.ip) });
 });
 
 // POST /api/v1/auth/otp/verify — ai cũng gọi được.

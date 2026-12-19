@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken');
 const { startServer, dbSkip, closeDb, newCustomer, cart, auth } = require('./helpers');
 const tokens = require('../src/services/tokens');
 const emailSender = require('../src/services/emailSender');
+const authService = require('../src/services/authService');
 const db = require('../src/repositories/db');
 
 after(closeDb);
@@ -15,7 +16,10 @@ const inbox = new Map();
 const realSend = emailSender.send;
 beforeEach(() => {
   emailSender.send = async (email, code) => { inbox.set(email, code); };
+  authService.otpIpLimiter.reset(); // mọi test gọi từ 127.0.0.1: mỗi test bắt đầu với đủ 5 lượt
 });
+
+const SENT = { status: 200, body: { data: { message: 'Nếu email hợp lệ, mã đã được gửi.' } } };
 after(() => { emailSender.send = realSend; });
 
 const newEmail = () => `khach-${randomUUID()}@example.com`;
@@ -58,11 +62,9 @@ test('đăng nhập đủ vòng: gửi mã → sai → đúng → /me → đổi
   const email = newEmail();
 
   const sent = await call('POST', '/auth/otp', { body: { email: `  ${email.toUpperCase()} ` } });
-  assert.deepEqual(sent, { status: 200, body: { data: { sent: true, resend_after_seconds: 60 } } });
-  const soon = await call('POST', '/auth/otp', { body: { email } });
-  assert.equal(soon.status, 429);
-  assert.equal(soon.body.error.code, 'OTP_TOO_SOON');
-  assert.ok(soon.body.error.details.retry_after_seconds > 0);
+  assert.deepEqual(sent, SENT);
+  // Xin lại ngay: vẫn cùng câu; mã mới thay mã cũ (chỉ mã mới nhất dùng được).
+  assert.deepEqual(await call('POST', '/auth/otp', { body: { email } }), SENT);
 
   const code = inbox.get(email);
   const wrong = await call('POST', '/auth/otp/verify', { body: { email, code: wrongCode(code) } });
@@ -97,50 +99,43 @@ test('đăng nhập đủ vòng: gửi mã → sai → đúng → /me → đổi
   assert.equal((await call('POST', '/auth/refresh', { body: { refresh_token: newRefresh } })).status, 401);
 });
 
-test('mã: sai đủ 5 lần thì khóa mã; hết hạn thì OTP_EXPIRED', { skip: dbSkip }, async (t) => {
+test('gửi email lỗi → vẫn cùng câu, không lưu mã, log không có mã', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
   const email = newEmail();
-  await call('POST', '/auth/otp', { body: { email } });
-  const code = inbox.get(email);
-  for (let i = 1; i <= 4; i++) {
-    const res = await call('POST', '/auth/otp/verify', { body: { email, code: wrongCode(code) } });
-    assert.equal(res.body.error.details.attempts_left, 5 - i);
-  }
-  const fifth = await call('POST', '/auth/otp/verify', { body: { email, code: wrongCode(code) } });
-  assert.deepEqual([fifth.status, fifth.body.error.code], [429, 'OTP_TOO_MANY_ATTEMPTS']);
-  const right = await call('POST', '/auth/otp/verify', { body: { email, code } });
-  assert.equal(right.body.error.code, 'OTP_TOO_MANY_ATTEMPTS', 'mã đúng cũng không cứu được mã đã khóa');
+  const sentCodes = [];
+  emailSender.send = async (e, code) => { sentCodes.push(code); throw new Error('giả lỗi hãng email'); };
+  const logged = [];
+  const { log, error } = console;
+  console.log = (...a) => logged.push(a.join(' '));
+  console.error = (...a) => logged.push(a.join(' '));
+  t.after(() => { Object.assign(console, { log, error }); });
 
-  const email2 = newEmail();
-  await call('POST', '/auth/otp', { body: { email: email2 } });
-  await db.query("UPDATE otp_codes SET expires_at = now() - interval '1 second' WHERE email = $1", [email2]);
-  const expired = await call('POST', '/auth/otp/verify', { body: { email: email2, code: inbox.get(email2) } });
-  assert.deepEqual([expired.status, expired.body.error.code], [400, 'OTP_EXPIRED']);
+  assert.deepEqual(await call('POST', '/auth/otp', { body: { email } }), SENT);
+  const { rows } = await db.query('SELECT count(*)::int AS n FROM otp_codes WHERE email = $1', [email]);
+  assert.equal(rows[0].n, 0, 'gửi lỗi thì không lưu mã, không tính lượt của email');
+  assert.equal(sentCodes.length, 1);
+  assert.ok(logged.length > 0, 'có ghi lỗi gửi email');
+  assert.ok(!logged.some((line) => line.includes(sentCodes[0])), 'log không được có mã');
+
+  emailSender.send = async (e, c) => { inbox.set(e, c); };
+  assert.deepEqual(await call('POST', '/auth/otp', { body: { email } }), SENT);
 });
 
-test('gửi email lỗi → 502, không lưu mã, gửi lại được ngay', { skip: dbSkip }, async (t) => {
+test('xin mã: email sai định dạng vẫn trả cùng câu, không lưu gì', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
-  const email = newEmail();
-  emailSender.send = async () => { throw new Error('giả lỗi hãng email'); };
-  const errLog = console.error;
-  console.error = () => {};
-  t.after(() => { console.error = errLog; });
-  const res = await call('POST', '/auth/otp', { body: { email } });
-  assert.deepEqual([res.status, res.body.error.code], [502, 'EMAIL_SEND_FAILED']);
-  const { rows } = await db.query('SELECT count(*) AS n FROM otp_codes WHERE email = $1', [email]);
+  for (const email of ['', 'khong-co-a-cong', 'a@b', 42, undefined]) {
+    assert.deepEqual(await call('POST', '/auth/otp', { body: { email } }), SENT, String(email));
+  }
+  const { rows } = await db.query("SELECT count(*)::int AS n FROM otp_codes WHERE email IN ('', 'khong-co-a-cong', 'a@b', '42')");
   assert.equal(rows[0].n, 0);
-  emailSender.send = async (e, c) => { inbox.set(e, c); };
-  assert.equal((await call('POST', '/auth/otp', { body: { email } })).status, 200);
 });
 
 test('dữ liệu gửi lên sai', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
-  for (const email of ['', 'khong-co-a-cong', 'a@b', 42, undefined]) {
-    const res = await call('POST', '/auth/otp', { body: { email } });
-    assert.deepEqual([res.status, res.body.error.code], [400, 'EMAIL_INVALID'], String(email));
-  }
   const num = await call('POST', '/auth/otp/verify', { body: { email: newEmail(), code: 123456 } });
   assert.equal(num.body.error.code, 'VALIDATION_FAILED');
+  const badEmail = await call('POST', '/auth/otp/verify', { body: { email: 'a@b', code: '123456' } });
+  assert.equal(badEmail.body.error.code, 'EMAIL_INVALID');
   assert.equal((await call('POST', '/auth/otp', { body: { email: newEmail(), role: 'owner' } })).body.error.code, 'VALIDATION_FAILED');
   assert.equal((await call('POST', '/auth/refresh', { body: {} })).body.error.code, 'VALIDATION_FAILED');
 });

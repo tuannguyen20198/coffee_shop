@@ -3,6 +3,8 @@
 
 # Bí mật: biến môi trường, khoá ký app Android
 api/.env
+# Hộp thư giả khi phát triển (thư chứa mã đăng nhập)
+api/.dev-mailbox/
 .env
 *.jks
 key.properties

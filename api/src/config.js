@@ -34,10 +34,17 @@ module.exports = {
   },
   accessTokenSeconds: 15 * 60, // vé ngắn 15 phút
   refreshTokenDays: 30, // vé dài 30 ngày
-  // [ĐOÁN, chờ chủ quán chốt] luật mã 6 số — người dùng chọn 5 phút · 5 lần · 60 giây.
+  // Luật mã 6 số: sống 5 phút, nhập sai tối đa 5 lần.
   otpTtlSeconds: readInt('OTP_TTL_SECONDS', 5 * 60),
   otpMaxAttempts: readInt('OTP_MAX_ATTEMPTS', 5),
-  otpResendSeconds: readInt('OTP_RESEND_SECONDS', 60),
-  // Chưa chọn hãng gửi email: "console" = in mã ra log server (chỉ dùng khi phát triển).
-  emailMode: process.env.EMAIL_MODE || 'console',
+  // Xin mã: mỗi email và mỗi IP tối đa 5 lần trong 15 phút.
+  otpRateLimit: readInt('OTP_RATE_LIMIT', 5),
+  otpRateWindowSeconds: readInt('OTP_RATE_WINDOW_SECONDS', 15 * 60),
+  // Gửi email: "smtp" = gửi thật qua SMTP (src/du-lieu/gui-email.js, đọc SMTP_*);
+  // "file" = ghi thư vào hộp thư giả trên máy (EMAIL_MAILBOX_DIR, mặc định api/.dev-mailbox/, đã chặn Git),
+  // chỉ dùng khi phát triển. Không đặt EMAIL_MODE: có SMTP_HOST thì "smtp", không thì "file".
+  // Không bao giờ in mã ra log.
+  emailMode: process.env.EMAIL_MODE || (process.env.SMTP_HOST ? 'smtp' : 'file'),
+  emailFrom: process.env.EMAIL_FROM || 'CàPhê Go <no-reply@caphego.local>',
+  emailMailboxDir: process.env.EMAIL_MAILBOX_DIR || require('node:path').join(__dirname, '..', '.dev-mailbox'),
 };
