@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe — Đơn của quán</title>
+<style>
+  /* Hình phác: chỉ đen, trắng, viền xám. Không màu, không ảnh thật. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #fff; color: #000;
+         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { font-size: 12px; margin: 0 0 16px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .state { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+  .phone { width: 360px; height: 720px; border: 2px solid #777; border-radius: 24px;
+           padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .b { position: relative; border: 1px solid #999; border-radius: 6px; padding: 8px 8px 8px 34px; }
+  .b > .n { position: absolute; left: 6px; top: 7px; width: 20px; height: 20px; border-radius: 50%;
+            background: #000; color: #fff; font-size: 11px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; }
+  .alt { border-style: dashed; }               /* khối chỉ hiện ở một tình huống */
+  .grow { flex: 1; }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .btn { display: inline-block; border: 1px solid #000; border-radius: 6px; padding: 6px 12px;
+         background: #fff; font: inherit; }
+  .btn.main { display: block; width: 100%; text-align: center; background: #000; color: #fff; font-weight: 700; padding: 10px; }
+  .btn.off { border-color: #999; color: #777; background: #fff; }
+  .input { border: 1px solid #999; border-radius: 4px; padding: 6px 8px; color: #777; margin-top: 4px; }
+  .img { border: 1px solid #999; background: #fff; display: flex; align-items: center; justify-content: center;
+         color: #777; font-size: 12px;
+         background-image: linear-gradient(to top right, transparent 49.5%, #bbb 50%, transparent 50.5%),
+                           linear-gradient(to top left, transparent 49.5%, #bbb 50%, transparent 50.5%); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { border: 1px solid #999; border-radius: 14px; padding: 2px 10px; }
+  .chip.on { border: 2px solid #000; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .card { border: 1px solid #999; border-radius: 6px; padding: 6px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; }
+  .muted { color: #555; font-size: 12px; }
+  .err { font-size: 12px; font-weight: 600; }
+  .err::before { content: "⚠ "; }
+  .tabs { display: flex; justify-content: space-around; text-align: center; font-size: 12px; }
+  .tabs .on { font-weight: 700; text-decoration: underline; }
+  .tag { font-size: 11px; border: 1px solid #000; border-radius: 4px; padding: 0 4px; }
+  hr { border: 0; border-top: 1px solid #ccc; margin: 6px 0; }
+  /* Khối cuối khung (nút chính, thanh tab) ghim ở chân khung; phần trên cuộn được như điện thoại thật. */
+  .phone > .b:last-child { position: sticky; bottom: 0; background: #fff; flex-shrink: 0; }
+  .phone > .b { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<h1>Đơn của quán (màn của nhân viên)</h1>
+<p class="note">man-hinh.md chưa có màn này (gần với phần "Nhận đơn" ở mục 12). Thứ tự trạng thái lấy theo docs/api.md: Đã đặt → Đang pha → Xong → Đã nhận (việc 22, việc 14). Mỗi đơn có một nút chuyển sang trạng thái kế tiếp. Đơn VietQR chưa trả thì server chặn (PAYMENT_PENDING) nên nút bị khóa.</p>
+<div class="row"><div><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>Đơn của quán</span><span class="btn">Tải lại</span></div></div>
+<div class="b "><span class="n">2</span><div class="line"><b>CPG-0007</b><span class="tag">Đã đặt</span></div>Cà phê muối · M · Ít đá · Ít đường × 2<br>Bánh tiramisu × 1<hr><span class="btn main">Bắt đầu pha</span></div>
+<div class="b "><span class="n">3</span><div class="line"><b>CPG-0008</b><span class="tag">Đang pha</span></div>Bạc xỉu · L · Đá bình thường · Ít đường × 1<hr><span class="btn main">Xong</span></div>
+<div class="b "><span class="n">4</span><div class="line"><b>CPG-0009</b><span class="tag">Xong</span></div>Trà đào cam sả · M · Ít đá · Không đường × 3<hr><span class="btn main">Đã giao</span></div>
+<div class="b alt"><span class="n">5</span><div class="line"><b>CPG-0010</b><span class="tag">Đã đặt</span></div>Matcha đá xay · M · Đá bình thường · Đường bình thường × 1<hr><span class="btn main btn off">Chưa chuyển khoản</span><div class="muted">Đơn VietQR chưa trả: chưa pha hay giao được</div></div>
+<div class="grow"></div></div></div></div></body></html>

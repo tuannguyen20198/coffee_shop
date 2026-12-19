@@ -43,4 +43,16 @@ async function findProductsByIds(productIds, client = db) {
   return rows;
 }
 
-module.exports = { listVisibleProducts, categoryExists, listVisibleOptions, findProductsByIds };
+// Một món kèm nhóm, KỂ CẢ món đang ẩn (việc 23 trả is_available: false). Không có → undefined.
+async function findProductWithCategory(productId) {
+  const { rows } = await db.query(
+    `SELECT p.id, p.category_id, c.name AS category_name, p.name, p.description, p.image_url, p.base_price, p.is_hidden
+       FROM products p
+       JOIN categories c ON c.id = p.category_id
+      WHERE p.id = $1`,
+    [productId],
+  );
+  return rows[0];
+}
+
+module.exports = { listVisibleProducts, categoryExists, listVisibleOptions, findProductsByIds, findProductWithCategory };

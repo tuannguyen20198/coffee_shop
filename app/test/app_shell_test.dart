@@ -73,7 +73,6 @@ void main() {
 
       const expected = [
         'Màn chào',
-        'Chi tiết món',
         'Giỏ hàng',
         'Thanh toán',
         'Theo dõi đơn',

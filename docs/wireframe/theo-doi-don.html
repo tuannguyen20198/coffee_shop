@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe — Theo dõi đơn</title>
+<style>
+  /* Hình phác: chỉ đen, trắng, viền xám. Không màu, không ảnh thật. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #fff; color: #000;
+         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { font-size: 12px; margin: 0 0 16px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .state { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+  .phone { width: 360px; height: 720px; border: 2px solid #777; border-radius: 24px;
+           padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .b { position: relative; border: 1px solid #999; border-radius: 6px; padding: 8px 8px 8px 34px; }
+  .b > .n { position: absolute; left: 6px; top: 7px; width: 20px; height: 20px; border-radius: 50%;
+            background: #000; color: #fff; font-size: 11px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; }
+  .alt { border-style: dashed; }               /* khối chỉ hiện ở một tình huống */
+  .grow { flex: 1; }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .btn { display: inline-block; border: 1px solid #000; border-radius: 6px; padding: 6px 12px;
+         background: #fff; font: inherit; }
+  .btn.main { display: block; width: 100%; text-align: center; background: #000; color: #fff; font-weight: 700; padding: 10px; }
+  .btn.off { border-color: #999; color: #777; background: #fff; }
+  .input { border: 1px solid #999; border-radius: 4px; padding: 6px 8px; color: #777; margin-top: 4px; }
+  .img { border: 1px solid #999; background: #fff; display: flex; align-items: center; justify-content: center;
+         color: #777; font-size: 12px;
+         background-image: linear-gradient(to top right, transparent 49.5%, #bbb 50%, transparent 50.5%),
+                           linear-gradient(to top left, transparent 49.5%, #bbb 50%, transparent 50.5%); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { border: 1px solid #999; border-radius: 14px; padding: 2px 10px; }
+  .chip.on { border: 2px solid #000; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .card { border: 1px solid #999; border-radius: 6px; padding: 6px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; }
+  .muted { color: #555; font-size: 12px; }
+  .err { font-size: 12px; font-weight: 600; }
+  .err::before { content: "⚠ "; }
+  .tabs { display: flex; justify-content: space-around; text-align: center; font-size: 12px; }
+  .tabs .on { font-weight: 700; text-decoration: underline; }
+  .tag { font-size: 11px; border: 1px solid #000; border-radius: 4px; padding: 0 4px; }
+  hr { border: 0; border-top: 1px solid #ccc; margin: 6px 0; }
+  /* Khối cuối khung (nút chính, thanh tab) ghim ở chân khung; phần trên cuộn được như điện thoại thật. */
+  .phone > .b:last-child { position: sticky; bottom: 0; background: #fff; flex-shrink: 0; }
+  .phone > .b { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<h1>Theo dõi đơn (màn 7 · UC07, UC06, UC14)</h1>
+<p class="note">Danh sách trạng thái: cần hỏi chủ quán; dưới đây là ví dụ [ĐOÁN]. Số tiền do server trả. Khung dài hơn 720 thì cuộn trong khung; nút chính đứng yên ở chân. Chữ lấy từ man-hinh.md, mục 7.</p>
+<div class="row"><div><p class="state">Đơn đang chờ</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>‹ Theo dõi đơn</span><span class="btn">Tải lại</span></div><div class="muted">"Tải lại" [ĐOÁN]: bằng tay hay tự cập nhật, chưa chốt.</div></div>
+<div class="b "><span class="n">2</span>Mã đơn<div><b>CPG-0007</b></div><div class="muted">Số hay QR, xem được khi mất mạng không: cần hỏi chủ quán.</div></div>
+<div class="b "><span class="n">3</span>Trạng thái<div class="chips"><span class="chip">Đã đặt</span><span class="chip on">Đang pha</span><span class="chip">Xong</span><span class="chip">Đã nhận</span></div></div>
+<div class="b "><span class="n">4</span><div class="line"><span>Giờ lấy</span><b>07:30</b></div></div>
+<div class="b "><span class="n">5</span>Cà phê muối · M · Ít đá · Ít đường × 2<br>Bánh tiramisu × 1</div>
+<div class="b "><span class="n">6</span><div class="line"><span>Giảm giá</span><span>−20.000 đ</span></div><div class="line"><span>Điểm đã dùng</span><span>0</span></div><div class="line"><b>Tổng tiền</b><b>85.000 đ</b></div></div>
+<div class="b "><span class="n">7</span><div class="line"><span>Cách trả</span><span>Chuyển khoản VietQR</span></div><div class="line"><span>Đã trả chưa</span><b>Chưa trả</b></div></div>
+<div class="b alt"><span class="n">8</span><div class="line"><span>Thời gian còn lại</span><b>12:05</b></div><div class="img" style="height:60px">mã VietQR để trả tiếp [ĐOÁN]</div></div>
+<div class="grow"></div>
+<div class="b alt"><span class="n">9</span><span class="btn" style="display:block;text-align:center">Hủy đơn</span><div class="muted">Chỉ hiện khi quán chưa pha. Bấm thì app hỏi lại cho chắc.</div></div>
+</div></div>
+<div><p class="state">Đơn tự hủy / mất mạng</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>‹ Theo dõi đơn</span><span class="btn">Tải lại</span></div></div>
+<div class="b "><span class="n">2</span>Mã đơn<div><b>CPG-0007</b></div></div>
+<div class="b "><span class="n">3</span>Trạng thái<div class="chips"><span class="chip on">Đã hủy</span></div></div>
+<div class="b alt"><span class="n">10</span><div class="err">Đơn đã hủy vì quá 15 phút chưa chuyển khoản</div><div class="muted">[ĐOÁN] (UC14)</div></div>
+<div class="b alt"><span class="n">11</span><div class="err">Mất mạng</div><div class="muted">Có hiện trạng thái lần tải trước không: cần hỏi chủ quán.</div></div>
+<div class="grow"></div></div></div></div></body></html>

@@ -43,16 +43,17 @@ app/
     config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
     session.dart       # Session (vé ngắn, vé dài, người dùng) + SecureSessionStore (Keychain/Keystore, gói flutter_secure_storage)
     api_client.dart    # ApiClient: mọi lần gọi server đi qua đây — kèm Bearer, tự đổi vé (một lần một lúc), ApiException tiếng Việt
-    health.dart        # fetchHealthStatus(ApiClient): GET /health kèm vé (dòng trạng thái máy chủ ở Trang chủ)
     auth_controller.dart # AuthController (ChangeNotifier): mở app đọc phiên, xin mã, nhập mã, đăng xuất, phiên hết → về Đăng nhập
+    menu.dart          # MenuProduct/MenuOption/MenuCategory, fetchMenu (việc 7), fetchProduct (việc 23), previewPrice (chỉ để xem)
     models.dart        # formatPrice(): 29000 → "29.000 đ"
-    widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, ScreenPlaceholder, ServerStatusBar
+    widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, QuantityStepper, ScreenPlaceholder
     screens/           # 12 màn theo docs/dac-ta/man-hinh.md, mỗi màn một file (tạm chỉ hiện tên màn)
       welcome_screen.dart login_screen.dart home_screen.dart product_detail_screen.dart cart_screen.dart
       checkout_screen.dart order_tracking_screen.dart history_screen.dart points_screen.dart
       notifications_screen.dart profile_screen.dart shop_admin_screen.dart
+      # home_screen.dart: lưới món GET /menu (4 trạng thái). product_detail_screen.dart: GET /menu/products/{id}, size/đá/đường, món tạm hết.
       # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất; tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
-  test/                # format, theme, widgets, app_shell, api_client, login, health; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4)
+  test/                # format, theme, widgets, app_shell, api_client, login, menu; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4)
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
 ```

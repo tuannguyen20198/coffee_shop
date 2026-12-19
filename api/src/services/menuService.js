@@ -40,6 +40,27 @@ function buildMenu(products, options) {
   return { categories };
 }
 
+// Hàm thuần: một món cho việc 23 — như món ở việc 7, thêm nhóm và is_available.
+function buildProductDetail(product, options) {
+  const [category] = buildMenu([product], options).categories;
+  return {
+    id: product.id,
+    category: { id: category.id, name: category.name },
+    ...(({ id, ...rest }) => rest)(category.products[0]),
+    is_available: !product.is_hidden,
+  };
+}
+
+const productNotFound = () => new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy món này.');
+
+// Việc 23. productId đã là số nguyên dương (route kiểm); không có món → 404.
+async function getProduct(productId) {
+  const product = await menuRepository.findProductWithCategory(productId);
+  if (!product) throw productNotFound();
+  const options = await menuRepository.listVisibleOptions([product.id]);
+  return buildProductDetail(product, options);
+}
+
 // Bỏ dấu, viết thường để "tra", "TRÀ", "trà" đều tìm ra "Trà đào cam sả".
 function foldVietnamese(text) {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
@@ -86,4 +107,4 @@ async function getMenu({ categoryId = null, search = null, sort = null } = {}) {
   return buildMenu(products, options);
 }
 
-module.exports = { getMenu, buildMenu, filterAndSortProducts, foldVietnamese };
+module.exports = { getMenu, getProduct, productNotFound, buildMenu, buildProductDetail, filterAndSortProducts, foldVietnamese };

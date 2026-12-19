@@ -54,7 +54,105 @@ Future<AuthController> signedInAuth([http.Client? client]) async {
   return auth;
 }
 
-/// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4) và GET /health cần vé.
+// ---------- Thực đơn mẫu (giống dữ liệu mẫu của server: size L +10.000 đ) ----------
+
+Map<String, Object?> option(
+  int id,
+  String name, {
+  int delta = 0,
+  bool isDefault = false,
+}) => {'id': id, 'name': name, 'price_delta': delta, 'is_default': isDefault};
+
+Map<String, Object?> drinkOptions({bool withDefaults = true}) => {
+  'size': [
+    option(28, 'M', isDefault: withDefaults),
+    option(29, 'L', delta: 10000),
+  ],
+  'ice': [
+    option(25, 'Không đá'),
+    option(26, 'Ít đá'),
+    option(27, 'Đá bình thường', isDefault: withDefaults),
+  ],
+  'sugar': [
+    option(30, 'Không đường'),
+    option(31, 'Ít đường'),
+    option(32, 'Đường bình thường', isDefault: withDefaults),
+  ],
+};
+
+const Map<String, Object?> noOptions = {'size': [], 'ice': [], 'sugar': []};
+
+Map<String, Object?> product(
+  int id,
+  String name,
+  int price, {
+  Map<String, Object?>? options,
+  String? description,
+}) => {
+  'id': id,
+  'name': name,
+  'description': description,
+  'image_url': null,
+  'price': price,
+  'options': options ?? drinkOptions(),
+};
+
+List<Map<String, Object?>> sampleMenu() => [
+  {
+    'id': 1,
+    'name': 'Cà phê',
+    'products': [
+      product(2, 'Cà phê sữa đá', 29000),
+      product(3, 'Bạc xỉu', 32000),
+    ],
+  },
+  {
+    'id': 4,
+    'name': 'Bánh',
+    'products': [product(19, 'Bánh tiramisu', 35000, options: noOptions)],
+  },
+];
+
+Map<int, Map<String, Object?>> sampleProducts() => {
+  2: {
+    ...product(
+      2,
+      'Cà phê sữa đá',
+      29000,
+      description: 'Cà phê phin với sữa đặc.',
+    ),
+    'category': {'id': 1, 'name': 'Cà phê'},
+    'is_available': true,
+  },
+  3: {
+    ...product(3, 'Bạc xỉu', 32000),
+    'category': {'id': 1, 'name': 'Cà phê'},
+    'is_available': true,
+  },
+  7: {
+    ...product(7, 'Trà vải', 35000),
+    'category': {'id': 2, 'name': 'Trà'},
+    'is_available': false,
+  },
+  8: {
+    ...product(
+      8,
+      'Trà sen vàng',
+      39000,
+      options: drinkOptions(withDefaults: false),
+    ),
+    'category': {'id': 2, 'name': 'Trà'},
+    'is_available': true,
+  },
+  19: {
+    ...product(19, 'Bánh tiramisu', 35000, options: noOptions),
+    'category': {'id': 4, 'name': 'Bánh'},
+    'is_available': true,
+  },
+};
+
+/// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), GET /health cần vé,
+/// thực đơn (việc 7) và xem một món (việc 23).
 /// Ghi lại mọi lần gọi để test xem app gửi gì.
 class FakeAuthServer {
   FakeAuthServer({this.validCode = '123456'});
@@ -79,6 +177,12 @@ class FakeAuthServer {
 
   /// Vé dài server còn nhận; dùng rồi thì bị thu hồi.
   final Set<String> validRefresh = {};
+
+  /// Thực đơn trả ở GET /menu (việc 7). Đặt `[]` để thử thực đơn trống.
+  List<Map<String, Object?>> menu = sampleMenu();
+
+  /// Món trả ở GET /menu/products/{id} (việc 23), kể cả món tạm hết.
+  Map<int, Map<String, Object?>> products = sampleProducts();
 
   /// Đường dẫn trả lỗi 500 (thử trạng thái lỗi). Xóa khỏi tập để "server chạy lại".
   final Set<String> failing = {};
@@ -163,6 +267,14 @@ class FakeAuthServer {
           return _error(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập lại.');
         }
         return _ok({'status': 'ok'});
+      case ('GET', '/menu'):
+        return _ok({'categories': menu});
+      case ('GET', final p) when p.startsWith('/menu/products/'):
+        final product = products[int.tryParse(p.split('/').last)];
+        if (product == null) {
+          return _error(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy món này.');
+        }
+        return _ok(product);
       default:
         return _error(404, 'NOT_FOUND', 'Không tìm thấy.');
     }

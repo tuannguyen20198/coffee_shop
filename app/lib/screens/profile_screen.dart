@@ -2,7 +2,7 @@
 // Có: email đang đăng nhập, nút "Đăng xuất". Chưa có: "Xóa tài khoản" (bài sau).
 // Tạm thời: danh sách các màn phụ để bấm thử, CHỈ ở bản chạy thử (debug/profile),
 // bản phát hành không có. Bài sau mỗi màn sẽ mở từ đúng chỗ của nó và bỏ danh sách này.
-// Đăng nhập (khi chưa đăng nhập) đã mở từ đúng chỗ nên không còn trong danh sách.
+// Đăng nhập (khi chưa đăng nhập) và Chi tiết món (bấm món ở Trang chủ) đã mở từ đúng chỗ nên không còn trong danh sách.
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +12,6 @@ import 'cart_screen.dart';
 import 'checkout_screen.dart';
 import 'notifications_screen.dart';
 import 'order_tracking_screen.dart';
-import 'product_detail_screen.dart';
 import 'shop_admin_screen.dart';
 import 'welcome_screen.dart';
 
@@ -25,11 +24,6 @@ final List<({String key, String title, WidgetBuilder builder})> devScreens = [
     key: 'welcome',
     title: WelcomeScreen.title,
     builder: (_) => const WelcomeScreen(),
-  ),
-  (
-    key: 'product_detail',
-    title: ProductDetailScreen.title,
-    builder: (_) => const ProductDetailScreen(),
   ),
   (key: 'cart', title: CartScreen.title, builder: (_) => const CartScreen()),
   (

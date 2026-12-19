@@ -260,6 +260,35 @@ paths:
                         items: { $ref: '#/components/schemas/Category' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /menu/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Mã món. Không có hoặc sai dạng (không phải số nguyên dương) đều trả 404 `PRODUCT_NOT_FOUND`.
+        schema: { type: string, example: '4' }
+    get:
+      tags: [Thực đơn]
+      summary: Xem một món (việc 23, UC04) — không cần đăng nhập
+      description: Khác việc 7 — món tạm ẩn vẫn trả, kèm `is_available false` (app hiện "Món tạm hết"). Tùy chọn tạm ẩn không có.
+      operationId: getProduct
+      responses:
+        '200':
+          description: Một món
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ProductDetail' }
+        '404':
+          description: '`PRODUCT_NOT_FOUND` — không có món này'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: {"error": {"code": "PRODUCT_NOT_FOUND", "message": "Không tìm thấy món này."}}
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /orders/quote:
     post:
       tags: [Đơn hàng]
@@ -629,6 +658,18 @@ components:
             size: { type: array, items: { $ref: '#/components/schemas/Option' } }
             ice: { type: array, items: { $ref: '#/components/schemas/Option' } }
             sugar: { type: array, items: { $ref: '#/components/schemas/Option' } }
+
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/Product'
+        - type: object
+          properties:
+            category:
+              type: object
+              properties:
+                id: { type: integer, example: 1 }
+                name: { type: string, example: Cà phê }
+            is_available: { type: boolean, description: 'false = món tạm ẩn (tạm hết)' }
 
     Category:
       type: object

@@ -3,7 +3,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'health.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -43,8 +42,8 @@ class ProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AspectRatio(
-              aspectRatio: 4 / 3,
+            // Ô ảnh co theo chỗ còn lại, để chữ phóng to (cài đặt cỡ chữ của máy) không làm thẻ tràn.
+            Expanded(
               child: imageUrl == null
                   ? placeholder
                   : Image.network(
@@ -275,75 +274,46 @@ class ScreenPlaceholder extends StatelessWidget {
   }
 }
 
-/// Dòng trạng thái máy chủ (GET /health).
-class ServerStatusBar extends StatelessWidget {
-  const ServerStatusBar({
+/// Nút  −  2  +  để tăng / giảm số lượng. Truyền null cho [onAdd] / [onRemove] để khóa nút đó.
+class QuantityStepper extends StatelessWidget {
+  const QuantityStepper({
     super.key,
-    required this.status,
-    required this.reply,
-    required this.onRetry,
+    required this.quantity,
+    required this.onAdd,
+    required this.onRemove,
   });
 
-  final ServerStatus status;
-  final String reply;
-  final VoidCallback onRetry;
+  final int quantity;
+  final VoidCallback? onAdd;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final text = theme.textTheme.bodyMedium;
-
-    final Widget content = switch (status) {
-      ServerStatus.checking => Text(
-        'Đang kết nối máy chủ…',
-        key: const Key('server_status'),
-        style: text,
-      ),
-      ServerStatus.ok => Text(
-        'Máy chủ trả về: $reply',
-        key: const Key('server_status'),
-        style: text?.copyWith(
-          color: AppColors.of(context).success,
-          fontWeight: FontWeight.w600,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton.outlined(
+          key: const Key('qty_minus'),
+          tooltip: 'Bớt một',
+          onPressed: onRemove,
+          icon: const Icon(Icons.remove),
         ),
-      ),
-      ServerStatus.failed => Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Chưa kết nối được máy chủ',
-              key: const Key('server_status'),
-              style: text?.copyWith(
-                color: theme.colorScheme.error,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          TextButton(
-            key: const Key('server_retry'),
-            onPressed: onRetry,
-            child: const Text('Thử lại'),
-          ),
-        ],
-      ),
-    };
-
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: ConstrainedBox(
-          // Cao bằng nhau ở mọi trạng thái để màn hình không giật.
-          constraints: const BoxConstraints(minHeight: 40),
-          // heightFactor: 1 → cao vừa nội dung; thiếu nó thì ở chân Scaffold dòng này nở ra cả màn.
-          child: Align(
-            alignment: Alignment.centerLeft,
-            heightFactor: 1,
-            child: content,
+        SizedBox(
+          width: 40,
+          child: Text(
+            '$quantity',
+            key: const Key('qty_value'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-      ),
+        IconButton.outlined(
+          key: const Key('qty_plus'),
+          tooltip: 'Thêm một',
+          onPressed: onAdd,
+          icon: const Icon(Icons.add),
+        ),
+      ],
     );
   }
 }

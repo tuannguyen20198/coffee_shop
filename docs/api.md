@@ -55,7 +55,7 @@ Lỗi:
 
 Mất mạng do app tự xử lý (báo mất mạng, giữ nguyên chữ đã nhập, cho bấm lại), không có trong bảng.
 
-## Danh sách 22 việc
+## Danh sách 23 việc
 
 Vai trò: **khách** (`customer`), **nhân viên** (`staff`), **chủ quán** (`owner`). Chủ quán làm được mọi việc của nhân viên.
 
@@ -83,6 +83,7 @@ Vai trò: **khách** (`customer`), **nhân viên** (`staff`), **chủ quán** (`
 | 20 | Kiểm tra server (đã có) | Ai cũng được | `GET /api/v1/health` | — | `status: "ok"` | — |
 | 21 | Thông tin quán | Ai cũng được, **không cần đăng nhập** | `GET /api/v1/shop` | — | `name`, `address`, `open_time` (`"06:30"`), `close_time` (`"21:00"`), `time_zone` (`"Asia/Ho_Chi_Minh"`) | — |
 | 22 | Đánh dấu đang pha / xong (UC15) | Nhân viên, chủ quán | `POST /api/v1/orders/{order_code}/status` | `status` (`preparing` / `ready`) | đơn sau khi đổi (gửi lại đúng trạng thái đang có vẫn trả 200) | 404 `ORDER_NOT_FOUND` · 409 `STATUS_TRANSITION_INVALID` · 409 `PAYMENT_PENDING` |
+| 23 | Xem một món (UC04) | Ai cũng được, **không cần đăng nhập** | `GET /api/v1/menu/products/{id}` | — | `id`, `category {id, name}`, `name`, `description`, `image_url`, `price` (giá size M), `is_available`, `options {size[], ice[], sugar[]}` như việc 7. **Món tạm ẩn vẫn trả**, kèm `is_available: false` | 404 `PRODUCT_NOT_FOUND` |
 
 Dấu `?` là ô không bắt buộc. Ngoài các lỗi riêng, việc nào cũng có thể gặp các [lỗi chung](#lỗi-việc-nào-cũng-có-thể-gặp).
 
@@ -433,6 +434,7 @@ Ba vai trò: khách (`customer`), nhân viên (`staff`), chủ quán (`owner`). 
 | 14 | Giao đơn ở quầy | 401 | 403 | ✅ | ✅ |
 | 15–19 | Quản lý thực đơn, voucher, báo cáo | 401 | 403 | 403 | ✅ |
 | 22 | Đánh dấu đang pha / xong | 401 | 403 | ✅ | ✅ |
+| 23 | Xem một món | ✅ | ✅ | ✅ | ✅ |
 
 - Thứ tự kiểm: chưa đăng nhập → 401; sai vai trò → 403; đúng vai trò nhưng đơn không phải của mình → 404.
 - Khách đổi mã đơn sang đơn người khác nhận **404** `ORDER_NOT_FOUND` "Không tìm thấy đơn này." như đơn không có,
@@ -441,3 +443,33 @@ Ba vai trò: khách (`customer`), nhân viên (`staff`), chủ quán (`owner`). 
 - Việc 13, 15–19, 21 chưa có trong server (gọi vào trả 404 `NOT_FOUND`); khi làm phải theo đúng bảng này.
 - Mã: bộ chặn vai trò ở `api/src/routes/identity.js`; kiểm đơn của ai ở `api/src/services/orderLifecycleService.js`.
 - Test: `api/tests/permissions.test.js` (khách Lan, khách Bảo, nhân viên; cần `DATABASE_URL`).
+
+## Xem một món (việc 23) — `GET /api/v1/menu/products/{id}`
+
+Thêm ngày 19/12/2026 (người dùng duyệt) cho màn Chi tiết món (UC04). Ai cũng xem được, không cần đăng nhập, như việc 7.
+
+- **Khác việc 7:** món **tạm ẩn vẫn trả về**, kèm `is_available: false`, để app hiện "Món tạm hết" khi khách mở một món vừa hết
+  (thực đơn ở việc 7 vẫn không có món tạm ẩn). Món đang bán: `is_available: true`.
+- Tùy chọn tạm ẩn không có (như việc 7). `price` là giá size M; giá từng tùy chọn ở `price_delta`.
+  Số tiền app hiện ở màn này **chỉ để xem**; tiền thật do server tính ở việc 8, 9.
+- `id` không có, hoặc sai dạng (không phải số nguyên dương, ví dụ `abc`, `0`, `1.5`): 404 `PRODUCT_NOT_FOUND`, "Không tìm thấy món này."
+  (sai dạng cũng 404, như mã đơn ở việc 11).
+
+```json
+{
+  "data": {
+    "id": 4,
+    "category": { "id": 1, "name": "Cà phê" },
+    "name": "Cà phê muối",
+    "description": "Lớp kem muối béo nhẹ.",
+    "image_url": null,
+    "price": 35000,
+    "is_available": true,
+    "options": {
+      "size":  [{ "id": 28, "name": "M", "price_delta": 0, "is_default": true }, { "id": 29, "name": "L", "price_delta": 10000, "is_default": false }],
+      "ice":   [{ "id": 25, "name": "Không đá", "price_delta": 0, "is_default": false }, "…"],
+      "sugar": [{ "id": 30, "name": "Không đường", "price_delta": 0, "is_default": false }, "…"]
+    }
+  }
+}
+```

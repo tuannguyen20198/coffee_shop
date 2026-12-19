@@ -203,10 +203,10 @@ void main() {
       expect(store.session?.refreshToken, 'refresh-new-1');
       expect(store.session?.user.email, 'lan@example.com');
       expect(
-        server.to('/health').last.headers['authorization'],
+        server.to('/menu').last.headers['authorization'],
         'Bearer access-new-1',
       );
-      expect(find.text('Máy chủ trả về: ok'), findsOneWidget);
+      expect(find.text('Cà phê sữa đá'), findsOneWidget);
     },
   );
 
@@ -217,7 +217,7 @@ void main() {
     expect(find.byKey(const Key('tab_home')), findsOneWidget);
     expect(find.byKey(const Key('email_field')), findsNothing);
     expect(
-      server.to('/health').single.headers['authorization'],
+      server.to('/menu').single.headers['authorization'],
       'Bearer access-1',
     );
   });
