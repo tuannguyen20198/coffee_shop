@@ -1,22 +1,28 @@
 // Màn 3 — Trang chủ (UC03). Theo docs/dac-ta/man-hinh.md mục 3, hình phác docs/wireframe/trang-chu.html.
 // Lưới món từ GET /menu (việc 7), chia theo nhóm. 4 trạng thái: đang tải, có món, trống, lỗi (Thử lại).
 // Chạm một món → Chi tiết món. Giá là giá size M do server trả, app chỉ hiện.
+// Nút giỏ trên thanh tiêu đề (kèm số món) → màn Giỏ hàng.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
+import '../cart.dart';
 import '../menu.dart';
 import '../widgets.dart';
+import 'cart_screen.dart';
 import 'product_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.api});
+  const HomeScreen({super.key, required this.api, required this.cart});
 
   static const String title = 'Trang chủ';
 
   /// Mọi lần gọi server đi qua đây (kèm vé, tự đổi vé).
   final ApiClient api;
+
+  /// Giỏ hàng (trên máy) — Chi tiết món thêm vào, nút giỏ mở ra.
+  final CartController cart;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -58,9 +64,16 @@ class _HomeScreenState extends State<HomeScreen> {
     MaterialPageRoute<void>(
       builder: (_) => ProductDetailScreen(
         api: widget.api,
+        cart: widget.cart,
         productId: product.id,
         name: product.name,
       ),
+    ),
+  );
+
+  void _openCart() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => CartScreen(api: widget.api, cart: widget.cart),
     ),
   );
 
@@ -89,7 +102,27 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text(HomeScreen.title)),
+      appBar: AppBar(
+        title: const Text(HomeScreen.title),
+        actions: [
+          ListenableBuilder(
+            listenable: widget.cart,
+            builder: (context, _) {
+              final count = widget.cart.count;
+              return IconButton(
+                key: const Key('cart_button'),
+                tooltip: 'Giỏ hàng',
+                onPressed: _openCart,
+                icon: Badge(
+                  isLabelVisible: count > 0,
+                  label: Text('$count', key: const Key('cart_count')),
+                  child: const Icon(Icons.shopping_bag_outlined),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       body: body,
     );
   }

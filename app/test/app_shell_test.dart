@@ -73,7 +73,6 @@ void main() {
 
       const expected = [
         'Màn chào',
-        'Giỏ hàng',
         'Thanh toán',
         'Theo dõi đơn',
         'Thông báo',
@@ -103,6 +102,6 @@ void main() {
     );
     expect(find.byKey(const Key('logout_button')), findsOneWidget);
     expect(find.byKey(const Key('dev_screen_list')), findsNothing);
-    expect(find.byKey(const Key('dev_open_cart')), findsNothing);
+    expect(find.byKey(const Key('dev_open_checkout')), findsNothing);
   });
 }

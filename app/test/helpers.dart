@@ -152,7 +152,7 @@ Map<int, Map<String, Object?>> sampleProducts() => {
 };
 
 /// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), GET /health cần vé,
-/// thực đơn (việc 7) và xem một món (việc 23).
+/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8) và xem một món (việc 23).
 /// Ghi lại mọi lần gọi để test xem app gửi gì.
 class FakeAuthServer {
   FakeAuthServer({this.validCode = '123456'});
@@ -183,6 +183,15 @@ class FakeAuthServer {
 
   /// Món trả ở GET /menu/products/{id} (việc 23), kể cả món tạm hết.
   Map<int, Map<String, Object?>> products = sampleProducts();
+
+  /// Mã giảm giá server nhận ở việc 8: mã → số tiền giảm (đồng). Mã khác: VOUCHER_INVALID.
+  Map<String, int> vouchers = {'GIAM20K': 20000};
+
+  /// Mã đã hết hạn (VOUCHER_INVALID, reason expired).
+  Set<String> expiredVouchers = {'HETHAN10'};
+
+  /// Món server báo đã hết khi tạm tính (PRODUCT_UNAVAILABLE).
+  Set<int> unavailable = {};
 
   /// Đường dẫn trả lỗi 500 (thử trạng thái lỗi). Xóa khỏi tập để "server chạy lại".
   final Set<String> failing = {};
@@ -267,6 +276,8 @@ class FakeAuthServer {
           return _error(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập lại.');
         }
         return _ok({'status': 'ok'});
+      case ('POST', '/orders/quote'):
+        return _quote(body);
       case ('GET', '/menu'):
         return _ok({'categories': menu});
       case ('GET', final p) when p.startsWith('/menu/products/'):
@@ -278,6 +289,75 @@ class FakeAuthServer {
       default:
         return _error(404, 'NOT_FOUND', 'Không tìm thấy.');
     }
+  }
+
+  // Việc 8: giá = giá món + tiền cộng của tùy chọn (như server thật), rồi trừ mã giảm giá.
+  http.Response _quote(Map<String, dynamic> body) {
+    final items = (body['items'] as List).cast<Map<String, dynamic>>();
+    final gone = [
+      for (final i in items)
+        if (unavailable.contains(i['product_id'])) i['product_id'],
+    ];
+    if (gone.isNotEmpty) {
+      return _error(
+        409,
+        'PRODUCT_UNAVAILABLE',
+        'Có món trong giỏ đã hết, bạn bỏ ra rồi đặt lại nhé.',
+        {'product_ids': gone},
+      );
+    }
+    final lines = [
+      for (final i in items)
+        () {
+          final p = products[i['product_id']]!;
+          final opts = (p['options'] as Map<String, Object?>).values
+              .expand((l) => l as List)
+              .cast<Map<String, Object?>>();
+          final unit =
+              (p['price'] as int) +
+              [
+                for (final o in opts)
+                  if ((i['option_ids'] as List).contains(o['id']))
+                    o['price_delta'] as int,
+              ].fold(0, (a, b) => a + b);
+          final qty = i['quantity'] as int;
+          return {
+            'product_id': i['product_id'],
+            'unit_price': unit,
+            'quantity': qty,
+            'line_total': unit * qty,
+          };
+        }(),
+    ];
+    final subtotal = lines.fold(0, (a, l) => a + (l['line_total'] as int));
+    final code = (body['voucher_code'] as String?)?.trim().toUpperCase();
+    var discount = 0;
+    if (code != null) {
+      if (expiredVouchers.contains(code)) {
+        return _error(
+          409,
+          'VOUCHER_INVALID',
+          'Mã giảm giá đã hết hạn hoặc chưa tới ngày dùng.',
+          {'reason': 'expired'},
+        );
+      }
+      final value = vouchers[code];
+      if (value == null) {
+        return _error(409, 'VOUCHER_INVALID', 'Không có mã giảm giá này.', {
+          'reason': 'not_found',
+        });
+      }
+      discount = value < subtotal ? value : subtotal;
+    }
+    return _ok({
+      'items': lines,
+      'subtotal': subtotal,
+      'voucher_code': code,
+      'voucher_discount': discount,
+      'points_used': 0,
+      'points_discount': 0,
+      'total': subtotal - discount,
+    });
   }
 
   Map<String, String> _issue() {
@@ -301,14 +381,18 @@ class FakeAuthServer {
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
 
-  static http.Response _error(int status, String code, String message) =>
-      http.Response.bytes(
-        utf8.encode(
-          jsonEncode({
-            'error': {'code': code, 'message': message},
-          }),
-        ),
-        status,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
+  static http.Response _error(
+    int status,
+    String code,
+    String message, [
+    Map<String, Object?>? details,
+  ]) => http.Response.bytes(
+    utf8.encode(
+      jsonEncode({
+        'error': {'code': code, 'message': message, 'details': ?details},
+      }),
+    ),
+    status,
+    headers: {'content-type': 'application/json; charset=utf-8'},
+  );
 }

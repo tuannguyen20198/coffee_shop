@@ -4,24 +4,23 @@
 // - Giá trên nút "Thêm vào giỏ" đổi theo lựa chọn — CHỈ ĐỂ XEM; server tính tiền thật khi đặt đơn.
 // - Món tạm hết (is_available: false): hiện "Món tạm hết", khóa lựa chọn và nút.
 // - 4 trạng thái như Trang chủ: đang tải, có món, không có món (404), lỗi (Thử lại).
-// - Bấm "Thêm vào giỏ": tạm chỉ hiện thông báo ngắn, ở lại màn, chưa lưu gì (giỏ hàng làm ở bài sau).
+// - Bấm "Thêm vào giỏ": bỏ món (kèm size, đá, đường, số lượng) vào giỏ trên máy, hiện thông báo ngắn, ở lại màn.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
+import '../cart.dart';
 import '../menu.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Số lượng tối đa một dòng món (server nhận 1–20, docs/api.md việc 9).
-const int maxQuantity = 20;
-
 class ProductDetailScreen extends StatefulWidget {
   const ProductDetailScreen({
     super.key,
     required this.api,
+    required this.cart,
     required this.productId,
     this.name,
   });
@@ -30,6 +29,8 @@ class ProductDetailScreen extends StatefulWidget {
 
   final ApiClient api;
 
+  /// Giỏ hàng trên máy: "Thêm vào giỏ" bỏ món vào đây.
+  final CartController cart;
   final int productId;
 
   /// Tên món đã biết từ Trang chủ, để thanh tiêu đề có tên ngay trong lúc tải.
@@ -87,11 +88,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   void _addToCart() {
     final product = _product!;
+    widget.cart.add(product, {
+      for (final e in _chosen.entries) e.key: ?e.value,
+    }, _quantity);
     final size = _chosen[OptionGroup.size];
     final what = [if (_quantity > 1) '$_quantity', product.name].join(' ');
     final message = size == null
-        ? 'Đã chọn $what'
-        : 'Đã chọn $what, size ${size.name}';
+        ? 'Đã thêm $what vào giỏ'
+        : 'Đã thêm $what, size ${size.name} vào giỏ';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -206,7 +210,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               onRemove: enabled && _quantity > 1
                   ? () => setState(() => _quantity--)
                   : null,
-              onAdd: enabled && _quantity < maxQuantity
+              onAdd: enabled && _quantity < maxCartQuantity
                   ? () => setState(() => _quantity++)
                   : null,
             ),

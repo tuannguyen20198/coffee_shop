@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'auth_controller.dart';
+import 'cart.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -111,13 +112,22 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _index = 0;
 
+  /// Giỏ hàng của phiên đang mở; đăng xuất thì khung này bị bỏ và giỏ mất theo.
+  final CartController _cart = CartController();
+
+  @override
+  void dispose() {
+    _cart.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(api: widget.auth.api),
+          HomeScreen(api: widget.auth.api, cart: _cart),
           const HistoryScreen(),
           const PointsScreen(),
           ProfileScreen(auth: widget.auth),

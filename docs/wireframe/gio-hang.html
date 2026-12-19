@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe — Giỏ hàng</title>
+<style>
+  /* Hình phác: chỉ đen, trắng, viền xám. Không màu, không ảnh thật. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #fff; color: #000;
+         font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .note { font-size: 12px; margin: 0 0 16px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .state { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+  .phone { width: 360px; height: 720px; border: 2px solid #777; border-radius: 24px;
+           padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .b { position: relative; border: 1px solid #999; border-radius: 6px; padding: 8px 8px 8px 34px; }
+  .b > .n { position: absolute; left: 6px; top: 7px; width: 20px; height: 20px; border-radius: 50%;
+            background: #000; color: #fff; font-size: 11px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; }
+  .alt { border-style: dashed; }               /* khối chỉ hiện ở một tình huống */
+  .grow { flex: 1; }
+  .bar { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .btn { display: inline-block; border: 1px solid #000; border-radius: 6px; padding: 6px 12px;
+         background: #fff; font: inherit; }
+  .btn.main { display: block; width: 100%; text-align: center; background: #000; color: #fff; font-weight: 700; padding: 10px; }
+  .btn.off { border-color: #999; color: #777; background: #fff; }
+  .input { border: 1px solid #999; border-radius: 4px; padding: 6px 8px; color: #777; margin-top: 4px; }
+  .img { border: 1px solid #999; background: #fff; display: flex; align-items: center; justify-content: center;
+         color: #777; font-size: 12px;
+         background-image: linear-gradient(to top right, transparent 49.5%, #bbb 50%, transparent 50.5%),
+                           linear-gradient(to top left, transparent 49.5%, #bbb 50%, transparent 50.5%); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .chip { border: 1px solid #999; border-radius: 14px; padding: 2px 10px; }
+  .chip.on { border: 2px solid #000; font-weight: 700; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .card { border: 1px solid #999; border-radius: 6px; padding: 6px; }
+  .line { display: flex; justify-content: space-between; gap: 8px; }
+  .muted { color: #555; font-size: 12px; }
+  .err { font-size: 12px; font-weight: 600; }
+  .err::before { content: "⚠ "; }
+  .tabs { display: flex; justify-content: space-around; text-align: center; font-size: 12px; }
+  .tabs .on { font-weight: 700; text-decoration: underline; }
+  .tag { font-size: 11px; border: 1px solid #000; border-radius: 4px; padding: 0 4px; }
+  hr { border: 0; border-top: 1px solid #ccc; margin: 6px 0; }
+  /* Khối cuối khung (nút chính, thanh tab) ghim ở chân khung; phần trên cuộn được như điện thoại thật. */
+  .phone > .b:last-child { position: sticky; bottom: 0; background: #fff; flex-shrink: 0; }
+  .phone > .b { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<h1>Giỏ hàng (màn 5 · UC04, UC05, UC08)</h1>
+<p class="note">App không tự cộng tiền: giá từng dòng và tổng tiền chỉ hiện khi server đã tính, chưa có thì ghi "Tổng tiền tính khi đặt" [ĐOÁN]. Chữ lấy từ man-hinh.md, mục 5.</p>
+<div class="row"><div><p class="state">Có món</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>‹ Giỏ hàng</span><span></span></div></div>
+<div class="b "><span class="n">2</span><div class="line"><b>Cà phê muối</b><span class="btn">Xóa</span></div><div class="muted">Size M · Ít đá · Ít đường</div><div class="line"><span><span class="btn">−</span> 2 <span class="btn">+</span></span><span>70.000 đ <span class="muted">(server)</span></span></div></div>
+<div class="b "><span class="n">3</span><div class="line"><b>Bánh tiramisu</b><span class="btn">Xóa</span></div><div class="line"><span><span class="btn">−</span> 1 <span class="btn">+</span></span><span>35.000 đ <span class="muted">(server)</span></span></div></div>
+<div class="b alt"><span class="n">4</span><div class="line"><b>Trà vải</b> <span class="tag">Đã hết</span><span class="btn">Xóa</span></div><div class="muted">Size M · Đá bình thường · Đường bình thường</div><div class="muted">Server báo món vừa hết khi đặt (UC05)</div></div>
+<div class="b alt"><span class="n">5</span><div class="err">Món Trà vải không còn bán</div><div class="muted">Khi đặt lại đơn cũ (UC08)</div></div>
+<div class="grow"></div>
+<div class="b "><span class="n">6</span><div class="line"><b>Tổng tiền</b><b>105.000 đ</b></div><div class="muted">(server) Server chưa tính thì ghi: "Tổng tiền tính khi đặt" và các dòng không hiện giá.</div></div>
+<div class="b "><span class="n">7</span><span class="btn main">Đặt trước</span><div class="muted">→ Thanh toán</div></div>
+</div></div>
+<div><p class="state">Giỏ trống</p><div class="phone">
+<div class="b "><span class="n">1</span><div class="bar"><span>‹ Giỏ hàng</span><span></span></div></div>
+<div class="b alt grow"><span class="n">8</span>Giỏ chưa có món</div>
+</div></div></div></body></html>

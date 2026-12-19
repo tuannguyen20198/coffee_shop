@@ -202,7 +202,7 @@ void main() {
     );
 
     testWidgets(
-      'Thêm vào giỏ → thông báo ngắn, ở lại màn, không gửi gì lên server',
+      'Thêm vào giỏ → thông báo ngắn, ở lại màn, giỏ nằm trên máy (không gọi server)',
       (tester) async {
         await openApp(tester);
         await openProduct(tester, 2);
@@ -211,7 +211,10 @@ void main() {
 
         await tester.tap(find.byKey(const Key('add_to_cart_button')));
         await tester.pump();
-        expect(find.text('Đã chọn Cà phê sữa đá, size L'), findsOneWidget);
+        expect(
+          find.text('Đã thêm Cà phê sữa đá, size L vào giỏ'),
+          findsOneWidget,
+        );
         expect(
           find.widgetWithText(AppBar, 'Cà phê sữa đá'),
           findsOneWidget,
@@ -220,13 +223,16 @@ void main() {
         expect(
           server.requests.length,
           before,
-          reason: 'chưa lưu gì, chưa gọi server',
+          reason: 'giỏ nằm trên máy, chưa gọi server',
         );
 
         await tapKey(tester, 'qty_plus');
         await tester.tap(find.byKey(const Key('add_to_cart_button')));
         await tester.pump();
-        expect(find.text('Đã chọn 2 Cà phê sữa đá, size L'), findsOneWidget);
+        expect(
+          find.text('Đã thêm 2 Cà phê sữa đá, size L vào giỏ'),
+          findsOneWidget,
+        );
       },
     );
 
@@ -239,7 +245,7 @@ void main() {
         expect(buttonLabel(tester), 'Thêm vào giỏ · ${vnd('35.000')}');
         await tester.tap(find.byKey(const Key('add_to_cart_button')));
         await tester.pump();
-        expect(find.text('Đã chọn Bánh tiramisu'), findsOneWidget);
+        expect(find.text('Đã thêm Bánh tiramisu vào giỏ'), findsOneWidget);
       },
     );
 

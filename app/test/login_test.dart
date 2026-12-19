@@ -283,13 +283,7 @@ void main() {
       final api = ApiClient(httpClient: server.client, store: store);
       await tester.pumpWidget(CaPheGoApp(api: api));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tab_profile')));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('dev_open_cart')),
-        100,
-      );
-      await tester.tap(find.byKey(const Key('dev_open_cart')));
+      await tester.tap(find.byKey(const Key('cart_button')));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar, 'Giỏ hàng'), findsOneWidget);
 
