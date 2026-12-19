@@ -1,4 +1,4 @@
-// Đặt đơn mang đi (việc 9, POST /orders) và giờ mở cửa (việc 21, GET /shop).
+// Đặt đơn mang đi (việc 9, POST /orders), giờ mở cửa (việc 21, GET /shop), theo dõi và hủy đơn (việc 11, 12).
 // - App KHÔNG gửi giá hay tổng tiền: chỉ món, tùy chọn, số lượng, giờ lấy, cách trả, mã giảm giá, ghi chú.
 // - Bấm lại không ra hai đơn: mỗi "giỏ" (món + giờ lấy + cách trả + mã + ghi chú) có một `request_id`;
 //   gửi lại cùng giỏ thì dùng lại mã cũ, server trả đúng đơn cũ (docs/api.md "Đặt đơn và tạm tính").
@@ -213,3 +213,209 @@ Future<PlacedOrder> placeOrder(
   if (order == null) throw const ApiException.network();
   return order;
 }
+
+// ---------- Theo dõi đơn: việc 11 (xem một đơn), việc 12 (hủy đơn) ----------
+
+/// 5 trạng thái đơn (docs/api.md "Trạng thái đơn và trạng thái trả tiền").
+enum OrderStatus {
+  placed('placed', 'Đã đặt'),
+  preparing('preparing', 'Đang pha'),
+  ready('ready', 'Xong'),
+  pickedUp('picked_up', 'Đã nhận'),
+  cancelled('cancelled', 'Đã hủy');
+
+  const OrderStatus(this.code, this.label);
+  final String code;
+  final String label;
+
+  /// Các bước của một đơn bình thường, theo thứ tự (không gồm Đã hủy).
+  static const steps = [placed, preparing, ready, pickedUp];
+
+  static OrderStatus? fromCode(Object? code) =>
+      values.where((s) => s.code == code).firstOrNull;
+}
+
+/// Một dòng món trong đơn. Tùy chọn và tiền đều do server trả (chép lại lúc bán).
+class OrderLine {
+  const OrderLine({
+    required this.productName,
+    required this.optionsLabel,
+    required this.quantity,
+    required this.lineTotal,
+  });
+
+  final String productName;
+
+  /// "Size M · Ít đá · Ít đường"; rỗng nếu món không có tùy chọn.
+  final String optionsLabel;
+  final int quantity;
+  final int lineTotal;
+
+  static OrderLine? fromJson(Object? json) {
+    if (json case {
+      'product_name': final String name,
+      'quantity': final int quantity,
+      'line_total': final int lineTotal,
+    }) {
+      final options = [
+        for (final o in (json['options'] as List?) ?? const [])
+          if (o case {'group': final String g, 'name': final String n})
+            g == 'size' ? 'Size $n' : n,
+      ];
+      return OrderLine(
+        productName: name,
+        optionsLabel: options.join(' · '),
+        quantity: quantity,
+        lineTotal: lineTotal,
+      );
+    }
+    return null;
+  }
+}
+
+/// Một đơn đầy đủ (việc 11). Mọi số tiền do server tính, app chỉ hiện.
+class OrderDetail {
+  const OrderDetail({
+    required this.orderCode,
+    required this.status,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    required this.pickupAt,
+    required this.items,
+    required this.subtotal,
+    required this.voucherDiscount,
+    required this.pointsUsed,
+    required this.pointsDiscount,
+    required this.total,
+    this.paymentDeadline,
+    this.voucherCode,
+    this.note,
+    this.cancelReason,
+  });
+
+  final String orderCode;
+  final OrderStatus status;
+  final String paymentMethod;
+
+  /// `not_required` (tiền mặt) / `unpaid` / `paid` (VietQR).
+  final String paymentStatus;
+  final DateTime pickupAt;
+  final DateTime? paymentDeadline;
+  final List<OrderLine> items;
+  final int subtotal;
+  final String? voucherCode;
+  final int voucherDiscount;
+  final int pointsUsed;
+  final int pointsDiscount;
+  final int total;
+  final String? note;
+
+  /// `customer` (khách hủy, UC06) / `payment_timeout` (quá 15 phút chưa chuyển khoản, UC14).
+  final String? cancelReason;
+
+  bool get isVietqr => paymentMethod == PaymentMethod.vietqr.code;
+
+  /// Khách hủy được khi quán chưa pha (UC06).
+  bool get canCancel => status == OrderStatus.placed;
+
+  /// Đơn VietQR còn chờ chuyển khoản.
+  bool get awaitingTransfer =>
+      isVietqr && paymentStatus == 'unpaid' && status == OrderStatus.placed;
+
+  String get paymentLabel =>
+      isVietqr ? PaymentMethod.vietqr.label : PaymentMethod.cash.label;
+
+  String get paidLabel => switch (paymentStatus) {
+    'paid' => 'Đã trả',
+    'unpaid' => 'Chưa trả',
+    _ => 'Trả khi tới quầy',
+  };
+
+  /// Câu giải thích khi đơn đã hủy.
+  String? get cancelMessage => status != OrderStatus.cancelled
+      ? null
+      : switch (cancelReason) {
+          'customer' => 'Bạn đã hủy đơn này',
+          'payment_timeout' => 'Đơn đã hủy vì quá 15 phút chưa chuyển khoản',
+          _ => 'Đơn đã hủy',
+        };
+
+  static OrderDetail? fromJson(Object? json) {
+    if (json case {
+      'order_code': final String code,
+      'status': final String rawStatus,
+      'payment_method': final String method,
+      'payment_status': final String paymentStatus,
+      'pickup_at': final String rawPickup,
+      'items': final List rawItems,
+      'subtotal': final int subtotal,
+      'voucher_discount': final int voucherDiscount,
+      'total': final int total,
+    }) {
+      final status = OrderStatus.fromCode(rawStatus);
+      final pickup = DateTime.tryParse(rawPickup);
+      if (status == null || pickup == null) return null;
+      return OrderDetail(
+        orderCode: code,
+        status: status,
+        paymentMethod: method,
+        paymentStatus: paymentStatus,
+        pickupAt: pickup,
+        paymentDeadline: switch (json['payment_deadline']) {
+          final String d => DateTime.tryParse(d),
+          _ => null,
+        },
+        items: [for (final i in rawItems) ?OrderLine.fromJson(i)],
+        subtotal: subtotal,
+        voucherCode: json['voucher_code'] as String?,
+        voucherDiscount: voucherDiscount,
+        pointsUsed: json['points_used'] as int? ?? 0,
+        pointsDiscount: json['points_discount'] as int? ?? 0,
+        total: total,
+        note: json['note'] as String?,
+        cancelReason: json['cancel_reason'] as String?,
+      );
+    }
+    return null;
+  }
+}
+
+/// "08:15" theo giờ Việt Nam.
+String vnClock(DateTime t) {
+  final vn = vnNow(t);
+  return hhmm(vn.hour * 60 + vn.minute);
+}
+
+/// "08:15" nếu cùng ngày với [now] (giờ Việt Nam), khác ngày thì "08:15, 20/12".
+String vnPickupLabel(DateTime t, DateTime now) {
+  final vn = vnNow(t);
+  final today = vnNow(now);
+  final sameDay =
+      vn.year == today.year && vn.month == today.month && vn.day == today.day;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return sameDay
+      ? vnClock(t)
+      : '${vnClock(t)}, ${two(vn.day)}/${two(vn.month)}';
+}
+
+/// Thời gian còn lại "mm:ss" (không âm).
+String countdownLabel(Duration left) {
+  final s = left.isNegative ? 0 : left.inSeconds;
+  return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+OrderDetail _parseOrder(Object? data) {
+  final order = OrderDetail.fromJson(data);
+  if (order == null) throw const ApiException.network();
+  return order;
+}
+
+/// Việc 11: xem một đơn. Đơn không có (hoặc của người khác) → ApiException 404 ORDER_NOT_FOUND.
+Future<OrderDetail> fetchOrder(ApiClient api, String orderCode) async =>
+    _parseOrder(await api.get('/orders/${Uri.encodeComponent(orderCode)}'));
+
+/// Việc 12: hủy đơn. Bấm lại vẫn trả đơn đã hủy. Quán đã pha → 409 ORDER_ALREADY_PREPARING.
+Future<OrderDetail> cancelOrder(ApiClient api, String orderCode) async =>
+    _parseOrder(
+      await api.post('/orders/${Uri.encodeComponent(orderCode)}/cancel'),
+    );

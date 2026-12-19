@@ -2,15 +2,15 @@
 // Có: email đang đăng nhập, nút "Đăng xuất". Chưa có: "Xóa tài khoản" (bài sau).
 // Tạm thời: danh sách các màn phụ để bấm thử, CHỈ ở bản chạy thử (debug/profile),
 // bản phát hành không có. Bài sau mỗi màn sẽ mở từ đúng chỗ của nó và bỏ danh sách này.
-// Đăng nhập (khi chưa đăng nhập), Chi tiết món (bấm món ở Trang chủ), Giỏ hàng (nút giỏ ở Trang chủ)
-// và Thanh toán (nút Thanh toán ở Giỏ hàng) đã mở từ đúng chỗ nên không còn trong danh sách.
+// Đăng nhập (khi chưa đăng nhập), Chi tiết món (bấm món ở Trang chủ), Giỏ hàng (nút giỏ ở Trang chủ),
+// Thanh toán (nút Thanh toán ở Giỏ hàng) và Theo dõi đơn (nút Xem đơn sau khi đặt) đã mở từ đúng chỗ
+// nên không còn trong danh sách.
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth_controller.dart';
 
 import 'notifications_screen.dart';
-import 'order_tracking_screen.dart';
 import 'shop_admin_screen.dart';
 import 'welcome_screen.dart';
 
@@ -23,11 +23,6 @@ final List<({String key, String title, WidgetBuilder builder})> devScreens = [
     key: 'welcome',
     title: WelcomeScreen.title,
     builder: (_) => const WelcomeScreen(),
-  ),
-  (
-    key: 'order_tracking',
-    title: OrderTrackingScreen.title,
-    builder: (_) => const OrderTrackingScreen(),
   ),
   (
     key: 'notifications',

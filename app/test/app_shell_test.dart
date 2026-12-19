@@ -71,12 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('dev_screen_list')), findsOneWidget);
 
-      const expected = [
-        'Màn chào',
-        'Theo dõi đơn',
-        'Thông báo',
-        'Quản lý của quán',
-      ];
+      const expected = ['Màn chào', 'Thông báo', 'Quản lý của quán'];
       expect(devScreens.map((s) => s.title), expected);
       for (final s in devScreens) {
         final tile = find.byKey(Key('dev_open_${s.key}'));

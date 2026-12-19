@@ -152,7 +152,8 @@ Map<int, Map<String, Object?>> sampleProducts() => {
 };
 
 /// Máy chủ giả làm đúng các việc đăng nhập theo docs/api.md (việc 1–4), GET /health cần vé,
-/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8), đặt đơn (việc 9) và xem một món (việc 23).
+/// thực đơn (việc 7), tạm tính giỏ kèm mã giảm giá (việc 8), đặt đơn (việc 9), xem và hủy đơn (việc 11, 12),
+/// xem một món (việc 23).
 /// Ghi lại mọi lần gọi để test xem app gửi gì.
 class FakeAuthServer {
   FakeAuthServer({this.validCode = '123456'});
@@ -201,6 +202,9 @@ class FakeAuthServer {
 
   /// Đơn đã tạo theo `request_id` (việc 9): gửi lại cùng mã trả đúng đơn cũ.
   final Map<String, Map<String, Object?>> ordersByRequestId = {};
+
+  /// Đơn theo mã đơn (việc 11, 12). Test đặt sẵn đơn mẫu bằng [sampleOrder].
+  final Map<String, Map<String, Object?>> ordersByCode = {};
 
   /// Đường dẫn trả lỗi 500 (thử trạng thái lỗi). Xóa khỏi tập để "server chạy lại".
   final Set<String> failing = {};
@@ -295,6 +299,13 @@ class FakeAuthServer {
           throw http.ClientException('Connection reset');
         }
         return response;
+      case ('GET', final p) when p.startsWith('/orders/'):
+        final order = ordersByCode[Uri.decodeComponent(p.substring(8))];
+        if (order == null) return _orderNotFound();
+        return _ok(order);
+      case ('POST', final p)
+          when p.startsWith('/orders/') && p.endsWith('/cancel'):
+        return _cancel(Uri.decodeComponent(p.substring(8, p.length - 7)));
       case ('GET', '/menu'):
         return _ok({'categories': menu});
       case ('GET', final p) when p.startsWith('/menu/products/'):
@@ -429,7 +440,36 @@ class FakeAuthServer {
       'created_at': '2026-12-19T08:00:00+07:00',
     };
     ordersByRequestId[requestId] = order;
+    ordersByCode[code] = order;
     return _ok(order, 201);
+  }
+
+  static http.Response _orderNotFound() =>
+      _error(404, 'ORDER_NOT_FOUND', 'Không tìm thấy đơn này.');
+
+  // Việc 12: luật hủy như server (checkCancellable): chỉ đơn "placed"; hủy lại trả đơn đã hủy.
+  http.Response _cancel(String code) {
+    final order = ordersByCode[code];
+    if (order == null) return _orderNotFound();
+    switch (order['status']) {
+      case 'placed':
+        order
+          ..['status'] = 'cancelled'
+          ..['cancel_reason'] = 'customer';
+      case 'preparing' || 'ready':
+        return _error(
+          409,
+          'ORDER_ALREADY_PREPARING',
+          'Quán đã bắt đầu pha, không hủy được nữa.',
+        );
+      case 'picked_up':
+        return _error(
+          409,
+          'ORDER_NOT_CANCELLABLE',
+          'Đơn đã nhận rồi, không hủy được.',
+        );
+    }
+    return _ok(order);
   }
 
   Map<String, String> _issue() {
@@ -469,3 +509,60 @@ class FakeAuthServer {
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
 }
+
+/// Đơn mẫu như việc 11 trả: 2 Cà phê muối (M · Ít đá · Ít đường) + 1 Bánh tiramisu, GIAM20K, tiền mặt.
+Map<String, Object?> sampleOrder({
+  String code = 'CPG-0007',
+  String status = 'placed',
+  String paymentMethod = 'cash',
+  String? paidAt,
+  String? paymentDeadline,
+  String pickupAt = '2026-12-19T08:30:00+07:00',
+  String? cancelReason,
+  int pointsUsed = 0,
+  String? note,
+}) => {
+  'order_code': code,
+  'status': status,
+  'payment_method': paymentMethod,
+  'payment_status': paymentMethod == 'cash'
+      ? 'not_required'
+      : (paidAt == null ? 'unpaid' : 'paid'),
+  'payment_deadline': paymentDeadline,
+  'paid_at': paidAt,
+  'vietqr': paymentMethod == 'vietqr'
+      ? {'amount': 85000 - pointsUsed * 1000, 'transfer_content': code}
+      : null,
+  'pickup_at': pickupAt,
+  'items': [
+    {
+      'product_id': 4,
+      'product_name': 'Cà phê muối',
+      'options': [
+        {'group': 'size', 'name': 'M'},
+        {'group': 'ice', 'name': 'Ít đá'},
+        {'group': 'sugar', 'name': 'Ít đường'},
+      ],
+      'unit_price': 35000,
+      'quantity': 2,
+      'line_total': 70000,
+    },
+    {
+      'product_id': 19,
+      'product_name': 'Bánh tiramisu',
+      'options': <Object>[],
+      'unit_price': 35000,
+      'quantity': 1,
+      'line_total': 35000,
+    },
+  ],
+  'subtotal': 105000,
+  'voucher_code': 'GIAM20K',
+  'voucher_discount': 20000,
+  'points_used': pointsUsed,
+  'points_discount': pointsUsed * 1000,
+  'total': 85000 - pointsUsed * 1000,
+  'note': note,
+  'cancel_reason': cancelReason,
+  'created_at': '2026-12-19T07:55:00+07:00',
+};

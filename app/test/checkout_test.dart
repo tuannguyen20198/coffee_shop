@@ -288,6 +288,24 @@ void main() {
       expect(find.text('Trang chủ giả'), findsOneWidget);
     });
 
+    testWidgets('đặt xong bấm Xem đơn → Theo dõi đơn của đúng đơn đó; '
+        'quay lại thì về Trang chủ', (tester) async {
+      await openCheckout(tester);
+      await confirm(tester);
+      await tester.tap(find.byKey(const Key('view_order_button')));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(AppBar, 'Theo dõi đơn'), findsOneWidget);
+      expect(
+        tester.widget<SelectableText>(find.byKey(const Key('order_code'))).data,
+        'CPG-0007',
+      );
+      expect(server.to('/orders/CPG-0007').single.method, 'GET');
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Trang chủ giả'), findsOneWidget);
+    });
+
     testWidgets(
       'bấm Xác nhận liên tục: nút khóa trong lúc chờ, chỉ ra một đơn',
       (tester) async {

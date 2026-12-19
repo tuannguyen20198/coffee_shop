@@ -4,7 +4,7 @@
 //   cách trả tiền mặt / VietQR; ghi chú tối đa 200 ký tự. Nhập sai thì báo ngay dưới ô.
 // - Tạm tính, giảm giá, tổng tiền lấy từ server (việc 8). App không gửi giá hay tổng tiền.
 // - "Xác nhận": khóa nút trong lúc chờ; bấm lại (kể cả sau khi mất mạng) gửi cùng `request_id` → chỉ một đơn.
-// - Lỗi: giữ nguyên chữ đã nhập và giỏ. Thành công: xóa giỏ, hiện mã đơn (màn Theo dõi đơn làm ở bài sau).
+// - Lỗi: giữ nguyên chữ đã nhập và giỏ. Thành công: xóa giỏ, hiện mã đơn; "Xem đơn" → Theo dõi đơn.
 // - Chưa có: dùng điểm (việc 13 chưa có ở server), mã VietQR dạng hình (cần thêm gói).
 import 'dart:async';
 
@@ -15,6 +15,7 @@ import '../cart.dart';
 import '../models.dart';
 import '../order.dart';
 import '../widgets.dart';
+import 'order_tracking_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({
@@ -209,6 +210,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _backHome() => Navigator.of(context).popUntil((route) => route.isFirst);
 
+  // Về Trang chủ rồi mở Theo dõi đơn: bấm quay lại ở Theo dõi đơn thì về Trang chủ, không về giỏ đã xóa.
+  void _viewOrder(String orderCode) {
+    final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              OrderTrackingScreen(api: widget.api, orderCode: orderCode),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final placed = _placed;
@@ -225,10 +239,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           bottomNavigationBar: SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: PrimaryButton(
-                key: const Key('back_home_button'),
-                label: 'Về Trang chủ',
-                onPressed: _backHome,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PrimaryButton(
+                    key: const Key('view_order_button'),
+                    label: 'Xem đơn',
+                    onPressed: () => _viewOrder(placed.orderCode),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const Key('back_home_button'),
+                    onPressed: _backHome,
+                    child: const Text('Về Trang chủ'),
+                  ),
+                ],
               ),
             ),
           ),
