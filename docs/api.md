@@ -55,7 +55,7 @@ Lỗi:
 
 Mất mạng do app tự xử lý (báo mất mạng, giữ nguyên chữ đã nhập, cho bấm lại), không có trong bảng.
 
-## Danh sách 23 việc
+## Danh sách 24 việc
 
 Vai trò: **khách** (`customer`), **nhân viên** (`staff`), **chủ quán** (`owner`). Chủ quán làm được mọi việc của nhân viên.
 
@@ -84,6 +84,7 @@ Vai trò: **khách** (`customer`), **nhân viên** (`staff`), **chủ quán** (`
 | 21 | Thông tin quán | Ai cũng được, **không cần đăng nhập** | `GET /api/v1/shop` | — | `name`, `address`, `open_time` (`"06:30"`), `close_time` (`"21:00"`), `time_zone` (`"Asia/Ho_Chi_Minh"`) | — |
 | 22 | Đánh dấu đang pha / xong (UC15) | Nhân viên, chủ quán | `POST /api/v1/orders/{order_code}/status` | `status` (`preparing` / `ready`) | đơn sau khi đổi (gửi lại đúng trạng thái đang có vẫn trả 200) | 404 `ORDER_NOT_FOUND` · 409 `STATUS_TRANSITION_INVALID` · 409 `PAYMENT_PENDING` |
 | 23 | Xem một món (UC04) | Ai cũng được, **không cần đăng nhập** | `GET /api/v1/menu/products/{id}` | — | `id`, `category {id, name}`, `name`, `description`, `image_url`, `price` (giá size M), `is_available`, `options {size[], ice[], sugar[]}` như việc 7. **Món tạm ẩn vẫn trả**, kèm `is_available: false` | 404 `PRODUCT_NOT_FOUND` |
+| 24 | Đơn của quán chưa giao (UC10, UC15) | Nhân viên, chủ quán | `GET /api/v1/staff/orders` | — | mọi đơn `placed` / `preparing` / `ready`, giờ lấy sớm nhất trước: `order_code`, `status`, `payment_method`, `payment_status`, `pickup_at`, `items[]` (`product_name`, `options[]`, `quantity`), `note`, `created_at` | 400 `VALIDATION_FAILED` (gửi ô lọc) |
 
 Dấu `?` là ô không bắt buộc. Ngoài các lỗi riêng, việc nào cũng có thể gặp các [lỗi chung](#lỗi-việc-nào-cũng-có-thể-gặp).
 
@@ -435,6 +436,7 @@ Ba vai trò: khách (`customer`), nhân viên (`staff`), chủ quán (`owner`). 
 | 15–19 | Quản lý thực đơn, voucher, báo cáo | 401 | 403 | 403 | ✅ |
 | 22 | Đánh dấu đang pha / xong | 401 | 403 | ✅ | ✅ |
 | 23 | Xem một món | ✅ | ✅ | ✅ | ✅ |
+| 24 | Đơn của quán chưa giao | 401 | 403 | ✅ | ✅ |
 
 - Thứ tự kiểm: chưa đăng nhập → 401; sai vai trò → 403; đúng vai trò nhưng đơn không phải của mình → 404.
 - Khách đổi mã đơn sang đơn người khác nhận **404** `ORDER_NOT_FOUND` "Không tìm thấy đơn này." như đơn không có,
@@ -477,7 +479,7 @@ Thêm ngày 19/12/2026 (người dùng duyệt) cho màn Chi tiết món (UC04).
 ## Báo tin trực tiếp
 
 Thêm ngày 20/12/2026 (người dùng yêu cầu) cho màn Theo dõi đơn: khách không phải bấm Tải lại, quán đổi trạng thái là app biết ngay.
-Dùng WebSocket (gói `ws` ở server). Đây là kênh, không phải một việc trong "Danh sách 23 việc".
+Dùng WebSocket (gói `ws` ở server). Đây là kênh, không phải một việc trong "Danh sách 24 việc".
 
 ### Địa chỉ kênh
 
@@ -548,3 +550,40 @@ Khi nào có tin:
 - Đơn VietQR tự hủy khi quá hạn (UC14) chưa có trong server, nên chưa có tin cho trường hợp đó.
 - Mã: kênh ở `api/src/routes/liveRoutes.js`, giữ kết nối và gửi tin ở `api/src/services/liveHub.js`, gửi tin sau khi đổi trạng thái
   ở `api/src/services/orderLifecycleService.js`. Test: `api/tests/liveUpdates.test.js` (Lan nhận tin đơn của Lan, Bảo không nhận; cần `DATABASE_URL`).
+
+## Đơn của quán (việc 24) — `GET /api/v1/staff/orders`
+
+Thêm ngày 20/12/2026 (người dùng duyệt) cho màn "Đơn của quán" của nhân viên (`docs/wireframe/don-cua-quan.html`).
+Trước đó nhân viên chỉ mở được từng đơn bằng mã (việc 11).
+
+- **Ai gọi được:** nhân viên, chủ quán. Khách: 403 `FORBIDDEN`. Chưa đăng nhập: 401.
+- **Đơn nào:** mọi đơn đang `placed` / `preparing` / `ready` của mọi khách, kể cả đơn hẹn lấy ngày khác [ĐOÁN — chủ quán chưa chốt
+  có tách theo ngày không]. Đơn `picked_up` / `cancelled` không có.
+- **Thứ tự:** giờ lấy (`pickup_at`) sớm nhất trước; cùng giờ lấy thì đơn đặt trước đứng trước.
+- Trả đủ một lần, chưa chia trang, không nhận ô lọc nào: gửi ô lạ (ví dụ `?status=ready`) → 400 `VALIDATION_FAILED`.
+- Không có tiền (nhân viên chỉ cần món và trạng thái); cần thì xem việc 11.
+- Nút chuyển trạng thái ở app dùng việc đã có: `placed` → `preparing` → `ready` ở việc 22, `ready` → `picked_up` ở việc 14.
+  Đơn VietQR `payment_status: unpaid` thì hai việc này trả 409 `PAYMENT_PENDING`, nên app khóa nút.
+
+```json
+{
+  "data": [
+    {
+      "order_code": "CPG-0007",
+      "status": "placed",
+      "payment_method": "cash",
+      "payment_status": "not_required",
+      "pickup_at": "2026-12-21T08:00:00+07:00",
+      "items": [
+        { "product_name": "Cà phê muối", "options": [{ "group": "size", "name": "M" }, { "group": "ice", "name": "Ít đá" }, { "group": "sugar", "name": "Ít đường" }], "quantity": 2 },
+        { "product_name": "Bánh tiramisu", "options": [], "quantity": 1 }
+      ],
+      "note": null,
+      "created_at": "2026-12-20T19:02:11+07:00"
+    }
+  ]
+}
+```
+
+- Mã: `api/src/routes/orderRoutes.js`, `listShopOrders` ở `api/src/services/orderLifecycleService.js`, `listOpenForShop` ở
+  `api/src/repositories/orderRepository.js`. Test: `api/tests/shopOrders.test.js`.

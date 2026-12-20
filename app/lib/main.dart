@@ -1,5 +1,6 @@
 // Điểm vào app CàPhê Go: theme sáng / tối theo máy.
-// Chưa đăng nhập → màn Đăng nhập; đã đăng nhập → khung 4 tab (Trang chủ, Lịch sử, Điểm, Hồ sơ).
+// Chưa đăng nhập → màn Đăng nhập; đã đăng nhập → khung 4 tab (Trang chủ, Lịch sử, Điểm, Hồ sơ),
+// nhân viên / chủ quán có thêm tab thứ 5 "Đơn của quán".
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,9 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/points_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/shop_orders_screen.dart';
 import 'session.dart';
+import 'shop_orders.dart';
 import 'theme.dart';
 
 void main() => runApp(const CaPheGoApp());
@@ -100,6 +103,7 @@ class _CaPheGoAppState extends State<CaPheGoApp> {
 }
 
 /// Khung 4 tab: Trang chủ, Lịch sử, Điểm, Hồ sơ. Đổi tab vẫn giữ nguyên trạng thái từng tab.
+/// Nhân viên, chủ quán có thêm tab "Đơn của quán" (khách không thấy; server vẫn tự kiểm quyền).
 class MainShell extends StatefulWidget {
   const MainShell({super.key, required this.auth});
 
@@ -123,6 +127,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final showShop = canSeeShopOrders(widget.auth.user?.role);
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -136,36 +141,45 @@ class _MainShellState extends State<MainShell> {
           ),
           const PointsScreen(),
           ProfileScreen(auth: widget.auth),
+          if (showShop)
+            ShopOrdersScreen(api: widget.auth.api, active: _index == 4),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             key: Key('tab_home'),
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
             label: HomeScreen.title,
           ),
-          NavigationDestination(
+          const NavigationDestination(
             key: Key('tab_history'),
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
             label: HistoryScreen.title,
           ),
-          NavigationDestination(
+          const NavigationDestination(
             key: Key('tab_points'),
             icon: Icon(Icons.stars_outlined),
             selectedIcon: Icon(Icons.stars),
             label: PointsScreen.title,
           ),
-          NavigationDestination(
+          const NavigationDestination(
             key: Key('tab_profile'),
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: ProfileScreen.title,
           ),
+          if (showShop)
+            const NavigationDestination(
+              key: Key('tab_shop_orders'),
+              icon: Icon(Icons.storefront_outlined),
+              selectedIcon: Icon(Icons.storefront),
+              label: 'Đơn quán',
+            ),
         ],
       ),
     );

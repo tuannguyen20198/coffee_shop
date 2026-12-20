@@ -6,12 +6,12 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - **CàPhê Go**: app đặt trước cà phê — khách xem thực đơn, chọn số lượng, đặt trước rồi đến lấy.
 - `app/`: app Flutter (đăng nhập bằng mã email, 4 tab, Trang chủ lưới món, Chi tiết món; các màn khác tạm chỉ hiện tên).
-- `api/`: máy chủ Node + Express cho app: health, đăng nhập (việc 1–6), thực đơn và đơn hàng (việc 7–12, 14, 22, 23 trong `docs/api.md`).
+- `api/`: máy chủ Node + Express cho app: health, đăng nhập (việc 1–6), thực đơn và đơn hàng (việc 7–12, 14, 22–24 trong `docs/api.md`).
 - `docs/`: đặc tả (`dac-ta/`), quyết định kỹ thuật (`adr/`), bàn giao (`ban-giao/`).
 - Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
 - Sơ đồ dữ liệu (12 bảng, dữ liệu nằm ở điện thoại hay server): [docs/erd.md](docs/erd.md).
-- Danh sách API (23 việc, khuôn trả lời, mã lỗi): [docs/api.md](docs/api.md).
+- Danh sách API (24 việc, khuôn trả lời, mã lỗi): [docs/api.md](docs/api.md).
 - Câu SELECT hỏi dữ liệu (doanh thu, món bán chạy, đơn chờ, khách chưa đặt): [docs/du-lieu/cau-hoi.sql](docs/du-lieu/cau-hoi.sql).
 - Tạo đơn mẫu trong một giao dịch (thử ROLLBACK / lỗi giữa chừng / COMMIT): [docs/du-lieu/tao-don.sql](docs/du-lieu/tao-don.sql).
 - Người dùng cuối, quy mô, ngày ra mắt: cần tôi bổ sung.

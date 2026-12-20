@@ -21,11 +21,12 @@ Session sampleSession({
   String refresh = 'refresh-1',
   DateTime? expiresAt,
   String email = 'lan@example.com',
+  String role = 'customer',
 }) => Session(
   accessToken: access,
   accessExpiresAt: expiresAt ?? DateTime.now().add(const Duration(minutes: 15)),
   refreshToken: refresh,
-  user: SessionUser(id: 7, email: email, role: 'customer'),
+  user: SessionUser(id: 7, email: email, role: role),
 );
 
 /// Màn rộng 360 px (điện thoại nhỏ).

@@ -539,6 +539,54 @@ paths:
               example: {"error": {"code": "STATUS_TRANSITION_INVALID", "message": "Đơn đang \"xong\", không chuyển sang \"đang pha\" được.", "details": {"from": "ready", "to": "preparing"}}}
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /staff/orders:
+    get:
+      tags: [Đơn hàng]
+      summary: Đơn của quán chưa giao (việc 24) — nhân viên, chủ quán
+      description: |
+        Mọi đơn đang `placed` / `preparing` / `ready` (của mọi khách, mọi ngày), giờ lấy sớm nhất trước, trả đủ một lần.
+        Không nhận ô lọc nào: gửi ô lạ → `VALIDATION_FAILED`.
+      operationId: listShopOrders
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Danh sách đơn chưa giao
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        order_code: { type: string, example: CPG-0007 }
+                        status: { type: string, enum: [placed, preparing, ready] }
+                        payment_method: { type: string, enum: [cash, vietqr] }
+                        payment_status: { type: string, enum: [not_required, unpaid, paid] }
+                        pickup_at: { type: string, format: date-time }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              product_name: { type: string, example: Cà phê muối }
+                              options:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    group: { type: string, example: size }
+                                    name: { type: string, example: M }
+                              quantity: { type: integer, example: 2 }
+                        note: { type: string, nullable: true }
+                        created_at: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /orders/{order_code}/live:
     parameters:
       - $ref: '#/components/parameters/OrderCode'

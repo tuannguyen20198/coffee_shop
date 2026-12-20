@@ -162,4 +162,4 @@ async function createOrder(userId, input, now = new Date()) {
   }
 }
 
-module.exports = { quote, createOrder, formatOrder };
+module.exports = { quote, createOrder, formatOrder, paymentStatus, publicOptions };

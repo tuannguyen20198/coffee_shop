@@ -1,10 +1,11 @@
-// Việc 8–12, 14, 22 về đơn. Ở đây chỉ nhận và kiểm; tính toán ở services/.
+// Việc 8–12, 14, 22, 24 về đơn. Ở đây chỉ nhận và kiểm; tính toán ở services/.
 const express = require('express');
 const { requireUser, customerOnly, staffOnly } = require('./identity');
 const {
   parseQuoteInput, parseOrderInput, isOrderCode, parseEmptyBody, parseStatusInput,
 } = require('./orderValidation');
 const { parseOrderListQuery } = require('./listQuery');
+const { AppError } = require('../errors');
 const orderService = require('../services/orderService');
 const lifecycle = require('../services/orderLifecycleService');
 
@@ -34,6 +35,17 @@ router.get('/orders', ...customerOnly, async (req, res) => {
   const filter = parseOrderListQuery(req.query);
   const { orders, meta } = await lifecycle.listOrders(req.user.id, filter);
   res.json({ data: orders, meta });
+});
+
+// GET /api/v1/staff/orders — đơn quán chưa giao (việc 24), nhân viên và chủ quán. Không nhận ô lọc nào.
+router.get('/staff/orders', ...staffOnly, async (req, res) => {
+  const unknown = Object.keys(req.query);
+  if (unknown.length) {
+    throw new AppError(400, 'VALIDATION_FAILED', 'Danh sách đơn của quán chưa lọc hay sắp xếp được.', {
+      fields: Object.fromEntries(unknown.map((k) => [k, `Không nhận ô "${k}".`])),
+    });
+  }
+  res.json({ data: await lifecycle.listShopOrders() });
 });
 
 // GET /api/v1/orders/{order_code}

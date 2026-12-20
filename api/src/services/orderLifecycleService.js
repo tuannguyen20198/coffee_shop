@@ -5,7 +5,7 @@ const db = require('../repositories/db');
 const orderRepository = require('../repositories/orderRepository');
 const pointRepository = require('../repositories/pointRepository');
 const userRepository = require('../repositories/userRepository');
-const { formatOrder } = require('./orderService');
+const { formatOrder, paymentStatus, publicOptions } = require('./orderService');
 const { toVnIso } = require('./time');
 const liveHub = require('./liveHub');
 
@@ -76,6 +76,21 @@ function formatListItem(o) {
   };
 }
 
+// Việc 24: đơn của quán chưa giao (nhân viên, chủ quán — kiểm ở routes). Trả đủ một lần, chưa chia trang.
+async function listShopOrders() {
+  const rows = await orderRepository.listOpenForShop();
+  return rows.map((o) => ({
+    order_code: o.order_code,
+    status: o.status,
+    payment_method: o.payment_method,
+    payment_status: paymentStatus(o),
+    pickup_at: toVnIso(o.pickup_at),
+    items: o.items.map((i) => ({ product_name: i.product_name, options: publicOptions(i.options), quantity: i.quantity })),
+    note: o.note,
+    created_at: toVnIso(o.created_at),
+  }));
+}
+
 // Việc 11.
 async function getOrder(user, orderCode) {
   const order = await orderRepository.findByCode(orderCode);
@@ -142,5 +157,5 @@ function publishIfChanged({ order, changed }) {
 }
 
 module.exports = {
-  listOrders, pageMeta, getOrder, cancelOrder, pickupOrder, changeStatus, checkTransition, checkCancellable, orderNotFound,
+  listOrders, listShopOrders, pageMeta, getOrder, cancelOrder, pickupOrder, changeStatus, checkTransition, checkCancellable, orderNotFound,
 };

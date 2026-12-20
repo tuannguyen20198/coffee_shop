@@ -104,6 +104,22 @@ async function countByUser(userId, { statuses = null } = {}) {
   return rows[0].total;
 }
 
+// Việc 24: mọi đơn quán chưa giao xong (đã đặt / đang pha / xong), giờ lấy sớm nhất trước, kèm món của từng đơn.
+// Xếp thêm theo id để hai đơn cùng giờ lấy luôn đứng cùng thứ tự.
+async function listOpenForShop() {
+  const { rows } = await db.query(
+    `SELECT o.order_code, o.status, o.payment_method, o.paid_at, o.pickup_at, o.note, o.created_at,
+            (SELECT coalesce(json_agg(json_build_object('product_name', i.product_name, 'options', i.options,
+                                                        'quantity', i.quantity) ORDER BY i.id), '[]'::json)
+               FROM order_items i WHERE i.order_id = o.id) AS items
+       FROM orders o
+      WHERE o.status = ANY($1::text[])
+      ORDER BY o.pickup_at, o.id`,
+    [['placed', 'preparing', 'ready']],
+  );
+  return rows;
+}
+
 async function markCancelled(client, orderId, reason) {
   await client.query(
     `UPDATE orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = $2, updated_at = now()
@@ -126,6 +142,6 @@ async function setStatus(client, orderId, status) {
 }
 
 module.exports = {
-  nextOrderCode, insertOrder, insertItems, findById, findByRequestId, findByCode, listByUser, countByUser,
+  nextOrderCode, insertOrder, insertItems, findById, findByRequestId, findByCode, listByUser, countByUser, listOpenForShop,
   markCancelled, markPickedUp, setStatus,
 };
