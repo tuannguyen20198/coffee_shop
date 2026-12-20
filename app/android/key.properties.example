@@ -1,0 +1,7 @@
+# Mẫu thông tin ký bản phát hành Android. Chép thành key.properties (cùng thư mục) rồi tự điền.
+# key.properties và file khóa (.jks / .keystore) đã chặn Git; không gửi chúng cho ai.
+# storeFile: đường dẫn tới file khóa, tính từ app/android/app/ (vd ../upload-keystore.jks hoặc đường dẫn tuyệt đối ngoài repo).
+storePassword=
+keyPassword=
+keyAlias=
+storeFile=

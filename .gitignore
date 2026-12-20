@@ -6,8 +6,11 @@ api/.env
 # Hộp thư giả khi phát triển (thư chứa mã đăng nhập)
 api/.dev-mailbox/
 .env
-*.jks
+# Khóa ký bản phát hành Android (tạo bằng keytool, KHÔNG đưa lên Git). Mẫu: app/android/key.properties.example
+app/android/key.properties
 key.properties
+*.jks
+*.keystore
 
 # File sinh tự động khi build
 build/
