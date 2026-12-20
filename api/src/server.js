@@ -1,6 +1,10 @@
 // Máy chủ API của CàPhê Go (Node + Express).
 // Chia ba phần: routes/ (nhận và kiểm), services/ (tính toán), repositories/ (đọc ghi dữ liệu).
 
+// Chạy thật thì kiểm biến môi trường trước mọi thứ khác: thiếu biến bắt buộc là dừng ngay với câu báo rõ,
+// không đợi tới lúc khách đăng nhập mới lỗi (src/env.js). Test nạp file này thì bỏ qua bước kiểm.
+if (require.main === module) require('./env').assertEnv();
+
 const path = require('node:path');
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
 import 'auth_controller.dart';
 import 'cart.dart';
+import 'config.dart';
 import 'live_socket.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
@@ -18,7 +19,45 @@ import 'session.dart';
 import 'shop_orders.dart';
 import 'theme.dart';
 
-void main() => runApp(const CaPheGoApp());
+void main() {
+  // Địa chỉ API đặt lúc build (--dart-define-from-file=env/….json, xem config.dart).
+  // Thiếu hoặc sai thì hiện câu báo rõ, không mở app rồi lỗi mạng khó hiểu.
+  final problem = apiBaseUrlProblem(apiBaseUrl);
+  runApp(
+    problem == null ? const CaPheGoApp() : ConfigErrorApp(message: problem),
+  );
+}
+
+/// Màn báo bản build thiếu cấu hình (vd build bằng env/prod.json còn để trống).
+class ConfigErrorApp extends StatelessWidget {
+  const ConfigErrorApp({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'CàPhê Go',
+      debugShowCheckedModeBanner: false,
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
+      home: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                message,
+                key: const Key('config_error'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class CaPheGoApp extends StatefulWidget {
   const CaPheGoApp({

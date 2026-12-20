@@ -67,7 +67,9 @@ test('kết nối treo quá hạn: thoát luôn mã 1', async () => {
 test('chạy thật `node src/server.js` rồi gửi SIGTERM (như docker stop): dừng ngay, mã 0', async () => {
   const port = 40000 + Math.floor(Math.random() * 20000);
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'server.js')], {
-    env: { PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', AUTH_SECRET: 'khoa-chi-de-thu-dung-server-0123456789' },
+    env: { PATH: process.env.PATH, PORT: String(port), HOST: '127.0.0.1', AUTH_SECRET: 'khoa-chi-de-thu-dung-server-0123456789',
+      // Server kiểm DATABASE_URL lúc khởi động; bài này không gọi database nên địa chỉ giả là đủ.
+      DATABASE_URL: 'postgres://khong-dung:khong-dung@127.0.0.1:1/khong-dung' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';

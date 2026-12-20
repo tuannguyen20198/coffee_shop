@@ -40,7 +40,7 @@ app/
   lib/
     main.dart          # CaPheGoApp (theme sáng/tối theo máy): chưa đăng nhập → LoginScreen, đã đăng nhập → MainShell 4 tab
     theme.dart         # brandColor #C2410C, AppFontSizes, AppColors, buildAppTheme(Brightness) — màu và cỡ chữ chỉ ở đây
-    config.dart        # apiBaseUrl (mặc định http://localhost:3000/api/v1 cho máy ảo iOS), apiTimeout
+    config.dart        # apiBaseUrl đọc API_BASE_URL lúc build (--dart-define-from-file=env/dev.json | prod.json; không truyền: localhost, chỉ bản chạy thử), apiBaseUrlProblem, apiTimeout
     session.dart       # Session (vé ngắn, vé dài, người dùng) + SecureSessionStore (Keychain/Keystore, gói flutter_secure_storage)
     api_client.dart    # ApiClient: mọi lần gọi server đi qua đây — kèm Bearer, tự đổi vé (một lần một lúc), ApiException tiếng Việt; getWithMeta / sendFull trả cả `meta` (chia trang)
     auth_controller.dart # AuthController (ChangeNotifier): mở app đọc phiên, xin mã, nhập mã, đăng xuất, xóa tài khoản (việc 6), phiên hết → về Đăng nhập
@@ -64,6 +64,7 @@ app/
       # order_tracking_screen.dart: việc 11 (trạng thái, món, tiền, đếm ngược VietQR, lý do hủy), tự cập nhật qua kênh WebSocket (tin đổi trạng thái → tải lại việc 11) + Tải lại bằng tay, Hủy đơn việc 12 khi chưa pha.
       # shop_orders_screen.dart: tab thứ 5 "Đơn quán" chỉ cho nhân viên / chủ quán; danh sách việc 24, nút Bắt đầu pha → Xong → Đã giao, đơn VietQR chưa trả khóa nút.
       # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất + Xóa tài khoản (chỉ khách); tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
+  env/                 # dev.json (máy ảo Android 10.0.2.2), prod.json (trống, điền ở bài 7.4) — chỉ địa chỉ công khai, KHÔNG để bí mật
   test/                # format, theme, widgets, app_shell, api_client, login, menu, cart, checkout, order_tracking, history, delete_account; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4, 6–12, 23; sampleOrder, orderItem)
   docs/PROGRESS.md       # Tiến độ, kế hoạch, nhật ký — CẬP NHẬT SAU MỖI BƯỚC
   docs/NHAT_KY_*.md      # Nhật ký chi tiết từng phiên (lý do, cách kiểm tra, việc còn ngỏ)
@@ -79,7 +80,7 @@ flutter test
 flutter emulators                                   # liệt kê máy ảo
 flutter emulators --launch Medium_Phone_API_37.0    # bật máy ảo Android
 flutter emulators --launch apple_ios_simulator      # bật máy ảo iOS
-flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1   # Android (máy ảo) — phải thêm cờ
+flutter run -d emulator-5554 --dart-define-from-file=env/dev.json   # Android (máy ảo) — phải thêm file env
 flutter run -d "iPhone 17 Pro"                     # máy ảo iOS — địa chỉ mặc định, không cần cờ
 cd ../api && npm run dev                            # bật server (cổng 3000)
 npm test                                            # test server

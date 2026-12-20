@@ -27,7 +27,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 ## 3. Lệnh hay dùng
 
 - App (chạy trong `app/`): `flutter analyze` · `flutter test` · `dart format lib test`.
-- Chạy app: `flutter run -d "iPhone 17 Pro"` (mặc định localhost); Android thêm `--dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1`.
+- Chạy app: `flutter run -d "iPhone 17 Pro"` (không truyền file thì dùng localhost, chỉ bản chạy thử); Android thêm `--dart-define-from-file=env/dev.json`. Bản thật build với `env/prod.json` (điền ở bài 7.4; còn trống thì app hiện câu báo thiếu cấu hình). `app/env/` chỉ chứa địa chỉ công khai, không để bí mật.
 - Server (chạy trong `api/`): `npm run dev` (cổng 3000, nghe 0.0.0.0, tự nạp `.env` nếu có) · `npm test` (test cần database chỉ chạy khi có `DATABASE_URL`; nên trỏ vào database thử, test có ghi đơn).
 - Thử server: `curl http://localhost:3000/api/v1/health` → `{"data":{"status":"ok"}}`.
 - Database (chạy ở gốc, cần `.env` chép từ `.env.example`): `docker compose up -d --wait` · `docker compose ps` · `docker compose down`. **Không** dùng `down -v` (xóa mất dữ liệu).
@@ -52,7 +52,8 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 - Trả lỗi: `{"error":{"code":"VOUCHER_EXPIRED","message":"<câu tiếng Việt>","details":{…}}}`; `code` tiếng Anh cố định, `message` tiếng Việt hiện thẳng cho người dùng. Mã HTTP và mã lỗi từng việc: [docs/api.md](docs/api.md).
 - Tiền gửi/trả là số nguyên đồng; app không gửi giá. Giờ theo ISO 8601 có múi giờ. Danh sách trả đầy đủ, chưa chia trang.
 - Xác thực: mã 6 số qua email cho cả 3 vai trò; `Authorization: Bearer <access_token>` (15 phút) + `refresh_token` (30 ngày, đổi vé mới mỗi lần). Thực đơn và thông tin quán xem không cần đăng nhập. Chi tiết: [docs/adr/0003-dang-nhap.md](docs/adr/0003-dang-nhap.md).
-- Địa chỉ app gọi tới đặt trong `app/lib/config.dart` (`apiBaseUrl`, chờ tối đa 5 giây).
+- Địa chỉ app gọi tới: biến `API_BASE_URL` lúc build, lấy từ `app/env/dev.json` / `prod.json` (`app/lib/config.dart`, chờ tối đa 5 giây).
+- Biến môi trường của server: danh sách và chú thích ở `api/.env.example`; thiếu biến bắt buộc thì server dừng ngay lúc khởi động và báo tên biến (`api/src/env.js`).
 
 ## 6. Nhật ký làm việc
 
