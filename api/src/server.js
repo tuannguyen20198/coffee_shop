@@ -1,5 +1,6 @@
 // Máy chủ API của CàPhê Go (Node + Express).
 // Chia ba phần: routes/ (nhận và kiểm), services/ (tính toán), repositories/ (đọc ghi dữ liệu).
+
 const path = require('node:path');
 const express = require('express');
 const swaggerUi = require('swagger-ui-express');
@@ -9,6 +10,8 @@ const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const authRoutes = require('./routes/authRoutes');
 const liveRoutes = require('./routes/liveRoutes');
+const db = require('./repositories/db');
+const { createShutdown } = require('./shutdown');
 
 const app = express();
 const api = express.Router();
@@ -67,7 +70,12 @@ if (require.main === module) {
     console.log(`CàPhê Go API đang chạy: http://localhost:${config.port}/api/v1/health (nghe ở ${config.host})`);
   });
   // Kênh WebSocket báo tin đơn: ws://localhost:3000/api/v1/orders/{order_code}/live
-  liveRoutes.attachLive(server);
+  const wss = liveRoutes.attachLive(server);
+
+  // docker stop / máy chủ triển khai gửi SIGTERM; Ctrl+C gửi SIGINT. Dừng gọn thay vì bị giết ngang (src/shutdown.js).
+  const shutdown = createShutdown({ server, wss, closeDb: db.close });
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 module.exports = app;

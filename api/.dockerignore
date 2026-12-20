@@ -1,0 +1,23 @@
+# Những thứ không gửi vào Docker khi dựng image (docker build trong thư mục api/).
+
+# Thư viện cài trên máy: image tự cài lại bằng npm ci (máy Mac và Linux trong container có thể khác nhau).
+node_modules
+
+# Test và kết quả đo độ phủ: không cần khi chạy.
+tests
+coverage
+
+# Bí mật: không bao giờ đưa vào image. Biến môi trường truyền lúc chạy.
+.env
+.env.*
+!.env.example
+firebase-key.json
+
+# Hộp thư giả khi phát triển (chứa mã đăng nhập).
+.dev-mailbox
+
+# Linh tinh
+npm-debug.log*
+.DS_Store
+Dockerfile
+.dockerignore
