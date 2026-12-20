@@ -473,3 +473,78 @@ Thêm ngày 19/12/2026 (người dùng duyệt) cho màn Chi tiết món (UC04).
   }
 }
 ```
+
+## Báo tin trực tiếp
+
+Thêm ngày 20/12/2026 (người dùng yêu cầu) cho màn Theo dõi đơn: khách không phải bấm Tải lại, quán đổi trạng thái là app biết ngay.
+Dùng WebSocket (gói `ws` ở server). Đây là kênh, không phải một việc trong "Danh sách 23 việc".
+
+### Địa chỉ kênh
+
+```
+ws://<máy chủ>/api/v1/orders/{order_code}/live
+```
+
+- Chạy thử trên máy: `ws://localhost:3000/api/v1/orders/CPG-0006/live`; máy ảo Android: `ws://10.0.2.2:3000/api/v1/orders/CPG-0006/live`.
+  Khi server chạy https thì dùng `wss://`.
+- Mỗi kênh là **một đơn**. Theo dõi đơn nào thì nối kênh của đơn đó.
+- Ai nối được: chỉ **khách chủ đơn**. Nhân viên, chủ quán không có kênh này.
+- Gọi địa chỉ này bằng HTTP thường (không xin nâng lên WebSocket, ví dụ bấm Try it out ở `/docs`): **426** `UPGRADE_REQUIRED`,
+  "Địa chỉ này là kênh WebSocket, cần nối bằng app."
+
+### Cách gửi vé
+
+- Gửi **vé ngắn** (`access_token`, như các việc khác) trong header của lần bắt tay WebSocket:
+  `Authorization: Bearer <access_token>`. Không gửi vé trên địa chỉ (`?token=`) vì địa chỉ hay bị ghi vào log.
+- Flutter (`dart:io`): `WebSocket.connect(url, headers: {'Authorization': 'Bearer $accessToken'})`.
+- Server kiểm vé **ngay lúc nối**, theo cùng thứ tự các việc khác. Sai thì từ chối luôn ở bước bắt tay
+  (không mở kênh), trả HTTP thường với khuôn lỗi chung `{"error": {…}}`:
+
+| Trường hợp | HTTP | `code` |
+|---|---|---|
+| Thiếu vé, vé sai, vé hết hạn, tài khoản đã xóa | 401 | `UNAUTHENTICATED` |
+| Vé của nhân viên / chủ quán | 403 | `FORBIDDEN` |
+| Đơn không có, mã sai dạng, hoặc đơn của người khác | 404 | `ORDER_NOT_FOUND` |
+| Địa chỉ WebSocket khác địa chỉ trên | 404 | `NOT_FOUND` |
+
+- Gặp 401: app đổi vé (việc 3) rồi nối lại.
+- **Vé hết hạn khi đang nối**: đúng lúc vé ngắn hết hạn (15 phút sau khi ký), server đóng kênh với mã đóng **4401**.
+  App đổi vé rồi nối lại; lần nối lại nhận ngay trạng thái hiện tại nên không sót tin.
+
+### Các tin gửi xuống
+
+Chỉ server gửi xuống; app không cần gửi gì lên (tin gửi lên bị bỏ qua). Mỗi tin là một chuỗi JSON, chỉ có một loại:
+
+```json
+{ "type": "order_status", "data": { "order_code": "CPG-0006", "status": "preparing" } }
+```
+
+| Ô | Ý nghĩa |
+|---|---|
+| `type` | Luôn là `order_status`. Gặp `type` khác thì app bỏ qua (để sau này thêm loại tin mới không làm hỏng app cũ). |
+| `data.order_code` | Mã đơn của kênh. |
+| `data.status` | Trạng thái đơn: `placed` · `preparing` · `ready` · `picked_up` · `cancelled` (như mục "Trạng thái đơn và trạng thái trả tiền"). |
+
+Tin chỉ có mã đơn và trạng thái; muốn biết thêm (lý do hủy, giờ nhận…) thì app gọi việc 11.
+
+Khi nào có tin:
+
+- **Ngay khi nối** (cả lần đầu và mỗi lần nối lại sau khi mất mạng): một tin với trạng thái **hiện tại** của đơn.
+  Đơn đã đổi trong lúc mất kết nối thì app thấy trạng thái mới nhất, không nhận lại từng bước đã qua.
+- **Mỗi lần trạng thái đơn đổi**, sau khi server đã ghi xong: nhân viên bấm đang pha / xong (việc 22), giao ở quầy (việc 14),
+  và cả khi chính khách hủy đơn (việc 12, để máy khác của khách cũng biết).
+  Bấm lại đúng trạng thái đang có (không đổi gì) thì không có tin.
+- Chỉ chủ đơn nhận: tin gửi theo kênh của đơn, và chỉ chủ đơn nối được vào kênh đó.
+
+### Giữ kết nối
+
+- Server gửi ping mỗi 30 giây; không nhận pong trước lần ping sau thì đóng kết nối đó (điện thoại mất mạng không kịp báo).
+- App nên tự nối lại khi kênh đóng (trừ khi đơn đã `picked_up` / `cancelled`), chờ tăng dần (1 giây, 2, 4… tối đa 30 giây).
+
+### Giới hạn hiện tại
+
+- Server giữ danh sách kết nối trong bộ nhớ của **một** tiến trình. Chạy nhiều tiến trình server (nhiều máy) thì tin đổi trạng thái
+  ở máy này không tới khách nối vào máy kia — khi đó cần kênh chung giữa các máy (chưa cần).
+- Đơn VietQR tự hủy khi quá hạn (UC14) chưa có trong server, nên chưa có tin cho trường hợp đó.
+- Mã: kênh ở `api/src/routes/liveRoutes.js`, giữ kết nối và gửi tin ở `api/src/services/liveHub.js`, gửi tin sau khi đổi trạng thái
+  ở `api/src/services/orderLifecycleService.js`. Test: `api/tests/liveUpdates.test.js` (Lan nhận tin đơn của Lan, Bảo không nhận; cần `DATABASE_URL`).

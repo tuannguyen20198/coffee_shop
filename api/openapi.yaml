@@ -539,6 +539,24 @@ paths:
               example: {"error": {"code": "STATUS_TRANSITION_INVALID", "message": "Đơn đang \"xong\", không chuyển sang \"đang pha\" được.", "details": {"from": "ready", "to": "preparing"}}}
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /orders/{order_code}/live:
+    parameters:
+      - $ref: '#/components/parameters/OrderCode'
+    get:
+      tags: [Đơn hàng]
+      summary: Báo tin trực tiếp trạng thái đơn — WebSocket, thử bằng app, không bấm Try it out được
+      description: |
+        WebSocket, thử bằng app, không bấm Try it out được.
+        Địa chỉ kết nối: `ws://<máy chủ>/api/v1/orders/{order_code}/live` (`wss://` khi chạy https).
+        Cách gửi vé và các tin gửi xuống: `docs/api.md`, mục "Báo tin trực tiếp".
+      operationId: liveOrderStatus
+      responses:
+        '426':
+          description: Gọi thường (không phải WebSocket), ví dụ bấm Try it out → `UPGRADE_REQUIRED`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
 components:
   securitySchemes:
     bearerAuth:

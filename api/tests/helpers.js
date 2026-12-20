@@ -7,23 +7,27 @@ process.env.AUTH_SECRET ||= 'khoa-ky-ve-chi-dung-cho-test-0123456789';
 const app = require('../src/server');
 const { signAccessToken } = require('../src/services/tokens');
 const db = require('../src/repositories/db');
+const { attachLive } = require('../src/routes/liveRoutes');
 
 // Test cần database chỉ chạy khi có DATABASE_URL (trỏ vào database thử đã nạp dữ liệu mẫu).
 const dbSkip = process.env.DATABASE_URL ? false : 'cần DATABASE_URL trỏ vào database thử';
 
 async function startServer(t) {
   const server = app.listen(0);
+  attachLive(server);
   t.after(() => server.close());
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
-  return async function call(method, path, { body, headers } = {}) {
+  call.wsBase = base.replace(/^http/, 'ws'); // địa chỉ kênh WebSocket của server thử
+  return call;
+  async function call(method, path, { body, headers } = {}) {
     const res = await fetch(base + path, {
       method,
       headers: { 'content-type': 'application/json', ...headers },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     });
     return { status: res.status, body: await res.json() };
-  };
+  }
 }
 
 // 08:00 sáng mai giờ Việt Nam: luôn trong giờ mở cửa và sau bây giờ.

@@ -7,6 +7,7 @@ const pointRepository = require('../repositories/pointRepository');
 const userRepository = require('../repositories/userRepository');
 const { formatOrder } = require('./orderService');
 const { toVnIso } = require('./time');
+const liveHub = require('./liveHub');
 
 const STATUS_NAMES = { placed: 'đã đặt', preparing: 'đang pha', ready: 'xong', picked_up: 'đã nhận', cancelled: 'đã hủy' };
 
@@ -84,12 +85,12 @@ async function getOrder(user, orderCode) {
 
 // Việc 12: chỉ khách chủ đơn hủy được; hủy lại vẫn trả đơn đã hủy.
 async function cancelOrder(user, orderCode) {
-  return db.withTransaction(async (client) => {
+  return publishIfChanged(await db.withTransaction(async (client) => {
     // Khóa khách trước rồi mới khóa đơn, cùng thứ tự với lúc đặt đơn, để không bị kẹt chéo khi trả điểm.
     await userRepository.lockById(client, user.id);
     const order = await orderRepository.findByCode(orderCode, { client, forUpdate: true });
     if (!order || order.user_id !== user.id) throw orderNotFound();
-    if (checkCancellable(order) === 'same') return formatOrder(order);
+    if (checkCancellable(order) === 'same') return { order: formatOrder(order), changed: false };
 
     await orderRepository.markCancelled(client, order.id, 'customer');
     // Trả lại điểm khách đã dùng cho đơn này (docs/erd.md: reason 'refund' = trả lại khi hủy).
@@ -103,34 +104,41 @@ async function cancelOrder(user, orderCode) {
         reason: 'refund',
       });
     }
-    return formatOrder(await orderRepository.findById(order.id, client));
-  });
+    return { order: formatOrder(await orderRepository.findById(order.id, client)), changed: true };
+  }));
 }
 
 // Việc 14: giao ở quầy (nhân viên, chủ quán — kiểm ở routes). Chỉ ghi một lần; bấm lại trả already_picked_up: true.
 async function pickupOrder(user, orderCode) {
-  return db.withTransaction(async (client) => {
+  return publishIfChanged(await db.withTransaction(async (client) => {
     const order = await orderRepository.findByCode(orderCode, { client, forUpdate: true });
     if (!order) throw orderNotFound();
-    if (order.status === 'picked_up') return { ...formatOrder(order), already_picked_up: true };
+    if (order.status === 'picked_up') return { order: { ...formatOrder(order), already_picked_up: true }, changed: false };
     if (order.status === 'cancelled') throw new AppError(409, 'ORDER_CANCELLED', 'Đơn này đã hủy, không giao được.');
     if (isUnpaidVietqr(order)) throw paymentPending();
 
     await orderRepository.markPickedUp(client, order.id, user.id);
     // [ĐOÁN] Cộng điểm khi khách nhận món: chưa làm, chờ chủ quán chốt.
-    return { ...formatOrder(await orderRepository.findById(order.id, client)), already_picked_up: false };
-  });
+    const picked = await orderRepository.findById(order.id, client);
+    return { order: { ...formatOrder(picked), already_picked_up: false }, changed: true };
+  }));
 }
 
 // Việc 22: placed → preparing → ready (nhân viên, chủ quán — kiểm ở routes).
 async function changeStatus(user, orderCode, to) {
-  return db.withTransaction(async (client) => {
+  return publishIfChanged(await db.withTransaction(async (client) => {
     const order = await orderRepository.findByCode(orderCode, { client, forUpdate: true });
     if (!order) throw orderNotFound();
-    if (checkTransition(order, to) === 'same') return formatOrder(order);
+    if (checkTransition(order, to) === 'same') return { order: formatOrder(order), changed: false };
     await orderRepository.setStatus(client, order.id, to);
-    return formatOrder(await orderRepository.findById(order.id, client));
-  });
+    return { order: formatOrder(await orderRepository.findById(order.id, client)), changed: true };
+  }));
+}
+
+// Giao dịch đã ghi xong mới báo tin cho chủ đơn (docs/api.md mục "Báo tin trực tiếp"); bấm lại không đổi gì thì không báo.
+function publishIfChanged({ order, changed }) {
+  if (changed) liveHub.publishOrderStatus(order);
+  return order;
 }
 
 module.exports = {

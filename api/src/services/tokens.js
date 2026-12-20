@@ -16,16 +16,20 @@ function signAccessToken(user, now = new Date()) {
   return { token, expiresAt: new Date(exp * 1000) };
 }
 
-// Trả id người dùng, hoặc null nếu vé sai chữ ký, sai thuật toán, hết hạn.
-function verifyAccessToken(token) {
+// Trả { userId, expiresAt }, hoặc null nếu vé sai chữ ký, sai thuật toán, hết hạn.
+function readAccessToken(token) {
   try {
     const payload = jwt.verify(token, config.authSecret, { algorithms: ['HS256'], issuer: ISSUER });
     const id = Number(payload.sub);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    return { userId: id, expiresAt: new Date(payload.exp * 1000) };
   } catch {
     return null;
   }
 }
+
+// Trả id người dùng, hoặc null nếu vé sai chữ ký, sai thuật toán, hết hạn.
+const verifyAccessToken = (token) => readAccessToken(token)?.userId ?? null;
 
 // Vé dài: 32 byte ngẫu nhiên. Sổ chỉ giữ SHA-256 (vé đủ dài, không đoán ngược được).
 const newRefreshToken = () => crypto.randomBytes(32).toString('base64url');
@@ -45,5 +49,5 @@ function sameHash(a, b) {
 }
 
 module.exports = {
-  signAccessToken, verifyAccessToken, newRefreshToken, hashRefreshToken, newOtpCode, hashOtp, sameHash,
+  signAccessToken, verifyAccessToken, readAccessToken, newRefreshToken, hashRefreshToken, newOtpCode, hashOtp, sameHash,
 };

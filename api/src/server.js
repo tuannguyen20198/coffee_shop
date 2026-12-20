@@ -8,6 +8,7 @@ const { AppError, validationFailed, notFound, internalError, toBody } = require(
 const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const authRoutes = require('./routes/authRoutes');
+const liveRoutes = require('./routes/liveRoutes');
 
 const app = express();
 const api = express.Router();
@@ -22,6 +23,7 @@ api.get('/health', (req, res) => {
 api.use(authRoutes);
 api.use(menuRoutes);
 api.use(orderRoutes);
+api.use(liveRoutes.router);
 
 app.use('/api/v1', api);
 
@@ -59,11 +61,13 @@ app.use((err, req, res, next) => {
 });
 
 // Chỉ mở cổng khi chạy trực tiếp (npm run dev / npm start).
-// Test thì nạp `app` và tự mở một cổng tạm.
+// Test thì nạp `app`, tự mở một cổng tạm và gắn kênh WebSocket (tests/helpers.js).
 if (require.main === module) {
-  app.listen(config.port, config.host, () => {
+  const server = app.listen(config.port, config.host, () => {
     console.log(`CàPhê Go API đang chạy: http://localhost:${config.port}/api/v1/health (nghe ở ${config.host})`);
   });
+  // Kênh WebSocket báo tin đơn: ws://localhost:3000/api/v1/orders/{order_code}/live
+  liveRoutes.attachLive(server);
 }
 
 module.exports = app;
