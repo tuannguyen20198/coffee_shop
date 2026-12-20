@@ -3,7 +3,9 @@
 // - Mã đơn, trạng thái (Đã đặt → Đang pha → Xong → Đã nhận, hoặc Đã hủy), giờ lấy, món, tiền (server), cách trả, đã trả chưa.
 // - Đơn VietQR chưa trả: nội dung chuyển khoản và thời gian còn lại tới hạn trả (server trả `payment_deadline`).
 // - Đơn đã hủy: nói rõ vì khách hủy hay vì quá 15 phút chưa chuyển khoản (`cancel_reason`).
-// - "Tải lại" bằng tay (nút trên thanh tiêu đề, hoặc kéo xuống); chưa tự cập nhật (man-hinh.md: chưa chốt).
+// - Tự cập nhật qua kênh WebSocket (docs/api.md mục "Báo tin trực tiếp", lib/order_live.dart): quán đổi trạng thái
+//   thì tải lại đơn (việc 11) để có đủ thông tin mới; một dòng nhỏ báo kênh đang nối hay đang nối lại.
+//   Vẫn còn "Tải lại" bằng tay (nút trên thanh tiêu đề, hoặc kéo xuống). Không có kênh (bản web, test) thì chỉ Tải lại.
 // - Mất mạng lúc tải lại: giữ trạng thái lần tải trước, ghi rõ giờ tải [ĐOÁN, chờ chủ quán]; lần đầu thì hiện lỗi + Thử lại.
 // - "Hủy đơn": chỉ hiện khi quán chưa pha; hỏi lại cho chắc; khóa nút trong lúc chờ; bấm lại sau mất mạng vẫn an toàn.
 import 'dart:async';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api_client.dart';
 import '../models.dart';
 import '../order.dart';
+import '../order_live.dart';
 import '../widgets.dart';
 
 class OrderTrackingScreen extends StatefulWidget {
@@ -52,16 +55,51 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   /// Đếm ngược hạn chuyển khoản, chỉ chạy khi đơn VietQR còn chờ trả.
   Timer? _ticker;
 
+  /// Kênh báo tin trực tiếp; null khi không có bộ nối (bản web, test).
+  OrderLiveChannel? _live;
+  LiveState? _liveState;
+
+  /// Trạng thái kênh báo gần nhất; khác trạng thái đang hiện thì tải lại đơn.
+  OrderStatus? _liveStatus;
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+    final connector = widget.api.liveConnector;
+    if (connector != null) {
+      _liveState = LiveState.connecting;
+      _live = OrderLiveChannel(
+        api: widget.api,
+        connector: connector,
+        orderCode: widget.orderCode,
+        onStatus: _onLiveStatus,
+        onState: (state) {
+          if (mounted && _live != null) setState(() => _liveState = state);
+        },
+      )..start();
+    }
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    // Bỏ tham chiếu trước để kênh báo "đã dừng" lúc đóng không gọi setState trên màn đang bị bỏ.
+    final live = _live;
+    _live = null;
+    unawaited(live?.dispose());
     super.dispose();
+  }
+
+  void _onLiveStatus(OrderStatus status) {
+    _liveStatus = status;
+    if (!mounted || _live == null) return;
+    final order = _order;
+    if (order == null || order.status == status) return;
+    // Đổi trạng thái ngay theo tin, rồi tải lại cả đơn (lý do hủy, giờ nhận…) ở phía sau.
+    // Đang tải thì để _load xem lại khi xong.
+    setState(() => _order = order.withStatus(status));
+    if (!_loading) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -70,6 +108,13 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
       final order = await fetchOrder(widget.api, widget.orderCode);
       if (!mounted) return;
       _show(order);
+      // Kênh báo trạng thái khác trong lúc đang tải (tin về giữa chừng): tải lại một lần nữa.
+      final live = _liveStatus;
+      if (live != null &&
+          live != order.status &&
+          _isAfter(live, order.status)) {
+        unawaited(_load());
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -81,6 +126,13 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         }
       });
     }
+  }
+
+  /// Trạng thái [a] đứng sau [b] trên đường đi của đơn (để không tải lại mãi khi tin cũ về muộn).
+  static bool _isAfter(OrderStatus a, OrderStatus b) {
+    if (b == OrderStatus.pickedUp || b == OrderStatus.cancelled) return false;
+    if (a == OrderStatus.cancelled) return true;
+    return OrderStatus.steps.indexOf(a) > OrderStatus.steps.indexOf(b);
   }
 
   void _show(OrderDetail order) {
@@ -192,6 +244,20 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     );
   }
 
+  /// Dòng nhỏ dưới trạng thái nói kênh đang thế nào; null thì không hiện (không có kênh, đơn đã xong).
+  ({bool ok, String text})? _liveLine(OrderDetail order) {
+    if (order.status == OrderStatus.pickedUp ||
+        order.status == OrderStatus.cancelled) {
+      return null;
+    }
+    return switch (_liveState) {
+      LiveState.live => (ok: true, text: 'Tự cập nhật khi quán đổi trạng thái'),
+      LiveState.connecting => (ok: false, text: 'Đang nối để tự cập nhật…'),
+      LiveState.offline => (ok: false, text: 'Mất kết nối, đang nối lại…'),
+      LiveState.stopped || null => null,
+    };
+  }
+
   Widget _detail(BuildContext context, OrderDetail order) {
     final theme = Theme.of(context);
     final now = widget.now();
@@ -231,6 +297,25 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         Text('Trạng thái', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         _StatusSteps(status: order.status),
+        if (_liveLine(order) case final line?) ...[
+          const SizedBox(height: 6),
+          Row(
+            key: const Key('order_live'),
+            children: [
+              Icon(
+                line.ok ? Icons.bolt : Icons.sync_problem,
+                size: 16,
+                color: line.ok
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.outline,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(line.text, style: theme.textTheme.bodySmall),
+              ),
+            ],
+          ),
+        ],
         // Lỗi khi hủy: để ở đây (không ở thanh nút) vì quán vừa pha thì nút Hủy biến mất sau khi tải lại.
         if (_cancelError != null) ...[
           const SizedBox(height: 8),

@@ -326,6 +326,25 @@ class OrderDetail {
 
   bool get isVietqr => paymentMethod == PaymentMethod.vietqr.code;
 
+  /// Cùng đơn với trạng thái mới (tin báo trực tiếp chỉ có trạng thái; phần còn lại tải lại bằng việc 11).
+  OrderDetail withStatus(OrderStatus next) => OrderDetail(
+    orderCode: orderCode,
+    status: next,
+    paymentMethod: paymentMethod,
+    paymentStatus: paymentStatus,
+    pickupAt: pickupAt,
+    items: items,
+    subtotal: subtotal,
+    voucherDiscount: voucherDiscount,
+    pointsUsed: pointsUsed,
+    pointsDiscount: pointsDiscount,
+    total: total,
+    paymentDeadline: paymentDeadline,
+    voucherCode: voucherCode,
+    note: note,
+    cancelReason: cancelReason,
+  );
+
   /// Khách hủy được khi quán chưa pha (UC06).
   bool get canCancel => status == OrderStatus.placed;
 

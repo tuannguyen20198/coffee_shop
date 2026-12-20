@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'config.dart';
+import 'live_socket.dart';
 import 'session.dart';
 
 /// Lỗi khi gọi server. [message] là câu tiếng Việt để hiện cho người dùng.
@@ -58,6 +59,7 @@ class ApiClient {
     required this.store,
     DateTime Function()? now,
     this.baseUrl = apiBaseUrl,
+    this.liveConnector,
   }) : _http = httpClient,
        _now = now ?? DateTime.now;
 
@@ -67,6 +69,9 @@ class ApiClient {
   final SessionStore store;
   final DateTime Function() _now;
   final String baseUrl;
+
+  /// Nối kênh báo tin trực tiếp (WebSocket). Bỏ trống: không có kênh (test, bản web) — màn chỉ Tải lại bằng tay.
+  final LiveConnector? liveConnector;
 
   Session? _session;
   Future<Session?>? _refreshing;
@@ -131,6 +136,16 @@ class ApiClient {
       if (fresh == null) rethrow;
       return _call(method, path, body, fresh.accessToken);
     }
+  }
+
+  /// Vé ngắn còn hạn để mở kênh WebSocket (kênh không tự đổi vé như [send]).
+  /// [force] = true khi server vừa từ chối vé (401, hoặc đóng kênh 4401). Chưa đăng nhập / phiên hết: null.
+  /// Mất mạng lúc đổi vé: ném [ApiException.network].
+  Future<String?> freshAccessToken({bool force = false}) async {
+    final session = _session;
+    if (session == null) return null;
+    if (!force && !session.accessExpired(_now())) return session.accessToken;
+    return (await _refresh(session))?.accessToken;
   }
 
   /// Đổi vé, một lần một lúc: ai gọi trong lúc đang đổi thì chờ chung kết quả.

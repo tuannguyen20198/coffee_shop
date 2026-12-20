@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
 import 'auth_controller.dart';
 import 'cart.dart';
+import 'live_socket.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -52,6 +53,8 @@ class _CaPheGoAppState extends State<CaPheGoApp> {
       ApiClient(
         httpClient: _http,
         store: widget.sessionStore ?? SecureSessionStore(),
+        // Kênh báo tin trực tiếp chỉ khi gọi mạng thật (test đưa máy chủ giả thì không mở kênh).
+        liveConnector: widget.httpClient == null ? platformLiveConnector : null,
       );
   late final AuthController _auth = AuthController(_api);
 

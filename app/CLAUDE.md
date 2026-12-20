@@ -48,6 +48,8 @@ app/
     cart.dart          # CartController (giỏ trên máy: món, size, đá, đường, số lượng 1–20), fetchQuote (việc 8: tiền + mã giảm giá do server tính)
     order.dart         # Đặt đơn việc 9 (placeOrder, RequestIdKeeper: bấm lại cùng request_id), giờ lấy giờ VN (pickupError, pickupIso), giờ mở cửa việc 21 (mặc định 6:30–21:00), noteError ≤ 200; OrderDetail + fetchOrder / cancelOrder (việc 11, 12)
     history.dart       # Lịch sử việc 10 (OrderSummary, fetchOrderHistory có chia trang), Đặt lại UC08 (planReorder: so món cũ việc 11 với thực đơn việc 7)
+    order_live.dart    # Kênh WebSocket báo trạng thái một đơn (OrderLiveChannel): nối bằng vé ngắn, nối lại chờ 1–30 giây, 4401/401 → đổi vé, 403/404 hoặc đơn xong → thôi
+    live_socket.dart   # LiveSocket / LiveConnector; bản thật live_socket_io.dart (dart:io, không thêm gói), web live_socket_stub.dart (không có kênh). ApiClient.liveConnector null = không mở kênh (test)
     shop_orders.dart   # Đơn của quán (nhân viên, chủ quán): ShopOrder, fetchShopOrders (việc 24), advanceShopOrder (việc 22 / 14), canSeeShopOrders
     models.dart        # formatPrice(): 29000 → "29.000 đ"
     widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, QuantityStepper, ScreenPlaceholder
@@ -59,7 +61,7 @@ app/
       # cart_screen.dart: mở từ nút giỏ ở Trang chủ; giá/giảm/tổng từ việc 8, ô mã giảm giá, nút Thanh toán → checkout_screen.dart.
       # checkout_screen.dart: giờ lấy, tiền mặt / VietQR, ghi chú; Xác nhận gọi việc 9, khóa nút khi chờ; xong xóa giỏ, hiện mã đơn, "Xem đơn" → order_tracking_screen.dart.
       # history_screen.dart: tab Lịch sử, tải khi mở tab, cuộn tải trang sau, chạm đơn → Theo dõi đơn, Đặt lại → Giỏ hàng.
-      # order_tracking_screen.dart: việc 11 (trạng thái, món, tiền, đếm ngược VietQR, lý do hủy), Tải lại bằng tay, Hủy đơn việc 12 khi chưa pha.
+      # order_tracking_screen.dart: việc 11 (trạng thái, món, tiền, đếm ngược VietQR, lý do hủy), tự cập nhật qua kênh WebSocket (tin đổi trạng thái → tải lại việc 11) + Tải lại bằng tay, Hủy đơn việc 12 khi chưa pha.
       # shop_orders_screen.dart: tab thứ 5 "Đơn quán" chỉ cho nhân viên / chủ quán; danh sách việc 24, nút Bắt đầu pha → Xong → Đã giao, đơn VietQR chưa trả khóa nút.
       # login_screen.dart: 2 bước email → mã 6 số (thật). profile_screen.dart: email + Đăng xuất + Xóa tài khoản (chỉ khách); tạm có danh sách màn phụ, chỉ ở bản chạy thử (!kReleaseMode)
   test/                # format, theme, widgets, app_shell, api_client, login, menu, cart, checkout, order_tracking, history, delete_account; helpers.dart (FakeAuthServer: máy chủ giả việc 1–4, 6–12, 23; sampleOrder, orderItem)
