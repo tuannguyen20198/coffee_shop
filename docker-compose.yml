@@ -1,5 +1,6 @@
 # Kho dữ liệu PostgreSQL cho CàPhê Go, chạy trên máy lập trình.
 # Bật:  docker compose up -d --wait     Tắt: docker compose down
+# Có cả máy chủ API (dịch vụ api, cổng 3000): dựng lại sau khi sửa mã bằng docker compose up -d --build
 # Tên đăng nhập, mật khẩu, tên database lấy từ file .env cạnh file này
 # (chép từ .env.example). File .env không được đưa lên Git.
 #
@@ -31,6 +32,31 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  api:
+    # Máy chủ API (api/Dockerfile). Thử: curl http://localhost:3000/api/v1/health
+    build: ./api
+    image: caphego-api
+    container_name: caphego-api
+    restart: unless-stopped
+    # Chỉ bật khi db đã trả lời pg_isready (healthcheck của db ở trên), không chỉ là "container đã chạy".
+    depends_on:
+      db:
+        condition: service_healthy
+    # Mọi biến của server (AUTH_SECRET, SMTP_*, OTP_*…) đọc từ api/.env; file này không ghi giá trị nào.
+    env_file:
+      - path: ./api/.env
+        required: true
+    environment:
+      # Ghi đè DATABASE_URL của api/.env (viết cho lúc chạy trên máy, trỏ 127.0.0.1).
+      # Trong mạng của compose, database có địa chỉ là tên dịch vụ "db"; tên, mật khẩu, database lấy từ .env ở gốc.
+      DATABASE_URL: postgres://${POSTGRES_USER:?Thiếu POSTGRES_USER trong .env}:${POSTGRES_PASSWORD:?Thiếu POSTGRES_PASSWORD trong .env}@db:5432/${POSTGRES_DB:?Thiếu POSTGRES_DB trong .env}
+      # Trong container phải nghe mọi card mạng, cổng cố định 3000 khớp với dòng ports bên dưới.
+      HOST: 0.0.0.0
+      PORT: "3000"
+    ports:
+      # Như npm run dev: nghe mọi card mạng để máy ảo Android (10.0.2.2) và điện thoại cùng Wi-Fi gọi được.
+      - "${API_PORT:-3000}:3000"
 
   adminer:
     # Trang web để xem dữ liệu: http://localhost:8080
