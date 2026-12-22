@@ -50,6 +50,8 @@ app/
     history.dart       # Lịch sử việc 10 (OrderSummary, fetchOrderHistory có chia trang), Đặt lại UC08 (planReorder: so món cũ việc 11 với thực đơn việc 7)
     order_live.dart    # Kênh WebSocket báo trạng thái một đơn (OrderLiveChannel): nối bằng vé ngắn, nối lại chờ 1–30 giây, 4401/401 → đổi vé, 403/404 hoặc đơn xong → thôi
     live_socket.dart   # LiveSocket / LiveConnector; bản thật live_socket_io.dart (dart:io, không thêm gói), web live_socket_stub.dart (không có kênh). ApiClient.liveConnector null = không mở kênh (test)
+    push_tokens.dart   # Thông báo đẩy: PushTokenSource, PushRegistrar — khách đăng nhập → xin quyền (Android 13+) → đăng ký mã (việc 25), Đăng xuất → xóa mã trước (việc 26); nhân viên bỏ qua; orderCodeFromPushData; PushHintStore (nhắc 'tắt thông báo' một lần)
+    push_firebase.dart # Bản thật PushTokenSource (firebase_core + firebase_messaging, chỉ Android); iOS / web: null (chưa có APNs). app đang mở: tự hiện bằng flutter_local_notifications (kênh order_ready). main.dart: bấm thông báo (đang mở / chạy nền / app đóng) → mở Theo dõi đơn
     shop_orders.dart   # Đơn của quán (nhân viên, chủ quán): ShopOrder, fetchShopOrders (việc 24), advanceShopOrder (việc 22 / 14), canSeeShopOrders
     models.dart        # formatPrice(): 29000 → "29.000 đ"
     widgets.dart       # ProductCard, PrimaryButton, AppTextField, EmptyView, ErrorView, QuantityStepper, ScreenPlaceholder

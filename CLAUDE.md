@@ -6,7 +6,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 - **CàPhê Go**: app đặt trước cà phê — khách xem thực đơn, chọn số lượng, đặt trước rồi đến lấy.
 - `app/`: app Flutter (đăng nhập bằng mã email, 4 tab, Trang chủ lưới món, Chi tiết món; các màn khác tạm chỉ hiện tên).
-- `api/`: máy chủ Node + Express cho app: health, đăng nhập (việc 1–6), thực đơn và đơn hàng (việc 7–12, 14, 22–24 trong `docs/api.md`).
+- `api/`: máy chủ Node + Express cho app: health, đăng nhập (việc 1–6), thực đơn và đơn hàng (việc 7–12, 14, 22–24 trong `docs/api.md`), thông báo đẩy (việc 25, 26, mục "Thông báo đẩy" cuối `docs/api.md`).
 - `docs/`: đặc tả (`dac-ta/`), quyết định kỹ thuật (`adr/`), bàn giao (`ban-giao/`).
 - Sơ đồ các khối (app, server, kho dữ liệu, dịch vụ ngoài): [docs/kien-truc.md](docs/kien-truc.md).
 - Công nghệ đã chốt ở [docs/adr/](docs/adr/); không tự đề xuất thay thế.
@@ -18,9 +18,9 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 ## 2. Công nghệ
 
-- App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`.
-- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, `pg` (PostgreSQL), `jsonwebtoken` (ký vé), test bằng `node:test` có sẵn. Cần `DATABASE_URL` và `AUTH_SECRET` trong `api/.env` (mẫu ở `api/.env.example`). Chưa có hãng gửi email: mã 6 số in ra log server (`EMAIL_MODE=console`).
-- Cơ sở dữ liệu: PostgreSQL 16.4 trong container `caphego-db` (`docker-compose.yml` ở gốc), dữ liệu ở ổ chứa `caphego-db-data`; Adminer xem dữ liệu ở http://localhost:8080. Chỉ mở ở 127.0.0.1. Cấu trúc 12 bảng: `api/db/schema.sql` (chạy một lần trên database trống); dữ liệu mẫu: `api/db/seeds/001_du_lieu_mau.sql` (xóa sạch rồi nạp lại). Migration ở `api/db/migrations/NNN_ten.up.sql` / `.down.sql` (hiện có 002 thêm `orders.note`, đã chạy trên caphego-db; chạy bằng psql như lệnh dưới).
+- App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`, `firebase_core` + `firebase_messaging` + `flutter_local_notifications` (thông báo đẩy, chỉ Android; Gradle bật desugaring; cần `app/android/app/google-services.json`, đã chặn Git).
+- Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, `pg` (PostgreSQL), `jsonwebtoken` (ký vé), `firebase-admin` (gửi thông báo đẩy, khóa ở `FIREBASE_KEY_PATH`), test bằng `node:test` có sẵn. Cần `DATABASE_URL` và `AUTH_SECRET` trong `api/.env` (mẫu ở `api/.env.example`). Chưa có hãng gửi email: mã 6 số in ra log server (`EMAIL_MODE=console`).
+- Cơ sở dữ liệu: PostgreSQL 16.4 trong container `caphego-db` (`docker-compose.yml` ở gốc), dữ liệu ở ổ chứa `caphego-db-data`; Adminer xem dữ liệu ở http://localhost:8080. Chỉ mở ở 127.0.0.1. Cấu trúc 12 bảng: `api/db/schema.sql` (chạy một lần trên database trống); dữ liệu mẫu: `api/db/seeds/001_du_lieu_mau.sql` (xóa sạch rồi nạp lại). Migration ở `api/db/migrations/NNN_ten.up.sql` / `.down.sql` (002 thêm `orders.note`, đã chạy trên caphego-db; 003 thêm bảng `push_tokens`, đã chạy trên caphego-db và Neon; chạy bằng psql như lệnh dưới).
 - Thiết bị chạy thử: máy ảo iOS (iPhone 17 Pro) và máy ảo Android `Medium_Phone_API_37.0`.
 - Nơi triển khai server (máy chủ thật, https): cần tôi bổ sung.
 

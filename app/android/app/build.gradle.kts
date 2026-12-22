@@ -3,6 +3,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // Firebase: đọc android/app/google-services.json (đã chặn Git, tải từ Firebase Console).
+    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -22,17 +24,23 @@ fun keystoreValue(name: String): String =
 
 android {
     namespace = "com.caphego.caphe_go"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 cần compile với Android SDK 37 (mặc định của Flutter là 36).
+    // Chỉ đổi SDK để compile; minSdk / targetSdk giữ nguyên nên máy Android cũ vẫn cài được.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Gói flutter_local_notifications (hiện thông báo khi app đang mở) bắt buộc bật desugaring.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.caphego.caphe_go"
+        // Trùng Bundle ID bản iOS và app Android đã đăng ký trong Firebase (google-services.json).
+        // namespace (gói mã Kotlin) vẫn là com.caphego.caphe_go, không cần đổi.
+        applicationId = "com.caphego.capheGo"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -84,4 +92,9 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Đi kèm isCoreLibraryDesugaringEnabled ở trên (theo README của flutter_local_notifications).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

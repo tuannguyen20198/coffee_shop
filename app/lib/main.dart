@@ -1,6 +1,8 @@
 // Điểm vào app CàPhê Go: theme sáng / tối theo máy.
 // Chưa đăng nhập → màn Đăng nhập; đã đăng nhập → khung 4 tab (Trang chủ, Lịch sử, Điểm, Hồ sơ),
 // nhân viên / chủ quán có thêm tab thứ 5 "Đơn của quán".
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -9,9 +11,12 @@ import 'auth_controller.dart';
 import 'cart.dart';
 import 'config.dart';
 import 'live_socket.dart';
+import 'push_firebase.dart';
+import 'push_tokens.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/order_tracking_screen.dart';
 import 'screens/points_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/shop_orders_screen.dart';
@@ -66,6 +71,8 @@ class CaPheGoApp extends StatefulWidget {
     this.sessionStore,
     this.api,
     this.themeMode = ThemeMode.system,
+    this.pushTokenSource,
+    this.pushHintStore,
   });
 
   /// Để test thay bằng máy chủ giả; bỏ trống thì gọi mạng thật.
@@ -79,6 +86,13 @@ class CaPheGoApp extends StatefulWidget {
 
   /// Mặc định theo cài đặt sáng / tối của máy.
   final ThemeMode themeMode;
+
+  /// Để test đưa bộ lấy mã điện thoại giả. Bỏ trống: gọi mạng thật thì dùng Firebase (Android),
+  /// test đưa máy chủ giả thì không có thông báo đẩy.
+  final PushTokenSource? pushTokenSource;
+
+  /// Để test thay chỗ nhớ "đã nhắc tắt thông báo"; bỏ trống thì nhớ trong két sắt của máy.
+  final PushHintStore? pushHintStore;
 
   @override
   State<CaPheGoApp> createState() => _CaPheGoAppState();
@@ -95,17 +109,44 @@ class _CaPheGoAppState extends State<CaPheGoApp> {
         // Kênh báo tin trực tiếp chỉ khi gọi mạng thật (test đưa máy chủ giả thì không mở kênh).
         liveConnector: widget.httpClient == null ? platformLiveConnector : null,
       );
-  late final AuthController _auth = AuthController(_api);
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  // Thông báo đẩy: Firebase khi gọi mạng thật (Android); test đưa bộ giả hoặc không có.
+  late final PushTokenSource? _pushSource =
+      widget.pushTokenSource ??
+      (widget.httpClient == null && widget.api == null
+          ? platformPushTokenSource()
+          : null);
+  late final PushHintStore _pushHints =
+      widget.pushHintStore ?? SecurePushHintStore();
+  late final AuthController _auth = AuthController(
+    _api,
+    pushSource: _pushSource,
+  );
+  StreamSubscription<String>? _openedSub;
+
+  /// Mã đơn của thông báo khách bấm lúc app chưa đăng nhập xong; mở khi vào được.
+  String? _pendingOrder;
 
   @override
   void initState() {
     super.initState();
     _auth.addListener(_onAuthChanged);
+    _auth.push?.onPermissionDenied = _remindNotificationsOff;
+    final source = _pushSource;
+    if (source != null) {
+      _openedSub = source.openedOrders.listen(_openOrder, onError: (_) {});
+      // App đóng hẳn, khách bấm thông báo để mở app.
+      source.initialOpenedOrder().then((code) {
+        if (code != null) _openOrder(code);
+      }, onError: (_) {});
+    }
     _auth.restore();
   }
 
   @override
   void dispose() {
+    _openedSub?.cancel();
     _auth
       ..removeListener(_onAuthChanged)
       ..dispose();
@@ -116,8 +157,49 @@ class _CaPheGoAppState extends State<CaPheGoApp> {
   // Đăng xuất hoặc phiên hết khi đang ở màn phụ: đóng hết màn phụ để về thẳng màn Đăng nhập.
   void _onAuthChanged() {
     if (_auth.status == AuthStatus.signedOut) {
+      _pendingOrder = null;
       _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     }
+    final pending = _pendingOrder;
+    if (_auth.status == AuthStatus.signedIn && pending != null) {
+      _pendingOrder = null;
+      _openOrder(pending);
+    }
+  }
+
+  // Bấm thông báo "đơn sẵn sàng" → mở màn Theo dõi đơn của đúng đơn đó.
+  void _openOrder(String orderCode) {
+    if (_auth.status == AuthStatus.restoring) {
+      _pendingOrder = orderCode; // đang đọc phiên đã cất: mở sau khi vào được
+      return;
+    }
+    // Chưa đăng nhập: bỏ qua (người đăng nhập sau có thể không phải chủ đơn).
+    if (_auth.status != AuthStatus.signedIn) return;
+    // Thông báo này chỉ gửi cho khách.
+    if (_auth.user?.role != 'customer') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigatorKey.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderTrackingScreen(api: _api, orderCode: orderCode),
+        ),
+      );
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  // Khách từ chối quyền hiện thông báo: app vẫn chạy, chỉ nhắc nhẹ một lần (nhớ cả khi mở lại app).
+  Future<void> _remindNotificationsOff() async {
+    if (await _pushHints.wasShown()) return;
+    await _pushHints.markShown();
+    _messengerKey.currentState?.showSnackBar(
+      const SnackBar(
+        key: Key('push_denied_hint'),
+        content: Text(
+          'Bạn đã tắt thông báo nên app sẽ không báo khi đơn sẵn sàng. '
+          'Có thể bật lại trong Cài đặt của máy.',
+        ),
+      ),
+    );
   }
 
   @override
@@ -125,6 +207,7 @@ class _CaPheGoAppState extends State<CaPheGoApp> {
     return MaterialApp(
       title: 'CàPhê Go',
       navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(Brightness.light),
       darkTheme: buildAppTheme(Brightness.dark),

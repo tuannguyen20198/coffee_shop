@@ -201,6 +201,9 @@ class FakeAuthServer {
   /// Tài khoản đã bị xóa (việc 6).
   bool accountDeleted = false;
 
+  /// Mã điện thoại đã đăng ký (việc 25) → nền tảng. Việc 26 xóa khỏi đây.
+  final Map<String, String> pushTokens = {};
+
   /// Chủ quán chốt "chặn xóa khi còn đơn chưa xong": việc 6 trả 409 ACCOUNT_HAS_OPEN_ORDERS.
   bool blockDelete = false;
 
@@ -229,6 +232,10 @@ class FakeAuthServer {
   }
 
   late final http.Client client = MockClient(_handle);
+
+  bool _authorized(http.Request request) => validAccess.contains(
+    (request.headers['authorization'] ?? '').replaceFirst('Bearer ', ''),
+  );
 
   Iterable<http.Request> to(String path) =>
       requests.where((r) => r.url.path.endsWith(path));
@@ -313,6 +320,20 @@ class FakeAuthServer {
           throw http.ClientException('Connection reset');
         }
         return _ok({'deleted': true});
+      case ('PUT', '/me/push-tokens'):
+        if (!_authorized(request)) {
+          return _error(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập lại.');
+        }
+        pushTokens[body['token'] as String] = body['platform'] as String;
+        return _ok({'registered': true});
+      case ('DELETE', final p) when p.startsWith('/me/push-tokens/'):
+        if (!_authorized(request)) {
+          return _error(401, 'UNAUTHENTICATED', 'Bạn cần đăng nhập lại.');
+        }
+        pushTokens.remove(
+          Uri.decodeComponent(p.substring('/me/push-tokens/'.length)),
+        );
+        return _ok({'removed': true});
       case ('GET', '/health'):
         final auth = request.headers['authorization'];
         if (auth != null &&

@@ -1,18 +1,25 @@
 // Trạng thái đăng nhập của app: đang mở, chưa đăng nhập, đã đăng nhập.
 // Màn hình nghe thay đổi qua ChangeNotifier (chưa dùng thư viện quản lý state ngoài).
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
+import 'push_tokens.dart';
 import 'session.dart';
 
 enum AuthStatus { restoring, signedOut, signedIn }
 
 class AuthController extends ChangeNotifier {
-  AuthController(this.api) {
+  AuthController(this.api, {PushTokenSource? pushSource})
+    : push = pushSource == null ? null : PushRegistrar(api, pushSource) {
     api.onSessionExpired = _onSessionExpired;
   }
 
   final ApiClient api;
+
+  /// Thông báo đẩy (việc 25, 26); null = nền tảng này / test không có thông báo đẩy.
+  final PushRegistrar? push;
   AuthStatus _status = AuthStatus.restoring;
 
   AuthStatus get status => _status;
@@ -23,6 +30,7 @@ class AuthController extends ChangeNotifier {
   Future<void> restore() async {
     final session = await api.restoreSession();
     _set(session == null ? AuthStatus.signedOut : AuthStatus.signedIn);
+    if (session != null) unawaited(push?.start());
   }
 
   /// Việc 1: xin mã. Server luôn trả cùng một câu (kể cả email chưa có tài khoản).
@@ -41,10 +49,14 @@ class AuthController extends ChangeNotifier {
     if (session == null) throw const ApiException.network();
     await api.setSession(session);
     _set(AuthStatus.signedIn);
+    // Đăng ký mã điện thoại ở phía sau, không bắt khách chờ (khách: việc 25; nhân viên: bỏ qua).
+    unawaited(push?.start());
   }
 
   /// Việc 4: đăng xuất. Thu hồi vé dài ở server nếu gọi được; dù mất mạng vẫn xóa vé trên máy.
   Future<void> logout() async {
+    // Xóa mã điện thoại trước (việc 26), lúc vé còn dùng được; lỗi thì vẫn đăng xuất.
+    await push?.stop();
     final session = api.session;
     if (session != null) {
       try {
@@ -68,11 +80,19 @@ class AuthController extends ChangeNotifier {
   /// (vé đã hủy) → ApiClient báo phiên hết → cũng về màn Đăng nhập.
   Future<void> deleteAccount() async {
     await api.delete('/me');
+    await push?.stop(
+      removeOnServer: false,
+    ); // server đã xóa mọi mã của tài khoản
     await api.clearSession();
     _set(AuthStatus.signedOut);
   }
 
-  void _onSessionExpired() => _set(AuthStatus.signedOut);
+  void _onSessionExpired() {
+    unawaited(
+      push?.stop(removeOnServer: false),
+    ); // vé đã hỏng, không gọi được việc 26
+    _set(AuthStatus.signedOut);
+  }
 
   void _set(AuthStatus next) {
     if (_status == next) return;
