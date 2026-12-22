@@ -17,6 +17,12 @@ function readInt(name, fallback) {
   return value;
 }
 
+function resolveKeyPath(raw) {
+  const value = (raw || '').trim();
+  if (value === '') return null;
+  return require('node:path').resolve(__dirname, '..', value);
+}
+
 module.exports = {
   port: Number(process.env.PORT) || 3000,
   // 0.0.0.0 = nghe mọi card mạng, để máy ảo Android (10.0.2.2) và điện thoại cùng Wi-Fi gọi vào được.
@@ -47,4 +53,9 @@ module.exports = {
   emailMode: process.env.EMAIL_MODE || (process.env.SMTP_HOST ? 'smtp' : 'file'),
   emailFrom: process.env.EMAIL_FROM || 'CàPhê Go <no-reply@caphego.local>',
   emailMailboxDir: process.env.EMAIL_MAILBOX_DIR || require('node:path').join(__dirname, '..', '.dev-mailbox'),
+
+  // Thông báo đẩy (Firebase): đường dẫn file khóa tài khoản dịch vụ, đọc từ FIREBASE_KEY_PATH.
+  // Chỉ giữ đường dẫn; nội dung khóa chỉ đọc lúc gửi thông báo, không bao giờ ghi ra log.
+  // Bỏ trống = chưa gửi thông báo đẩy (null). Đường dẫn tương đối tính từ thư mục api/.
+  firebaseKeyPath: resolveKeyPath(process.env.FIREBASE_KEY_PATH),
 };

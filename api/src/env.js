@@ -3,6 +3,9 @@
 // Hàm thuần: nhận một object env, trả danh sách lỗi (câu tiếng Việt). Chỉ nêu tên biến,
 // không bao giờ in giá trị (có thể là mật khẩu, khóa).
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function isPositiveInt(raw) {
@@ -48,6 +51,18 @@ function checkEnv(env = process.env) {
     }
   } else {
     problems.push('EMAIL_MODE chỉ nhận "smtp" hoặc "file".');
+  }
+
+  // Thông báo đẩy: không bắt buộc. Có đặt thì file phải có thật (chỉ kiểm có file, không mở đọc nội dung).
+  if (has('FIREBASE_KEY_PATH')) {
+    const keyPath = path.resolve(__dirname, '..', env.FIREBASE_KEY_PATH.trim());
+    let isFile = false;
+    try {
+      isFile = fs.statSync(keyPath).isFile();
+    } catch {
+      isFile = false;
+    }
+    if (!isFile) problems.push('FIREBASE_KEY_PATH trỏ tới file không có (đường dẫn tương đối tính từ thư mục api/); bỏ trống nếu chưa dùng thông báo đẩy.');
   }
 
   return problems;

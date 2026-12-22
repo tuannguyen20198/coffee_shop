@@ -11,6 +11,11 @@ app/android/key.properties
 key.properties
 *.jks
 *.keystore
+# Khóa Firebase (thông báo đẩy): file cấu hình app Android và khóa tài khoản dịch vụ của server. KHÔNG đưa lên Git.
+# google-services*.json chặn luôn bản tải trùng tên (vd google-services-2.json).
+app/android/app/google-services.json
+app/android/app/google-services*.json
+api/firebase-key.json
 
 # File sinh tự động khi build
 build/

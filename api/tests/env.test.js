@@ -44,6 +44,29 @@ test('máy chủ thật (NODE_ENV=production) không cho EMAIL_MODE=file', () =>
   assert.match(checkEnv({ ...ok, NODE_ENV: 'production' })[0], /EMAIL_MODE=file/);
 });
 
+test('FIREBASE_KEY_PATH: bỏ trống thì không lỗi; trỏ tới file không có thì báo, không in đường dẫn', () => {
+  assert.deepEqual(checkEnv({ ...ok, FIREBASE_KEY_PATH: '' }), []);
+  const problems = checkEnv({ ...ok, FIREBASE_KEY_PATH: 'khong-co/bi-mat-firebase.json' });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /FIREBASE_KEY_PATH/);
+  assert.ok(!problems[0].includes('bi-mat-firebase'));
+});
+
+test('FIREBASE_KEY_PATH trỏ tới file có thật (tương đối từ api/): không lỗi; config giữ đường dẫn tuyệt đối', () => {
+  // Dùng chính package.json làm "file có thật": bài này chỉ kiểm có file, không đọc khóa.
+  assert.deepEqual(checkEnv({ ...ok, FIREBASE_KEY_PATH: 'package.json' }), []);
+  const saved = process.env.FIREBASE_KEY_PATH;
+  process.env.FIREBASE_KEY_PATH = 'package.json';
+  delete require.cache[require.resolve('../src/config')];
+  try {
+    assert.equal(require('../src/config').firebaseKeyPath, path.join(__dirname, '..', 'package.json'));
+  } finally {
+    if (saved === undefined) delete process.env.FIREBASE_KEY_PATH;
+    else process.env.FIREBASE_KEY_PATH = saved;
+    delete require.cache[require.resolve('../src/config')];
+  }
+});
+
 test('assertEnv có lỗi: in một khối rõ ràng rồi thoát mã 1', () => {
   let printed = '';
   let code = null;
