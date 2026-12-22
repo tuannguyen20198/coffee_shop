@@ -6,6 +6,7 @@ const otpRepository = require('../repositories/otpRepository');
 const refreshTokenRepository = require('../repositories/refreshTokenRepository');
 const userRepository = require('../repositories/userRepository');
 const deviceRepository = require('../repositories/deviceRepository');
+const pushTokenRepository = require('../repositories/pushTokenRepository');
 const tokens = require('./tokens');
 const emailSender = require('./emailSender');
 const { createRateLimiter } = require('./rateLimiter');
@@ -134,7 +135,7 @@ async function logout(refreshToken) {
   return { logged_out: true };
 }
 
-// Việc 6: xóa tài khoản. Hủy mọi vé, xóa máy nhận thông báo.
+// Việc 6: xóa tài khoản. Hủy mọi vé, xóa máy nhận thông báo và mã thông báo đẩy (push_tokens).
 // [ĐOÁN, chờ chủ quán chốt] tạm cho xóa cả khi còn đơn chưa xong (chưa dùng ACCOUNT_HAS_OPEN_ORDERS);
 // điểm và đơn cũ giữ nguyên trong sổ.
 async function deleteAccount(userId) {
@@ -142,6 +143,7 @@ async function deleteAccount(userId) {
     await userRepository.lockById(client, userId);
     await refreshTokenRepository.revokeAllForUser(client, userId);
     await deviceRepository.deleteAllForUser(client, userId);
+    await pushTokenRepository.deleteAllForUser(client, userId);
     await userRepository.softDelete(client, userId);
   });
   return { deleted: true };

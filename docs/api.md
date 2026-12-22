@@ -587,3 +587,48 @@ Trước đó nhân viên chỉ mở được từng đơn bằng mã (việc 11
 
 - Mã: `api/src/routes/orderRoutes.js`, `listShopOrders` ở `api/src/services/orderLifecycleService.js`, `listOpenForShop` ở
   `api/src/repositories/orderRepository.js`. Test: `api/tests/shopOrders.test.js`.
+
+## Thông báo đẩy
+
+Đơn chuyển sang **sẵn sàng** (`ready`, việc 22) thì server gửi thông báo qua Firebase Cloud Messaging (FCM) tới **mọi điện thoại của chủ đơn**, kể cả khi app đang đóng. Khách chỉ nhận thông báo đơn của mình. Kênh WebSocket ở mục [Báo tin trực tiếp](#báo-tin-trực-tiếp) vẫn giữ nguyên, dùng khi màn Theo dõi đơn đang mở.
+
+### Hai việc mới
+
+| # | Việc | Ai được làm | Địa chỉ | App gửi lên | Server trả về (`data`) | Lỗi riêng |
+|---|---|---|---|---|---|---|
+| 25 | Đăng ký mã điện thoại | Khách | `PUT /api/v1/me/push-tokens` | `token` (mã FCM của điện thoại), `platform` (`android` / `ios`) | `registered: true` (gửi lại cùng mã vẫn 200) | — |
+| 26 | Xóa mã điện thoại (bấm Đăng xuất) | Khách | `DELETE /api/v1/me/push-tokens/{token}` | — (mã nằm trên địa chỉ, app mã hóa URL) | `removed: true` (bấm lại, mã không có, mã của người khác: vẫn vậy) | — |
+
+Lỗi theo [khuôn chung](#lỗi-việc-nào-cũng-có-thể-gặp): 400 `VALIDATION_FAILED` (thiếu hoặc sai `token` / `platform`, ô lạ; chi tiết trong `details.fields`) · 401 `UNAUTHENTICATED` · 403 `FORBIDDEN` (nhân viên, chủ quán).
+
+- `token`: chỉ chữ, số và `:` `_` `-`, dài 1–4096 ký tự.
+- Một mã chỉ thuộc một người. Cùng điện thoại, người khác đăng nhập và gọi việc 25 thì mã chuyển sang người mới.
+
+### App làm khi nào
+
+- **Đăng nhập xong**, và mỗi lần Firebase cấp mã mới: gọi việc 25.
+- **Bấm Đăng xuất:** gọi việc 26 **trước** việc 4, lúc vé còn dùng được. Việc 26 lỗi (mất mạng) thì vẫn đăng xuất.
+- **Xóa tài khoản (việc 6):** server tự xóa mọi mã của khách, app không cần gọi việc 26.
+
+### Thông báo gửi xuống
+
+| Khi nào | Tiêu đề | Nội dung | `data` (app đọc để mở đúng đơn) |
+|---|---|---|---|
+| Đơn chuyển sang `ready` | `CàPhê Go` | `Đơn {order_code} của bạn đã sẵn sàng`, vd "Đơn CPG-0042 của bạn đã sẵn sàng" | `type: "order_ready"`, `order_code` |
+
+- **Chỉ gửi khi trạng thái thật sự đổi.** Bấm "Xong" lần nữa trên đơn đã `ready` thì không gửi lại. Đang pha (`preparing`) thì không gửi.
+- **Gửi chạy nền**, sau khi đã ghi xong trạng thái. Firebase chậm hay lỗi không làm việc 22 chậm hay lỗi theo; lần đó không gửi lại.
+- **Mã không còn dùng được thì xóa khỏi danh sách.** Firebase trả `messaging/registration-token-not-registered` (đã gỡ app, mã hết hạn) hay `messaging/invalid-registration-token` (mã sai dạng) thì server xóa mã đó. Lỗi khác (mạng, Firebase bận) thì giữ lại.
+
+### Cấu hình và dữ liệu
+
+- **Khóa:** server đọc khóa tài khoản dịch vụ Firebase từ file ở `FIREBASE_KEY_PATH` (`api/.env`, mẫu ở `api/.env.example`; đường dẫn tương đối tính từ `api/`). Bỏ trống thì server vẫn chạy, việc 25 và 26 vẫn ghi mã, chỉ không gửi thông báo. Có đặt mà file không có thì server dừng ngay lúc khởi động.
+- **Bảng `push_tokens`** (migration `api/db/migrations/003_them_bang_push_tokens.up.sql` / `.down.sql`): `user_id`, `platform`, `token` (duy nhất), `created_at`, `last_seen_at`.
+- **Log server:** chỉ ghi số máy đã gửi và số mã đã xóa, không bao giờ ghi mã điện thoại hay nội dung khóa.
+
+### Giới hạn hiện tại
+
+- **iOS chưa nhận được thông báo:** cần chứng chỉ APNs của tài khoản Apple Developer trả phí. Server đã nhận `platform: ios`.
+- **Chưa lưu thông báo đã gửi** vào bảng `notifications`; màn Thông báo trong app chưa có.
+
+- Mã: `api/src/routes/pushRoutes.js`, `api/src/services/pushService.js` (gửi, lọc mã hỏng), `api/src/repositories/pushTokenRepository.js`; gọi gửi ở `publishIfChanged` trong `api/src/services/orderLifecycleService.js`. Test: `api/tests/pushNotifications.test.js` (bộ gửi giả, không gửi thật).

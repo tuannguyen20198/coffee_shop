@@ -14,6 +14,7 @@ const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const authRoutes = require('./routes/authRoutes');
 const liveRoutes = require('./routes/liveRoutes');
+const pushRoutes = require('./routes/pushRoutes');
 const db = require('./repositories/db');
 const { createShutdown } = require('./shutdown');
 
@@ -31,6 +32,7 @@ api.use(authRoutes);
 api.use(menuRoutes);
 api.use(orderRoutes);
 api.use(liveRoutes.router);
+api.use(pushRoutes);
 
 app.use('/api/v1', api);
 

@@ -8,6 +8,7 @@ const userRepository = require('../repositories/userRepository');
 const { formatOrder, paymentStatus, publicOptions } = require('./orderService');
 const { toVnIso } = require('./time');
 const liveHub = require('./liveHub');
+const pushService = require('./pushService');
 
 const STATUS_NAMES = { placed: 'đã đặt', preparing: 'đang pha', ready: 'xong', picked_up: 'đã nhận', cancelled: 'đã hủy' };
 
@@ -146,13 +147,15 @@ async function changeStatus(user, orderCode, to) {
     if (!order) throw orderNotFound();
     if (checkTransition(order, to) === 'same') return { order: formatOrder(order), changed: false };
     await orderRepository.setStatus(client, order.id, to);
-    return { order: formatOrder(await orderRepository.findById(order.id, client)), changed: true };
+    return { order: formatOrder(await orderRepository.findById(order.id, client)), changed: true, ownerId: order.user_id };
   }));
 }
 
 // Giao dịch đã ghi xong mới báo tin cho chủ đơn (docs/api.md mục "Báo tin trực tiếp"); bấm lại không đổi gì thì không báo.
-function publishIfChanged({ order, changed }) {
+function publishIfChanged({ order, changed, ownerId }) {
   if (changed) liveHub.publishOrderStatus(order);
+  // Vừa chuyển sang "sẵn sàng" → thông báo đẩy tới các điện thoại của chủ đơn (chạy nền, docs/api.md "Thông báo đẩy").
+  if (changed && order.status === 'ready' && ownerId) pushService.notifyOrderReady({ userId: ownerId, orderCode: order.order_code });
   return order;
 }
 

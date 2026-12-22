@@ -25,6 +25,8 @@ tags:
     description: Mã 6 số qua email, vé ngắn 15 phút + vé dài 30 ngày (ADR 0003)
   - name: Thực đơn
   - name: Đơn hàng
+  - name: Thông báo đẩy
+    description: Mã điện thoại (Firebase Cloud Messaging) để báo khách khi đơn sẵn sàng
 
 paths:
   /health:
@@ -605,6 +607,71 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
 
+  /me/push-tokens:
+    put:
+      tags: [Thông báo đẩy]
+      summary: Đăng ký mã điện thoại nhận thông báo đẩy (việc 25) — chỉ khách
+      description: |
+        App gọi sau khi khách đăng nhập (và mỗi lần Firebase cấp mã mới).
+        Gửi lại cùng mã vẫn trả 200, chỉ làm mới giờ. Mã đang gắn với tài khoản khác (đổi người trên cùng điện thoại)
+        thì chuyển sang tài khoản đang đăng nhập. Khi đơn chuyển sang `ready`, server gửi
+        "Đơn {order_code} của bạn đã sẵn sàng" tới mọi điện thoại của chủ đơn.
+      operationId: registerPushToken
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushTokenBody' }
+      responses:
+        '200':
+          description: Đã đăng ký
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      registered: { type: boolean, example: true }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /me/push-tokens/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        description: Mã điện thoại đã đăng ký ở việc 25 (app mã hóa URL trước khi gửi)
+        schema: { type: string, pattern: '^[A-Za-z0-9:_-]{1,4096}$' }
+    delete:
+      tags: [Thông báo đẩy]
+      summary: Xóa mã điện thoại (việc 26) — khi bấm Đăng xuất, chỉ khách
+      description: |
+        App gọi trước khi đăng xuất (việc 4), lúc vé còn dùng được. Chỉ xóa mã của chính mình;
+        mã không có hoặc của người khác vẫn trả `removed: true` (không tiết lộ mã của ai). Không nhận dữ liệu gửi lên.
+      operationId: removePushToken
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Đã xóa (bấm lại vẫn vậy)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      removed: { type: boolean, example: true }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -666,6 +733,17 @@ components:
           example: {"error": {"code": "VOUCHER_INVALID", "message": "Mã giảm giá đã hết hạn hoặc chưa tới ngày dùng.", "details": {"reason": "expired"}}}
 
   schemas:
+    PushTokenBody:
+      type: object
+      additionalProperties: false
+      required: [token, platform]
+      properties:
+        token:
+          type: string
+          description: Mã Firebase Cloud Messaging của điện thoại này
+          pattern: '^[A-Za-z0-9:_-]{1,4096}$'
+          example: 'dGVzdC1tYS1kaWVuLXRob2Fp:APA91bH-vi-du-ma-gia'
+        platform: { type: string, enum: [android, ios], example: android }
     Error:
       type: object
       required: [error]
