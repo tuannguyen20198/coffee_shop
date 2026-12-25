@@ -116,3 +116,26 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
     ),
   );
 }
+
+/// Giao diện quầy bán hàng quán cơm tấm Tám Bồng: nâu, trắng, vàng nhẹ; chữ và nút lớn.
+ThemeData buildPosTheme() {
+  const brown = Color(0xFF6D3B1F);
+  final base = buildAppTheme();
+  final scheme = ColorScheme.fromSeed(
+    seedColor: brown,
+    primary: brown,
+    onPrimary: const Color(0xFFFFFFFF),
+    secondaryContainer: const Color(0xFFFFE8A3),
+    surface: const Color(0xFFFFFCF5),
+  );
+  return base.copyWith(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 56),
+        textStyle: base.textTheme.titleMedium,
+      ),
+    ),
+  );
+}

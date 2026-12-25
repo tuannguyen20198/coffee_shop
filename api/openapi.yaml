@@ -27,6 +27,8 @@ tags:
   - name: Đơn hàng
   - name: Thông báo đẩy
     description: Mã điện thoại (Firebase Cloud Messaging) để báo khách khi đơn sẵn sàng
+  - name: Bán tại quầy
+    description: Quán cơm tấm Tám Bồng (/pos/*)
 
 paths:
   /health:
@@ -671,6 +673,337 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+
+  /pos/menu:
+    get:
+      tags: [Bán tại quầy]
+      summary: Thực đơn bán tại quầy, gồm cả món đang ẩn (nhân viên, chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/orders:
+    get:
+      tags: [Bán tại quầy]
+      summary: Đơn tại quầy trong một ngày
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: date, in: query, required: false, description: 'YYYY-MM-DD, mặc định hôm nay (giờ VN)', schema: { type: string, format: date } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: Tạo đơn tiền mặt; server tính tiền; gửi lại cùng request_id trả đơn cũ (200)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [request_id, items, cash_received], properties: { request_id: { type: string }, items: { type: array, items: { type: object } }, cash_received: { type: integer }, note: { type: string }, payment_method: { type: string, enum: [cash, vietqr] } } }
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+        '409': { description: Món đã hết, hoặc chưa cấu hình VietQR }
+
+  /pos/orders/{code}/cancel:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: Hủy đơn, lưu lý do (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string } } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+        '404': { description: Không có đơn }
+
+  /pos/reports/day:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Báo cáo một ngày: doanh thu, giờ cao điểm, 7 ngày, món và topping (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: date, in: query, required: false, description: 'YYYY-MM-DD, mặc định hôm nay (giờ VN)', schema: { type: string, format: date } }
+        - { name: period, in: query, required: false, description: 'Kỳ báo cáo chứa ngày đó', schema: { type: string, enum: [day, week, month, year] } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/categories:
+    post:
+      tags: [Bán tại quầy]
+      summary: Thêm nhóm món (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/categories/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: Đổi tên nhóm món (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+        '404': { description: Không có nhóm này }
+    delete:
+      tags: [Bán tại quầy]
+      summary: Xóa nhóm món trống (chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+        '404': { description: Không có nhóm này }
+        '409': { description: Nhóm còn món (CATEGORY_NOT_EMPTY) }
+
+  /pos/admin/products:
+    post:
+      tags: [Bán tại quầy]
+      summary: Thêm món (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [category_id, name, price], properties: { category_id: { type: integer }, name: { type: string }, price: { type: integer }, image_url: { type: string } } }
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: Sửa tên, giá, ảnh, nhóm; ẩn / hiện món (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/toppings:
+    post:
+      tags: [Bán tại quầy]
+      summary: Thêm topping (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name, price], properties: { name: { type: string }, price: { type: integer } } }
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/toppings/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: Sửa tên, giá; ẩn / hiện topping (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/quote:
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Tính trước tổng tiền sau mã giảm giá, không tạo đơn'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/discounts:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Danh sách mã giảm giá (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Tạo mã giảm giá (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/discounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: 'Bật / tắt mã giảm giá (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/staff:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Danh sách nhân viên (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Cấp quyền nhân viên cho một email (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/staff/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    delete:
+      tags: [Bán tại quầy]
+      summary: 'Thu quyền nhân viên (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/ingredients:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Tồn kho nguyên liệu (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Thêm nguyên liệu (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/ingredients/{id}/moves:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Lịch sử nhập, xuất, điều chỉnh'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Nhập, xuất hoặc điều chỉnh tồn kho'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/recipes:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Định mức nguyên liệu'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Đặt định mức cho một món hoặc topping'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/expenses:
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Ghi một khoản chi'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/reports/profit:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Doanh thu, giá vốn, chi phí, lợi nhuận theo kỳ (date, period)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
 
 components:
   securitySchemes:

@@ -1,0 +1,79 @@
+# Cơm tấm Tám Bồng — quầy bán hàng
+
+Nhánh Git `com-tam`. App quán cà phê trên `main` không đổi.
+
+## Chạy thử
+
+Quán cơm dùng **database riêng** (`tambong`), không chung với quán cà phê. Làm một lần (ở gốc repo):
+
+```sh
+docker compose up -d --wait db
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" tambong'
+for f in api/db/schema.sql api/db/migrations/*.up.sql api/db/comtam/thuc-don.sql; do
+  docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d tambong -q -v ON_ERROR_STOP=1' < "$f"
+done
+# Tạo tài khoản chủ quán: thay email của bạn
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d tambong -c "insert into users (email, role) values ('\''chu@example.com'\'', '\''owner'\'')"'
+```
+
+Server (tắt server đang chạy ở cổng 3000 trước). Biến đặt trên dòng lệnh được ưu tiên hơn `api/.env`:
+
+```sh
+cd api && DATABASE_URL='postgres://caphego:<mật khẩu>@127.0.0.1:5432/tambong' EMAIL_MODE=file npm run dev
+```
+
+App:
+
+```sh
+cd app
+flutter run -t lib/main_pos.dart -d "iPhone 17 Pro"
+flutter run -t lib/main_pos.dart -d emulator-5554 --dart-define-from-file=env/dev.json
+```
+
+Mã đăng nhập nằm trong `api/.dev-mailbox/`.
+
+## Đã có (giai đoạn 1)
+
+- Bán hàng: danh mục, lưới món, giỏ; chạm món là thêm; bố cục cho màn rộng và điện thoại.
+- Topping chọn nhiều, có số lượng, miễn phí hoặc tính phí; ghi chú nhanh.
+- Tiền mặt: chạm một nút mệnh giá là tạo đơn, hiện tiền thừa; bấm lại không tạo đơn đôi.
+- Server tính tiền, mã đơn `TTB-<ngày>-<số>`, lưu vào PostgreSQL.
+## Đã có (giai đoạn 2, chủ quán)
+
+- **Doanh thu** (biểu tượng cột): hôm nay, tuần, tháng, năm; số đơn, trung bình mỗi đơn, tiền mặt / chuyển khoản, giờ cao điểm 10:00–12:30, theo giờ, 7 ngày, so với hôm qua, món bán chạy / bán chậm, tỷ trọng từng món, topping. Tự tải lại mỗi 15 giây.
+- **Quản lý thực đơn**: thêm nhóm, thêm / sửa món và topping, giá, ảnh (địa chỉ web), ẩn khi hết hàng. Món không xóa hẳn vì đơn cũ còn dùng.
+- **Đơn hôm nay**: xem đơn (nhân viên cũng xem được), chủ quán hủy đơn kèm lý do.
+
+## Đã có (giai đoạn 3, một phần)
+
+- **Mã giảm giá**: theo % hoặc số tiền, cả hóa đơn hoặc một món, ngày áp dụng, khung giờ (vd giờ trưa), số lượt, hóa đơn tối thiểu, bật / tắt. Tạo ở Quản lý thực đơn → Giảm giá; lúc bán chạm mã trong giỏ.
+- **Nhân viên**: chủ quán cấp và thu quyền theo email ở Quản lý thực đơn → Nhân viên.
+- Database `tambong` đã tạo trước đó: chạy thêm `api/db/migrations/005_them_giam_gia_tai_quay.up.sql`.
+
+## Đã có (giai đoạn 4)
+
+Biểu tượng thùng hàng (chủ quán):
+
+- **Kho**: thêm nguyên liệu, nhập (kèm giá), xuất, kiểm kê, lịch sử, báo sắp hết.
+- **Định mức**: mỗi món và topping dùng bao nhiêu nguyên liệu. Bán là trừ kho, hủy đơn là trả lại.
+- **Chi phí**: điện, nước, thuê, lương, bao bì, mua nguyên liệu, phát sinh.
+- **Lợi nhuận**: doanh thu, giá vốn, lợi nhuận gộp, lợi nhuận sau chi phí, nguyên liệu đã dùng.
+
+Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. Tiền mua nguyên liệu, bao bì không trừ thêm vào lợi nhuận (đã nằm trong giá vốn). Dòng "Thu trừ tiền thực chi" thì trừ cả tiền mua hàng; khoản đã ghi bằng Nhập kho thì đừng ghi lại ở Chi phí.
+- Database `tambong` đã tạo trước đó: chạy thêm `006_them_kho_chi_phi.up.sql`.
+
+## Đã có (giai đoạn 2b)
+
+- **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
+- **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
+
+## Chưa có
+
+| Giai đoạn | Việc |
+|---|---|
+| 3 | VietQR TPBank và đối soát; in hóa đơn và phiếu bếp; hoàn tiền và lịch sử thao tác |
+| 4b | Tải ảnh món từ máy |
+
+- **VietQR:** cần tài khoản TPBank hoặc nhà cung cấp VietQR có webhook, và server có địa chỉ https. Chưa có thì không xác nhận chuyển khoản được, nên nút đang khóa.
+- Chưa có giá thật: giá trong `thuc-don.sql` là giá gợi ý, cần chủ quán sửa.
+- Sao lưu dùng `scripts/backup.sh` (xem `docs/van-hanh.md`).

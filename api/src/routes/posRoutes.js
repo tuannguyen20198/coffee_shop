@@ -1,0 +1,204 @@
+// API bán tại quầy (/pos/*). Bán hàng: nhân viên và chủ quán. Sửa giá, hủy đơn, báo cáo: chỉ chủ quán.
+const express = require('express');
+const { requireUser, requireRole, staffOnly } = require('./identity');
+const { AppError } = require('../errors');
+const repo = require('../repositories/posRepository');
+const posService = require('../services/posService');
+
+const { fail, isInt, object, text, optionalText, money, id, day, period } = require('./posInput');
+
+const router = express.Router();
+const ownerOnly = [requireUser, requireRole('owner')];
+
+function parseOrder(body) {
+  object(body, ['request_id', 'items', 'cash_received', 'note', 'payment_method', 'discount_code'], 'body');
+  if (body.payment_method === 'vietqr') {
+    throw new AppError(409, 'VIETQR_NOT_CONFIGURED', 'Chưa kết nối ngân hàng nên chưa nhận chuyển khoản qua app.');
+  }
+  return {
+    requestId: text(body.request_id, 'request_id', 100),
+    items: parseItems(body.items),
+    cashReceived: money(body.cash_received, 'cash_received'),
+    note: optionalText(body.note, 'note'),
+    discountCode: optionalText(body.discount_code, 'discount_code'),
+  };
+}
+
+function parseItems(list) {
+  if (!Array.isArray(list) || !isInt(list.length, 1, 100)) fail('items', 'Giỏ cần từ 1 đến 100 dòng.');
+  return list.map((raw) => {
+    object(raw, ['product_id', 'quantity', 'toppings', 'note'], 'items');
+    if (!isInt(raw.quantity, 1, 100)) fail('quantity', 'Số lượng từ 1 đến 100.');
+    const toppings = raw.toppings ?? [];
+    if (!Array.isArray(toppings) || toppings.length > 20) fail('toppings', 'Topping không đúng dạng.');
+    const parsed = toppings.map((t) => {
+      object(t, ['id', 'quantity'], 'toppings');
+      if (!isInt(t.quantity, 1, 20)) fail('toppings', 'Số lượng topping từ 1 đến 20.');
+      return { id: id(t.id, 'toppings'), quantity: t.quantity };
+    });
+    if (new Set(parsed.map((t) => t.id)).size !== parsed.length) fail('toppings', 'Topping bị lặp.');
+    return { product_id: id(raw.product_id, 'product_id'), quantity: raw.quantity, toppings: parsed, note: optionalText(raw.note, 'note') };
+  });
+}
+
+function parseDiscount(body) {
+  object(body, ['code', 'discount_type', 'discount_value', 'product_id', 'min_total', 'starts_on', 'ends_on', 'from_time', 'to_time', 'max_uses'], 'body');
+  const code = text(body.code, 'code', 20).toUpperCase();
+  if (!/^[A-Z0-9]+$/.test(code)) fail('code', 'Mã chỉ gồm chữ không dấu và số.');
+  if (!['amount', 'percent'].includes(body.discount_type)) fail('discount_type', 'Loại giảm là amount hoặc percent.');
+  if (!isInt(body.discount_value, 1, body.discount_type === 'percent' ? 100 : 100_000_000)) {
+    fail('discount_value', 'Mức giảm không hợp lệ (phần trăm từ 1 đến 100).');
+  }
+  const time = (v, field) => {
+    if (v === undefined || v === null || v === '') return null;
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail(field, 'Giờ phải có dạng HH:MM.');
+    return v;
+  };
+  const from_time = time(body.from_time, 'from_time');
+  const to_time = time(body.to_time, 'to_time');
+  if ((from_time === null) !== (to_time === null) || (from_time && from_time >= to_time)) {
+    fail('to_time', 'Khung giờ cần đủ giờ bắt đầu và giờ kết thúc sau nó.');
+  }
+  const starts_on = day(body.starts_on);
+  const ends_on = day(body.ends_on);
+  if (ends_on < starts_on) fail('ends_on', 'Ngày kết thúc phải từ ngày bắt đầu trở đi.');
+  if (body.max_uses !== undefined && body.max_uses !== null && !isInt(body.max_uses, 1, 1_000_000)) {
+    fail('max_uses', 'Số lượt phải từ 1.');
+  }
+  return {
+    code, discount_type: body.discount_type, discount_value: body.discount_value,
+    product_id: body.product_id === undefined || body.product_id === null ? null : id(body.product_id, 'product_id'),
+    min_total: body.min_total === undefined ? 0 : money(body.min_total, 'min_total'),
+    starts_on, ends_on, from_time, to_time, max_uses: body.max_uses ?? null,
+  };
+}
+
+router.get('/pos/menu', ...staffOnly, async (req, res) => res.json({ data: await repo.menu() }));
+
+router.post('/pos/orders', ...staffOnly, async (req, res) => {
+  const { order, created } = await posService.createOrder(req.user.id, parseOrder(req.body));
+  res.status(created ? 201 : 200).json({ data: order });
+});
+
+// Xem trước tổng tiền sau giảm, không tạo đơn.
+router.post('/pos/quote', ...staffOnly, async (req, res) => {
+  const body = object(req.body, ['items', 'discount_code'], 'body');
+  res.json({ data: await posService.quote({ items: parseItems(body.items), discountCode: optionalText(body.discount_code, 'discount_code') }) });
+});
+
+router.get('/pos/orders', ...staffOnly, async (req, res) => {
+  res.json({ data: await posService.listOrders(day(req.query.date)) });
+});
+
+router.post('/pos/orders/:code/cancel', ...ownerOnly, async (req, res) => {
+  const reason = text(object(req.body, ['reason'], 'body').reason, 'reason');
+  res.json({ data: await posService.cancelOrder(req.user.id, req.params.code, reason) });
+});
+
+router.get('/pos/reports/day', ...ownerOnly, async (req, res) => {
+  res.json({ data: await posService.dayReport(day(req.query.date), period(req.query.period)) });
+});
+
+// Đọc các ô của món / topping; create = true thì bắt buộc tên và giá.
+function fields(body, allowed, create) {
+  object(body, allowed, 'body');
+  const out = {};
+  if (create || body.name !== undefined) out.name = text(body.name, 'name', 120);
+  if (create || body.price !== undefined) out.price = money(body.price, 'price');
+  if (body.category_id !== undefined) out.category_id = id(body.category_id, 'category_id');
+  if (body.image_url !== undefined) {
+    out.image_url = text(body.image_url, 'image_url', 2000);
+    if (!/^https?:\/\//.test(out.image_url)) fail('image_url', 'Địa chỉ ảnh phải bắt đầu bằng http:// hoặc https://.');
+  }
+  if (body.is_hidden !== undefined) {
+    if (typeof body.is_hidden !== 'boolean') fail('is_hidden', 'is_hidden phải là true hoặc false.');
+    out.is_hidden = body.is_hidden;
+  }
+  return out;
+}
+
+// Lỗi trùng tên / nhóm không có từ database → câu tiếng Việt.
+async function save(res, status, action) {
+  try {
+    const row = await action();
+    if (!row) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy.');
+    res.status(status).json({ data: row });
+  } catch (err) {
+    if (err.code === '23503') fail('category_id', 'Không có nhóm món này.');
+    if (err.code === '23505') fail('name', 'Tên này đã có.');
+    throw err;
+  }
+}
+
+router.post('/pos/admin/categories', ...ownerOnly, async (req, res) => {
+  const name = text(object(req.body, ['name'], 'body').name, 'name', 60);
+  await save(res, 201, () => repo.insertCategory(name));
+});
+router.patch('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
+  const name = text(object(req.body, ['name'], 'body').name, 'name', 60);
+  await save(res, 200, () => repo.renameCategory(id(req.params.id, 'id'), name));
+});
+// Chỉ xóa được nhóm trống: món không xóa hẳn (đơn cũ còn trỏ tới) nên nhóm có món phải giữ.
+router.delete('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
+  const categoryId = id(req.params.id, 'id');
+  try {
+    const row = await repo.deleteCategory(categoryId);
+    if (!row) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy.');
+    res.json({ data: row });
+  } catch (err) {
+    // 23001 / 23503: khóa ngoại products.category_id (ON DELETE RESTRICT) chặn.
+    if (err.code === '23001' || err.code === '23503') {
+      throw new AppError(409, 'CATEGORY_NOT_EMPTY', 'Nhóm còn món. Chuyển món sang nhóm khác trước.');
+    }
+    throw err;
+  }
+});
+router.post('/pos/admin/products', ...ownerOnly, async (req, res) => {
+  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url'], true);
+  if (!input.category_id) fail('category_id', 'Chọn nhóm món.');
+  await save(res, 201, () => repo.insertProduct(input));
+});
+router.patch('/pos/admin/products/:id', ...ownerOnly, async (req, res) => {
+  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'is_hidden'], false);
+  await save(res, 200, () => repo.updateProduct(id(req.params.id, 'id'), input));
+});
+router.post('/pos/admin/toppings', ...ownerOnly, async (req, res) => {
+  const input = fields(req.body, ['name', 'price'], true);
+  await save(res, 201, () => repo.insertTopping(input));
+});
+router.patch('/pos/admin/toppings/:id', ...ownerOnly, async (req, res) => {
+  const input = fields(req.body, ['name', 'price', 'is_hidden'], false);
+  await save(res, 200, () => repo.updateTopping(id(req.params.id, 'id'), input));
+});
+
+router.get('/pos/admin/discounts', ...ownerOnly, async (req, res) => res.json({ data: await repo.listDiscounts() }));
+router.post('/pos/admin/discounts', ...ownerOnly, async (req, res) => {
+  const input = parseDiscount(req.body);
+  try {
+    res.status(201).json({ data: await repo.insertDiscount(input) });
+  } catch (err) {
+    if (err.code === '23505') fail('code', 'Mã này đã có.');
+    if (err.code === '23503') fail('product_id', 'Không có món này.');
+    throw err;
+  }
+});
+router.patch('/pos/admin/discounts/:id', ...ownerOnly, async (req, res) => {
+  const { is_active } = object(req.body, ['is_active'], 'body');
+  if (typeof is_active !== 'boolean') fail('is_active', 'is_active phải là true hoặc false.');
+  await save(res, 200, () => repo.setDiscountActive(id(req.params.id, 'id'), is_active));
+});
+
+router.get('/pos/admin/staff', ...ownerOnly, async (req, res) => res.json({ data: await repo.listStaff() }));
+router.post('/pos/admin/staff', ...ownerOnly, async (req, res) => {
+  const email = text(object(req.body, ['email'], 'body').email, 'email', 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('email', 'Email không đúng định dạng.');
+  const row = await repo.addStaff(email);
+  if (!row) fail('email', 'Đây là tài khoản chủ quán.');
+  res.status(201).json({ data: row });
+});
+// Thu quyền nhân viên: có hiệu lực ngay, vì vai trò được đọc lại từ database ở mỗi lần gọi.
+router.delete('/pos/admin/staff/:id', ...ownerOnly, async (req, res) => {
+  await save(res, 200, () => repo.removeStaff(id(req.params.id, 'id')));
+});
+
+module.exports = router;
