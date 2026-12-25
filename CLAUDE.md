@@ -18,7 +18,7 @@ Quy tắc chung cho cả repo. Quy tắc riêng của app Flutter: [app/CLAUDE.m
 
 ## 2. Công nghệ
 
-- App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`, `firebase_core` + `firebase_messaging` + `flutter_local_notifications` (thông báo đẩy, chỉ Android; Gradle bật desugaring; cần `app/android/app/google-services.json`, đã chặn Git).
+- App: Flutter 3.50.1, Dart ^3.14.0; gói: `material_ui`, `http`, `cupertino_icons`, `firebase_core` + `firebase_messaging` + `flutter_local_notifications` (thông báo đẩy Android + iOS, iPhone thật chưa có khóa APNs; Gradle bật desugaring; cần `app/android/app/google-services.json` và `app/ios/Runner/GoogleService-Info.plist`, đã chặn Git).
 - Server: Node ≥ 22.9 (máy hiện tại 22.19), Express 5, `pg` (PostgreSQL), `jsonwebtoken` (ký vé), `firebase-admin` (gửi thông báo đẩy, khóa ở `FIREBASE_KEY_PATH`), test bằng `node:test` có sẵn. Cần `DATABASE_URL` và `AUTH_SECRET` trong `api/.env` (mẫu ở `api/.env.example`). Chưa có hãng gửi email: mã 6 số in ra log server (`EMAIL_MODE=console`).
 - Cơ sở dữ liệu: PostgreSQL 16.4 trong container `caphego-db` (`docker-compose.yml` ở gốc), dữ liệu ở ổ chứa `caphego-db-data`; Adminer xem dữ liệu ở http://localhost:8080. Chỉ mở ở 127.0.0.1. Cấu trúc 12 bảng: `api/db/schema.sql` (chạy một lần trên database trống); dữ liệu mẫu: `api/db/seeds/001_du_lieu_mau.sql` (xóa sạch rồi nạp lại). Migration ở `api/db/migrations/NNN_ten.up.sql` / `.down.sql` (002 thêm `orders.note`, đã chạy trên caphego-db; 003 thêm bảng `push_tokens`, đã chạy trên caphego-db và Neon; chạy bằng psql như lệnh dưới).
 - Thiết bị chạy thử: máy ảo iOS (iPhone 17 Pro) và máy ảo Android `Medium_Phone_API_37.0`.

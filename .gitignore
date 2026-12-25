@@ -21,3 +21,7 @@ api/firebase-key.json
 build/
 .dart_tool/
 node_modules/
+
+# Khóa thông báo đẩy iOS (Firebase + APNs), không đưa lên Git
+app/ios/Runner/GoogleService-Info.plist
+*.p8

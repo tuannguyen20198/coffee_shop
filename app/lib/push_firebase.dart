@@ -1,6 +1,7 @@
 // Bản thật của PushTokenSource: Firebase Cloud Messaging (gói firebase_core, firebase_messaging).
-// Chỉ bật trên Android: cấu hình đọc từ android/app/google-services.json (đã chặn Git).
-// iOS cần chứng chỉ APNs của tài khoản Apple trả phí → chưa bật, app iOS chạy như cũ không có thông báo đẩy.
+// Android: cấu hình đọc từ android/app/google-services.json; iOS: ios/Runner/GoogleService-Info.plist
+// (cả hai đã chặn Git). iPhone thật chỉ nhận được khi có khóa APNs (tài khoản Apple trả phí);
+// máy ảo iPhone thử phần app bằng `xcrun simctl push`.
 // Không bao giờ in mã điện thoại ra nhật ký.
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -13,10 +14,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'push_tokens.dart';
 
-/// null = nền tảng này chưa có thông báo đẩy (web, iOS, máy tính).
+/// null = nền tảng này chưa có thông báo đẩy (web, máy tính).
 PushTokenSource? platformPushTokenSource() {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
-  return FirebasePushTokenSource();
+  if (kIsWeb) return null;
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => FirebasePushTokenSource(),
+    _ => null,
+  };
 }
 
 /// Nhớ đã nhắc "tắt thông báo" trong két sắt của máy (cùng chỗ cất phiên đăng nhập).
@@ -64,19 +68,30 @@ class FirebasePushTokenSource implements PushTokenSource {
   String? _launchedFromLocal;
 
   @override
-  String get platform => 'android';
+  String get platform => _isIOS ? 'ios' : 'android';
+
+  bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
 
   // Mở Firebase và bộ hiện thông báo một lần, lúc app khởi động (main.dart nghe openedOrders ngay).
   Future<FirebaseMessaging> _messaging() => _ready ??= () async {
     if (Firebase.apps.isEmpty) await Firebase.initializeApp();
     final messaging = FirebaseMessaging.instance;
     await _setUpLocalNotifications();
+    // iOS: app đang mở thì để hệ điều hành tự hiện thông báo (bấm vào đi qua onMessageOpenedApp).
+    if (_isIOS) {
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    }
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
       final code = orderCodeFromPushData(message.data);
       if (code != null) _opened.add(code);
     });
-    // App đang mở: Firebase không tự hiện → app tự hiện bằng flutter_local_notifications.
+    // App đang mở trên Android: Firebase không tự hiện → app tự hiện bằng flutter_local_notifications.
     FirebaseMessaging.onMessage.listen((message) {
+      if (_isIOS) return; // iOS đã tự hiện ở trên, tránh hiện hai lần
       final notice = foregroundNoticeFor(
         title: message.notification?.title,
         body: message.notification?.body,
@@ -91,6 +106,12 @@ class FirebasePushTokenSource implements PushTokenSource {
     await _local.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // Không xin quyền ở đây: chỉ xin sau khi khách đăng nhập (requestPermission).
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
       onDidReceiveNotificationResponse: (response) {
         final code = response.payload;

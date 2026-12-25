@@ -5,9 +5,11 @@ import 'dart:async';
 import 'package:caphe_go/api_client.dart';
 import 'package:caphe_go/auth_controller.dart';
 import 'package:caphe_go/main.dart';
+import 'package:caphe_go/push_firebase.dart';
 import 'package:caphe_go/push_tokens.dart';
 import 'package:caphe_go/screens/order_tracking_screen.dart';
 import 'package:caphe_go/session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -405,5 +407,18 @@ void main() {
         expect(server.to('/orders/CPG-0044'), isEmpty);
       },
     );
+  });
+
+  test('thông báo đẩy bật cho Android và iOS, không bật cho máy tính', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final (target, name) in [
+      (TargetPlatform.android, 'android'),
+      (TargetPlatform.iOS, 'ios'),
+    ]) {
+      debugDefaultTargetPlatformOverride = target;
+      expect(platformPushTokenSource()?.platform, name);
+    }
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(platformPushTokenSource(), isNull);
   });
 }
