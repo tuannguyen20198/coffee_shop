@@ -25,3 +25,6 @@ node_modules/
 # Khóa thông báo đẩy iOS (Firebase + APNs), không đưa lên Git
 app/ios/Runner/GoogleService-Info.plist
 *.p8
+
+# Bản sao lưu database (có dữ liệu khách)
+backups/
