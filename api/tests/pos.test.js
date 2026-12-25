@@ -136,7 +136,7 @@ test('bán một đơn từ đầu tới cuối, chỉ chủ quán sửa giá / 
   };
   const short = await post('/pos/orders', { ...order, cash_received: 1000 }, staff);
   assert.equal(short.body.error.code, 'CASH_NOT_ENOUGH');
-  assert.equal((await post('/pos/orders', { ...order, payment_method: 'vietqr' }, staff)).body.error.code, 'VIETQR_NOT_CONFIGURED');
+  assert.equal((await post('/pos/orders', { ...order, payment_method: 'card' }, staff)).status, 400);
 
   const created = await post('/pos/orders', order, staff);
   assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -185,4 +185,31 @@ test('đổi tên nhóm, chỉ xóa được nhóm trống', { skip: dbSkip }, a
   assert.equal((await call('DELETE', `/pos/admin/categories/${used.id}`, { headers: owner })).body.error.code, 'CATEGORY_NOT_EMPTY');
   assert.equal((await call('DELETE', `/pos/admin/categories/${empty.id}`, { headers: owner })).status, 200);
   assert.equal((await call('DELETE', `/pos/admin/categories/${empty.id}`, { headers: owner })).status, 404);
+});
+
+test('đơn chuyển khoản: số tiền phải khớp, tính riêng trong doanh thu', { skip: dbSkip }, async (t) => {
+  const call = await startServer(t);
+  const owner = auth(await newCustomer(0, 'owner'));
+  const staff = auth(await newCustomer(0, 'staff'));
+  const tag = randomUUID().slice(0, 8);
+  const post = (path, body, headers = owner) => call('POST', path, { body, headers });
+  const report = async () => (await call('GET', '/pos/reports/day', { headers: owner })).body.data;
+  const category = (await post('/pos/admin/categories', { name: `CK ${tag}` })).body.data;
+  const product = (await post('/pos/admin/products', { category_id: Number(category.id), name: `Cơm CK ${tag}`, price: 30000 })).body.data;
+  const order = { request_id: randomUUID(), items: [{ product_id: Number(product.id), quantity: 2 }], payment_method: 'vietqr' };
+
+  assert.equal((await post('/pos/orders', order, staff)).status, 400);
+  const wrong = await post('/pos/orders', { ...order, transfer_amount: 50000 }, staff);
+  assert.equal(wrong.body.error.code, 'TOTAL_CHANGED');
+  assert.equal(wrong.body.error.details.total, 60000);
+
+  const before = await report();
+  const made = await post('/pos/orders', { ...order, transfer_amount: 60000 }, staff);
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.body.data.payment_method, 'vietqr');
+  assert.equal(made.body.data.cash_received, null);
+  assert.equal(made.body.data.change, null);
+  const after = await report();
+  assert.equal(after.transfer_revenue - before.transfer_revenue, 60000);
+  assert.equal(after.cash_revenue, before.cash_revenue);
 });

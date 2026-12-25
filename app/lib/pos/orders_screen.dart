@@ -42,18 +42,27 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
-  Future<void> _cancel(String code) async {
+  Future<void> _cancel(String code, {required bool transfer}) async {
     var reason = '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Hủy đơn $code'),
-        content: TextField(
-          key: const Key('cancel_reason'),
-          autofocus: true,
-          maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Lý do hủy'),
-          onChanged: (v) => reason = v,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (transfer)
+              const Text(
+                'Đơn này khách đã chuyển khoản: nhớ trả lại tiền cho khách.',
+              ),
+            TextField(
+              key: const Key('cancel_reason'),
+              autofocus: true,
+              maxLength: 200,
+              decoration: const InputDecoration(labelText: 'Lý do hủy'),
+              onChanged: (v) => reason = v,
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -143,14 +152,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     [
                       // Giờ Việt Nam lấy thẳng từ chuỗi server trả (+07:00).
                       '${'${o['created_at']}'.substring(11, 16)} · '
-                          '${o['status'] == 'cancelled' ? 'ĐÃ HỦY: ${o['cancel_reason']}' : 'Đã thu tiền mặt'}',
+                          '${o['status'] == 'cancelled'
+                              ? 'ĐÃ HỦY: ${o['cancel_reason']}'
+                              : o['payment_method'] == 'vietqr'
+                              ? 'Đã nhận chuyển khoản'
+                              : 'Đã thu tiền mặt'}',
                       for (final i in o['items']) _describe(i),
                     ].join('\n'),
                   ),
                   trailing: widget.canCancel && o['status'] != 'cancelled'
                       ? TextButton(
                           key: Key('cancel_${o['order_code']}'),
-                          onPressed: () => _cancel(o['order_code']),
+                          onPressed: () => _cancel(
+                            o['order_code'],
+                            transfer: o['payment_method'] == 'vietqr',
+                          ),
                           child: const Text('Hủy'),
                         )
                       : null,

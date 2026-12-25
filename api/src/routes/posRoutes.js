@@ -11,14 +11,17 @@ const router = express.Router();
 const ownerOnly = [requireUser, requireRole('owner')];
 
 function parseOrder(body) {
-  object(body, ['request_id', 'items', 'cash_received', 'note', 'payment_method', 'discount_code'], 'body');
-  if (body.payment_method === 'vietqr') {
-    throw new AppError(409, 'VIETQR_NOT_CONFIGURED', 'Chưa kết nối ngân hàng nên chưa nhận chuyển khoản qua app.');
-  }
+  object(body, ['request_id', 'items', 'cash_received', 'transfer_amount', 'note', 'payment_method', 'discount_code'], 'body');
+  const method = body.payment_method ?? 'cash';
+  if (!['cash', 'vietqr'].includes(method)) fail('payment_method', 'Thanh toán là cash hoặc vietqr.');
+  // vietqr: khách chuyển khoản, người bán tự kiểm tiền đã vào rồi mới ghi đơn (chưa nối ngân hàng).
+  const transfer = method === 'vietqr';
   return {
+    paymentMethod: method,
+    transferAmount: transfer ? money(body.transfer_amount, 'transfer_amount') : null,
     requestId: text(body.request_id, 'request_id', 100),
     items: parseItems(body.items),
-    cashReceived: money(body.cash_received, 'cash_received'),
+    cashReceived: transfer ? null : money(body.cash_received, 'cash_received'),
     note: optionalText(body.note, 'note'),
     discountCode: optionalText(body.discount_code, 'discount_code'),
   };

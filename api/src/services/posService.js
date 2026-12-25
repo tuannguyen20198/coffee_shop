@@ -84,7 +84,12 @@ async function createOrder(userId, input) {
 
     // Khóa ở trên cũng giữ cho mã có giới hạn lượt không bị dùng quá.
     const { lines, discount, discountCode, total } = await price(client, input);
-    if (input.cashReceived < total) {
+    if (input.paymentMethod === 'vietqr') {
+      // Giá hoặc mã giảm giá đổi sau khi khách đã xem số tiền → không ghi đơn sai số.
+      if (input.transferAmount !== total) {
+        throw new AppError(409, 'TOTAL_CHANGED', 'Số tiền phải thu đã đổi. Kiểm lại với khách rồi bấm Chuyển khoản lần nữa.', { total });
+      }
+    } else if (input.cashReceived < total) {
       throw new AppError(400, 'CASH_NOT_ENOUGH', 'Tiền khách đưa chưa đủ.', { total });
     }
     const orderCode = await repo.nextOrderCode(client);

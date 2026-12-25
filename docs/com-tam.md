@@ -37,6 +37,7 @@ Mã đăng nhập nằm trong `api/.dev-mailbox/`.
 - Bán hàng: danh mục, lưới món, giỏ; chạm món là thêm; bố cục cho màn rộng và điện thoại.
 - Topping chọn nhiều, có số lượng, miễn phí hoặc tính phí; ghi chú nhanh.
 - Tiền mặt: chạm một nút mệnh giá là tạo đơn, hiện tiền thừa; bấm lại không tạo đơn đôi.
+- Chuyển khoản: app hiện số phải thu, khách quét QR của quán, người bán thấy tiền vào rồi bấm **Đã nhận tiền**. App **không** tự kiểm với ngân hàng.
 - Server tính tiền, mã đơn `TTB-<ngày>-<số>`, lưu vào PostgreSQL.
 ## Đã có (giai đoạn 2, chủ quán)
 
@@ -74,6 +75,6 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 | 3 | VietQR TPBank và đối soát; in hóa đơn và phiếu bếp; hoàn tiền và lịch sử thao tác |
 | 4b | Tải ảnh món từ máy |
 
-- **VietQR:** cần tài khoản TPBank hoặc nhà cung cấp VietQR có webhook, và server có địa chỉ https. Chưa có thì không xác nhận chuyển khoản được, nên nút đang khóa.
-- Chưa có giá thật: giá trong `thuc-don.sql` là giá gợi ý, cần chủ quán sửa.
+- **VietQR tự đối soát:** cần tài khoản TPBank hoặc nhà cung cấp VietQR có webhook, và server có địa chỉ https. Chưa có thì người bán xác nhận bằng tay. App cũng chưa hiện ảnh QR: quán dùng QR in sẵn.
+- Giá cơm sườn bì chả, cơm thập cẩm, canh, nước và các topping ngoài bì là giá gợi ý, cần chủ quán sửa.
 - Sao lưu dùng `scripts/backup.sh` (xem `docs/van-hanh.md`).

@@ -699,19 +699,19 @@ paths:
         '403': { description: Vai trò không được làm việc này }
     post:
       tags: [Bán tại quầy]
-      summary: Tạo đơn tiền mặt; server tính tiền; gửi lại cùng request_id trả đơn cũ (200)
+      summary: Tạo đơn tiền mặt hoặc chuyển khoản (người bán xác nhận tay); server tính tiền; gửi lại cùng request_id trả đơn cũ (200)
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [request_id, items, cash_received], properties: { request_id: { type: string }, items: { type: array, items: { type: object } }, cash_received: { type: integer }, note: { type: string }, payment_method: { type: string, enum: [cash, vietqr] } } }
+            schema: { type: object, required: [request_id, items], properties: { request_id: { type: string }, items: { type: array, items: { type: object } }, cash_received: { type: integer, description: Bắt buộc khi trả tiền mặt }, transfer_amount: { type: integer, description: Bắt buộc khi vietqr; phải bằng tổng tiền server tính }, note: { type: string }, payment_method: { type: string, enum: [cash, vietqr] } } }
       responses:
         '201': { description: Thành công, dữ liệu nằm trong `data` }
         '400': { description: Dữ liệu gửi lên không đúng }
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
-        '409': { description: Món đã hết, hoặc chưa cấu hình VietQR }
+        '409': { description: Món đã hết, mã giảm giá không dùng được, hoặc số tiền chuyển khoản không khớp (TOTAL_CHANGED) }
 
   /pos/orders/{code}/cancel:
     parameters:

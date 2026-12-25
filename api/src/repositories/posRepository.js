@@ -48,8 +48,8 @@ async function insertOrder(client, o, lines) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, created_by, status, payment_method, total, cash_received, note,
                              discount_code, discount)
-     VALUES ($1, $2, $3, 'paid', 'cash', $4, $5, $6, $7, $8) RETURNING id`,
-    [o.orderCode, o.requestId, o.userId, o.total, o.cashReceived, o.note, o.discountCode, o.discount],
+     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [o.orderCode, o.requestId, o.userId, o.paymentMethod, o.total, o.cashReceived, o.note, o.discountCode, o.discount],
   );
   for (const l of lines) {
     await client.query(

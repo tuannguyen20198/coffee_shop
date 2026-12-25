@@ -272,10 +272,10 @@ class _CartPanel extends StatelessWidget {
   final List<PosTopping> toppings;
   final ApiClient api;
 
-  Future<void> _pay(BuildContext context) async {
+  Future<void> _pay(BuildContext context, {bool transfer = false}) async {
     var total = cart.total;
-    // Có mã giảm giá: hỏi server số phải thu trước khi nhận tiền.
-    if (cart.discountCode != null) {
+    // Có mã giảm giá hoặc chuyển khoản: hỏi server số phải thu trước khi nhận tiền.
+    if (transfer || cart.discountCode != null) {
       try {
         total = (await api.post('/pos/quote', cart.toJson()))['total'];
       } on ApiException catch (e) {
@@ -285,7 +285,7 @@ class _CartPanel extends StatelessWidget {
         await showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Không dùng được mã'),
+            title: const Text('Chưa thu được tiền'),
             content: Text(e.message),
             actions: [
               FilledButton(
@@ -302,7 +302,9 @@ class _CartPanel extends StatelessWidget {
     final order = await showDialog<Map<String, dynamic>>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _CashDialog(cart: cart, api: api, total: total),
+      builder: (_) => transfer
+          ? _TransferDialog(cart: cart, api: api, total: total)
+          : _CashDialog(cart: cart, api: api, total: total),
     );
     if (order == null || !context.mounted) return;
     cart.clear();
@@ -312,7 +314,7 @@ class _CartPanel extends StatelessWidget {
         title: Text('Đã thu tiền · ${order['order_code']}'),
         content: Text(
           'Tổng ${formatPrice(order['total'])}\n'
-          'Tiền thừa ${formatPrice(order['change'])}',
+          '${order['payment_method'] == 'vietqr' ? 'Đã nhận chuyển khoản' : 'Tiền thừa ${formatPrice(order['change'])}'}',
           key: const Key('pos_change'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
@@ -416,9 +418,12 @@ class _CartPanel extends StatelessWidget {
                   child: const Text('Tiền mặt'),
                 ),
                 const SizedBox(height: 8),
-                const OutlinedButton(
-                  onPressed: null,
-                  child: Text('VietQR (chưa kết nối ngân hàng)'),
+                OutlinedButton(
+                  key: const Key('pos_pay_transfer'),
+                  onPressed: cart.lines.isEmpty
+                      ? null
+                      : () => _pay(context, transfer: true),
+                  child: const Text('Chuyển khoản'),
                 ),
               ],
             ),
@@ -608,6 +613,90 @@ class _CashDialogState extends State<_CashDialog> {
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
           child: const Text('Quay lại'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Khách quét QR của quán để chuyển khoản. App chưa nối ngân hàng nên người bán
+/// phải tự thấy tiền vào rồi mới bấm xác nhận.
+class _TransferDialog extends StatefulWidget {
+  const _TransferDialog({
+    required this.cart,
+    required this.api,
+    required this.total,
+  });
+  final int total;
+  final PosCart cart;
+  final ApiClient api;
+
+  @override
+  State<_TransferDialog> createState() => _TransferDialogState();
+}
+
+class _TransferDialogState extends State<_TransferDialog> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final order = await widget.api.post('/pos/orders', {
+        'request_id': widget.cart.requestId,
+        ...widget.cart.toJson(),
+        'payment_method': 'vietqr',
+        'transfer_amount': widget.total,
+      });
+      if (mounted) Navigator.pop(context, order as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Chuyển khoản'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formatPrice(widget.total),
+              key: const Key('pos_transfer_total'),
+              style: theme.textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Khách quét mã QR của quán. Chỉ bấm "Đã nhận tiền" khi app ngân '
+              'hàng báo tiền đã vào, không tin ảnh chụp màn hình.',
+              textAlign: TextAlign.center,
+            ),
+            if (_error != null)
+              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            if (_busy) const LinearProgressIndicator(),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Quay lại'),
+        ),
+        FilledButton(
+          key: const Key('pos_transfer_confirm'),
+          onPressed: _busy ? null : _confirm,
+          child: const Text('Đã nhận tiền'),
         ),
       ],
     );
