@@ -11,6 +11,15 @@ import 'orders_screen.dart';
 import 'pos_models.dart';
 import 'stock_screen.dart';
 
+/// Một mục trên thanh tiêu đề (biểu tượng ở màn rộng, dòng trong menu ở điện thoại).
+class _Action {
+  const _Action(this.key, this.label, this.icon, this.run);
+  final String key;
+  final String label;
+  final IconData icon;
+  final VoidCallback run;
+}
+
 class PosScreen extends StatefulWidget {
   const PosScreen({super.key, required this.auth});
   final AuthController auth;
@@ -57,12 +66,37 @@ class _PosScreenState extends State<PosScreen> {
     if (mounted) await _load(); // giá / món có thể đã đổi
   }
 
+  List<_Action> get _menuActions => [
+    if (_isOwner) ...[
+      _Action(
+        'pos_dashboard',
+        'Doanh thu',
+        Icons.bar_chart,
+        () => _open(DashboardScreen(api: widget.auth.api)),
+      ),
+      _Action(
+        'pos_stock',
+        'Kho và lợi nhuận',
+        Icons.inventory_2,
+        () => _open(StockScreen(api: widget.auth.api)),
+      ),
+      _Action(
+        'pos_menu_admin',
+        'Quản lý thực đơn',
+        Icons.restaurant_menu,
+        () => _open(MenuAdminScreen(api: widget.auth.api)),
+      ),
+    ],
+    _Action('pos_reload', 'Tải lại thực đơn', Icons.refresh, _load),
+    _Action('pos_logout', 'Đăng xuất', Icons.logout, widget.auth.logout),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cơm tấm TÁM BỒNG'),
+        title: const Text('TÁM TÁM BỒNG'),
         actions: [
           IconButton(
             key: const Key('pos_orders'),
@@ -71,36 +105,32 @@ class _PosScreenState extends State<PosScreen> {
                 _open(OrdersScreen(api: widget.auth.api, canCancel: _isOwner)),
             icon: const Icon(Icons.receipt_long),
           ),
-          if (_isOwner) ...[
-            IconButton(
-              key: const Key('pos_dashboard'),
-              tooltip: 'Doanh thu',
-              onPressed: () => _open(DashboardScreen(api: widget.auth.api)),
-              icon: const Icon(Icons.bar_chart),
+          // Màn hẹp: gom vào một nút ⋮ để tên quán còn chỗ hiện.
+          if (wide)
+            for (final a in _menuActions)
+              IconButton(
+                key: Key(a.key),
+                tooltip: a.label,
+                onPressed: a.run,
+                icon: Icon(a.icon),
+              )
+          else
+            PopupMenuButton<_Action>(
+              key: const Key('pos_more'),
+              tooltip: 'Thêm',
+              onSelected: (a) => a.run(),
+              itemBuilder: (_) => [
+                for (final a in _menuActions)
+                  PopupMenuItem(
+                    key: Key(a.key),
+                    value: a,
+                    child: ListTile(
+                      leading: Icon(a.icon),
+                      title: Text(a.label),
+                    ),
+                  ),
+              ],
             ),
-            IconButton(
-              key: const Key('pos_stock'),
-              tooltip: 'Kho và lợi nhuận',
-              onPressed: () => _open(StockScreen(api: widget.auth.api)),
-              icon: const Icon(Icons.inventory_2),
-            ),
-            IconButton(
-              key: const Key('pos_menu_admin'),
-              tooltip: 'Quản lý thực đơn',
-              onPressed: () => _open(MenuAdminScreen(api: widget.auth.api)),
-              icon: const Icon(Icons.restaurant_menu),
-            ),
-          ],
-          IconButton(
-            tooltip: 'Tải lại thực đơn',
-            onPressed: _load,
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-            tooltip: 'Đăng xuất',
-            onPressed: widget.auth.logout,
-            icon: const Icon(Icons.logout),
-          ),
         ],
       ),
       body: SafeArea(child: _body(wide)),

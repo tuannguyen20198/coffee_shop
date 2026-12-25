@@ -1,10 +1,12 @@
-// Ứng dụng quầy bán hàng quán cơm tấm Tám Bồng (nhân viên, chủ quán).
-// Chạy: flutter run -t lib/main_pos.dart
+// Ứng dụng quầy bán hàng quán cơm tấm TÁM TÁM BỒNG (nhân viên, chủ quán).
+// Chạy: flutter run -t lib/main_pos.dart. Bản web (PWA): scripts/build-web.sh.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'auth_controller.dart';
+import 'config.dart';
 import 'pos/pos_screen.dart';
 import 'screens/login_screen.dart';
 import 'session.dart';
@@ -23,7 +25,14 @@ class TamBongApp extends StatefulWidget {
 class _TamBongAppState extends State<TamBongApp> {
   late final _auth = AuthController(
     widget.api ??
-        ApiClient(httpClient: http.Client(), store: SecureSessionStore()),
+        ApiClient(
+          httpClient: http.Client(),
+          store: SecureSessionStore(),
+          // Bản web do chính server phục vụ: không khai API_BASE_URL thì gọi cùng địa chỉ.
+          baseUrl: kIsWeb && !const bool.hasEnvironment('API_BASE_URL')
+              ? '${Uri.base.origin}/api/v1'
+              : apiBaseUrl,
+        ),
   );
   final _navigator = GlobalKey<NavigatorState>();
 
@@ -39,7 +48,7 @@ class _TamBongAppState extends State<TamBongApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Cơm tấm Tám Bồng',
+    title: 'TÁM TÁM BỒNG',
     navigatorKey: _navigator,
     theme: buildPosTheme(),
     home: ListenableBuilder(

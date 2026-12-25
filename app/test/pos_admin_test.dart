@@ -256,6 +256,21 @@ void main() {
     expect(shiftPeriod(null, 'day', 1), isNull);
   });
 
+  testWidgets('điện thoại: mục quản lý nằm trong nút ⋮', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TamBongApp(api: _api('owner', [])));
+    await tester.pumpAndSettle();
+    expect(find.text('TÁM TÁM BỒNG'), findsOneWidget);
+    expect(find.byKey(const Key('pos_dashboard')), findsNothing);
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_dashboard')));
+    await tester.pumpAndSettle();
+    expect(find.text('Doanh thu'), findsWidgets);
+  });
+
   testWidgets('nhân viên không thấy doanh thu và quản lý thực đơn', (
     tester,
   ) async {

@@ -117,7 +117,7 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
   );
 }
 
-/// Giao diện quầy bán hàng quán cơm tấm Tám Bồng: nâu, trắng, vàng nhẹ; chữ và nút lớn.
+/// Giao diện quầy bán hàng quán cơm tấm TÁM TÁM BỒNG: nâu, trắng, vàng nhẹ; chữ và nút lớn.
 ThemeData buildPosTheme() {
   const brown = Color(0xFF6D3B1F);
   final base = buildAppTheme();

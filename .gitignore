@@ -28,3 +28,6 @@ app/ios/Runner/GoogleService-Info.plist
 
 # Bản sao lưu database (có dữ liệu khách)
 backups/
+
+# Bản web đã dựng (scripts/build-web.sh)
+api/public/

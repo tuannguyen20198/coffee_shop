@@ -1,4 +1,4 @@
-# Cơm tấm Tám Bồng — quầy bán hàng
+# Cơm tấm TÁM TÁM BỒNG — quầy bán hàng
 
 Nhánh Git `com-tam`. App quán cà phê trên `main` không đổi.
 
@@ -31,6 +31,15 @@ flutter run -t lib/main_pos.dart -d emulator-5554 --dart-define-from-file=env/de
 ```
 
 Mã đăng nhập nằm trong `api/.dev-mailbox/`.
+
+## Bản web (PWA)
+
+```sh
+scripts/build-web.sh          # dựng vào api/public/
+# rồi chạy server như trên và mở http://localhost:3000
+```
+
+Server phục vụ luôn app nên app gọi API cùng địa chỉ. **Đăng nhập chỉ chạy trên `localhost` hoặc https** (trình duyệt không cho lưu phiên an toàn qua http), nên điện thoại thật cần server https. Cài lên điện thoại: mở bằng Safari / Chrome → **Thêm vào màn hình chính**. Cần mạng, không bán được khi mất kết nối.
 
 ## Đã có (giai đoạn 1)
 

@@ -1,12 +1,11 @@
 {
-    "name": "coffee_shop",
-    "short_name": "coffee_shop",
+    "name": "Cơm tấm TÁM TÁM BỒNG",
+    "short_name": "Tám Tám Bồng",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#FFFCF5",
+    "theme_color": "#6D3B1F",
+    "description": "Quầy bán hàng cơm tấm TÁM TÁM BỒNG",
     "prefer_related_applications": false,
     "icons": [
         {

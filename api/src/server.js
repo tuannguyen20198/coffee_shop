@@ -55,6 +55,9 @@ app.use(
   }),
 );
 
+// Bản web (PWA) của quầy, dựng bằng scripts/build-web.sh. Chưa dựng thì thư mục không có và bước này bỏ qua.
+app.use(express.static(path.join(__dirname, '..', 'public')));
+
 // Địa chỉ không có.
 app.use((req, res, next) => next(notFound()));
 
