@@ -1,0 +1,59 @@
+name: Kiểm tra API
+
+on:
+  push:
+    paths: ['api/**', '.github/workflows/api.yml']
+  pull_request:
+    paths: ['api/**', '.github/workflows/api.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:16
+        # Chỉ dùng cho test: database này bị xóa khi workflow chạy xong.
+        env:
+          POSTGRES_USER: citest
+          POSTGRES_PASSWORD: citest-chi-de-test
+          POSTGRES_DB: citest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U citest -d citest"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://citest:citest-chi-de-test@localhost:5432/citest
+
+    defaults:
+      run:
+        working-directory: api
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          # Project cần Node >= 22.9 (api/package.json); Node 20 không chạy được `npm test`.
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      - name: Tạo bảng, chạy migration, nạp dữ liệu mẫu
+        run: |
+          for f in db/schema.sql db/migrations/*.up.sql db/seeds/*.sql; do
+            echo "== $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+      - run: npm test
