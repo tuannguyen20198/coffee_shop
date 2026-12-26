@@ -37,7 +37,13 @@ async function cashFlow(client, shiftId) {
       WHERE s.id = $1`,
     [shiftId],
   );
-  return rows[0];
+  // Khách trả nợ bằng tiền mặt trong ca cũng nằm trong ngăn kéo.
+  const debts = await client.query(
+    `SELECT coalesce(sum(p.amount), 0)::int AS paid FROM pos_debt_payments p JOIN pos_shifts s ON p.created_at >= s.opened_at
+      WHERE s.id = $1 AND p.method = 'cash'`,
+    [shiftId],
+  );
+  return { ...rows[0], cash_sales: rows[0].cash_sales + debts.rows[0].paid };
 }
 
 async function close(client, shiftId, s) {

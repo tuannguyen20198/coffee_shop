@@ -1050,6 +1050,40 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /pos/debts:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Sổ nợ: ai còn nợ bao nhiêu'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/debts/{phone}:
+    parameters:
+      - { name: phone, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Nợ của một khách và các lần ghi, trả'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/debts/{phone}/pay:
+    parameters:
+      - { name: phone, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Thu nợ (một phần hoặc hết)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/activity:
     get:
       tags: [Bán tại quầy]

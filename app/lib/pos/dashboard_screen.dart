@@ -150,6 +150,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           stat('Trung bình mỗi đơn', formatPrice(r['average_order'])),
           stat('Tiền mặt', formatPrice(r['cash_revenue'])),
           stat('Chuyển khoản', formatPrice(r['transfer_revenue'])),
+          stat('Bán nợ', formatPrice(r['debt_revenue'] ?? 0)),
           stat('Đơn online', formatPrice(r['online_revenue'] ?? 0)),
           stat(
             'Tại quán',

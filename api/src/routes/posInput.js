@@ -26,6 +26,16 @@ function id(v, field) {
   if (!isInt(n, 1, Number.MAX_SAFE_INTEGER)) fail(field, 'Mã số không hợp lệ.');
   return n;
 }
+// Số điện thoại Việt Nam 10 số, bỏ khoảng trắng và dấu chấm.
+function phone(value) {
+  const digits = typeof value === 'string' ? value.replace(/[\s.]/g, '') : '';
+  if (!/^0\d{9}$/.test(digits)) fail('phone', 'Số điện thoại gồm 10 số, bắt đầu bằng 0.');
+  return digits;
+}
+
+// Người mua nợ: bắt buộc tên và số điện thoại.
+const debtor = (body) => ({ name: text(body.customer_name, 'customer_name', 60), phone: phone(body.phone) });
+
 function day(value) {
   const v = value ?? new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const parsed = new Date(`${v}T00:00:00Z`);
@@ -41,4 +51,4 @@ function period(value) {
   return v;
 }
 
-module.exports = { fail, isInt, object, text, optionalText, money, id, day, period };
+module.exports = { fail, isInt, object, text, optionalText, money, id, phone, debtor, day, period };

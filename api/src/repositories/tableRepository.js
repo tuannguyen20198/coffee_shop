@@ -86,11 +86,12 @@ async function move(client, orderId, tableId) {
   await client.query('UPDATE pos_orders SET table_id = $2 WHERE id = $1', [orderId, tableId]);
 }
 
-async function pay(client, orderId, { method, total, discount, discountCode, cashReceived }) {
+async function pay(client, orderId, { method, total, discount, discountCode, cashReceived, debtor }) {
   await client.query(
-    `UPDATE pos_orders SET status = 'paid', payment_method = $2, total = $3, discount = $4, discount_code = $5, cash_received = $6
+    `UPDATE pos_orders SET status = 'paid', payment_method = $2, total = $3, discount = $4, discount_code = $5, cash_received = $6,
+            customer_name = $7, customer_phone = $8
       WHERE id = $1`,
-    [orderId, method, total, discount, discountCode, cashReceived],
+    [orderId, method, total, discount, discountCode, cashReceived, debtor?.name ?? null, debtor?.phone ?? null],
   );
 }
 
@@ -98,9 +99,10 @@ async function pay(client, orderId, { method, total, discount, discountCode, cas
 async function createPaidSplit(client, o) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, created_by, status, payment_method, total, discount, discount_code,
-                             cash_received, source, table_id)
-     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, 'table', $9) RETURNING id`,
-    [o.orderCode, o.requestId, o.userId, o.method, o.total, o.discount, o.discountCode, o.cashReceived, o.tableId],
+                             cash_received, source, table_id, customer_name, customer_phone)
+     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, 'table', $9, $10, $11) RETURNING id`,
+    [o.orderCode, o.requestId, o.userId, o.method, o.total, o.discount, o.discountCode, o.cashReceived, o.tableId,
+      o.debtor?.name ?? null, o.debtor?.phone ?? null],
   );
   return rows[0].id;
 }

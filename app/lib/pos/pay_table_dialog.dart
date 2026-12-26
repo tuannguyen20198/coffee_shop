@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
 import '../models.dart';
+import 'debtor_dialog.dart';
 import 'pos_models.dart';
 
 class PayTableDialog extends StatefulWidget {
@@ -56,7 +57,19 @@ class _PayTableDialogState extends State<PayTableDialog> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _submit(String method, [int? cash]) async {
+  Future<void> _debt() async {
+    final debtor = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => DebtorDialog(api: widget.api, total: _total),
+    );
+    if (debtor != null && mounted) await _submit('debt', null, debtor);
+  }
+
+  Future<void> _submit(
+    String method, [
+    int? cash,
+    Map<String, String> debtor = const {},
+  ]) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -70,6 +83,7 @@ class _PayTableDialogState extends State<PayTableDialog> {
         'discount_code': ?_code,
         'items': ?widget.items,
         'request_id': ?widget.requestId,
+        ...debtor,
       });
       if (mounted) Navigator.pop(context, order as Map<String, dynamic>);
     } on ApiException catch (e) {
@@ -142,6 +156,11 @@ class _PayTableDialogState extends State<PayTableDialog> {
             const Text(
               'Chỉ bấm khi app ngân hàng báo tiền đã vào.',
               textAlign: TextAlign.center,
+            ),
+            TextButton(
+              key: const Key('pay_debt'),
+              onPressed: _busy ? null : _debt,
+              child: const Text('Ghi nợ'),
             ),
             if (_error != null)
               Text(

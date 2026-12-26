@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:caphe_go/api_client.dart';
 import 'package:caphe_go/main_pos.dart';
+import 'package:caphe_go/models.dart';
 import 'package:caphe_go/pos/date_stepper.dart';
 import 'package:caphe_go/session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +40,19 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
           {'id': '5', 'category_id': '1', 'name': 'Cơm sườn', 'price': 35000},
         ],
         'toppings': [],
+      });
+    }
+    if (path == '/pos/debts') {
+      return _json([
+        {'phone': '0901234567', 'name': 'Chú Ba', 'balance': 60000},
+      ]);
+    }
+    if (path.startsWith('/pos/debts/')) {
+      return _json({
+        'phone': '0901234567',
+        'name': 'Chú Ba',
+        'balance': request.method == 'POST' ? 10000 : 60000,
+        'entries': [],
       });
     }
     if (path == '/pos/orders/search') {
@@ -312,6 +326,31 @@ void main() {
     await tester.tap(find.byKey(const Key('down_category_1')));
     await tester.pumpAndSettle();
     expect(calls, contains('PUT /pos/admin/categories/order {"ids":[2,1]}'));
+  });
+
+  testWidgets('sổ nợ: xem khách nợ và thu một phần', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    await tester.pumpWidget(TamBongApp(api: _api('staff', calls)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_debts')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debt_0901234567')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('debt_collect')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('collect_amount')), '50.000');
+    await tester.tap(find.byKey(const Key('collect_cash')));
+    await tester.pumpAndSettle();
+    expect(
+      calls.where((c) => c.startsWith('POST /pos/debts/0901234567/pay')).single,
+      contains('"amount":50000,"method":"cash"'),
+    );
+    expect(find.textContaining(formatPrice(10000)), findsOneWidget);
   });
 
   testWidgets('tìm đơn theo số điện thoại', (tester) async {

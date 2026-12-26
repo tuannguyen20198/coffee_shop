@@ -11,6 +11,8 @@ import '../models.dart';
 import 'activity_screen.dart';
 import 'chime.dart';
 import 'dashboard_screen.dart';
+import 'debtor_dialog.dart';
+import 'debts_screen.dart';
 import 'kitchen_screen.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
@@ -155,6 +157,12 @@ class _PosScreenState extends State<PosScreen> {
       TablesScreen(api: widget.auth.api, menu: menu, isOwner: _isOwner);
 
   List<_Action> get _menuActions => [
+    _Action(
+      'pos_debts',
+      'Sổ nợ',
+      Icons.menu_book,
+      () => _open(DebtsScreen(api: widget.auth.api)),
+    ),
     _Action(
       'pos_shift',
       'Chốt ca',
@@ -483,10 +491,38 @@ class _CartPanel extends StatelessWidget {
   final List<PosTopping> toppings;
   final ApiClient api;
 
-  Future<void> _pay(BuildContext context, {bool transfer = false}) async {
+  /// Bán ghi nợ: hỏi ghi cho ai rồi tạo đơn. Lỗi thì báo, giỏ còn nguyên.
+  Future<Map<String, dynamic>?> _sellOnDebt(
+    BuildContext context,
+    int total,
+  ) async {
+    final debtor = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => DebtorDialog(api: api, total: total),
+    );
+    if (debtor == null || !context.mounted) return null;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      return await api.post('/pos/orders', {
+        'request_id': cart.requestId,
+        ...cart.toJson(),
+        'payment_method': 'debt',
+        ...debtor,
+      });
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return null;
+    }
+  }
+
+  Future<void> _pay(
+    BuildContext context, {
+    bool transfer = false,
+    bool debt = false,
+  }) async {
     var total = cart.total;
-    // Có mã giảm giá hoặc chuyển khoản: hỏi server số phải thu trước khi nhận tiền.
-    if (transfer || cart.discountCode != null) {
+    // Có mã giảm giá, chuyển khoản hay ghi nợ: hỏi server số tiền trước.
+    if (transfer || debt || cart.discountCode != null) {
       try {
         total = (await api.post('/pos/quote', cart.toJson()))['total'];
       } on ApiException catch (e) {
@@ -510,28 +546,36 @@ class _CartPanel extends StatelessWidget {
       }
     }
     if (!context.mounted) return;
-    final order = await showDialog<Map<String, dynamic>>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => transfer
-          ? _TransferDialog(
-              cart: cart,
-              api: api,
-              total: total,
-              qrImageUrl: qrImageUrl,
-            )
-          : _CashDialog(cart: cart, api: api, total: total),
-    );
+    final order = debt
+        ? await _sellOnDebt(context, total)
+        : await showDialog<Map<String, dynamic>>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => transfer
+                ? _TransferDialog(
+                    cart: cart,
+                    api: api,
+                    total: total,
+                    qrImageUrl: qrImageUrl,
+                  )
+                : _CashDialog(cart: cart, api: api, total: total),
+          );
     if (order == null || !context.mounted) return;
     cart.clear();
     onSold();
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Đã thu tiền · ${order['order_code']}'),
+        title: Text(
+          '${debt ? 'Đã ghi nợ' : 'Đã thu tiền'} · ${order['order_code']}',
+        ),
         content: Text(
           'Tổng ${formatPrice(order['total'])}\n'
-          '${order['payment_method'] == 'vietqr' ? 'Đã nhận chuyển khoản' : 'Tiền thừa ${formatPrice(order['change'])}'}',
+          '${switch (order['payment_method']) {
+            'vietqr' => 'Đã nhận chuyển khoản',
+            'debt' => 'Ghi nợ cho ${order['customer_name']}',
+            _ => 'Tiền thừa ${formatPrice(order['change'])}',
+          }}',
           key: const Key('pos_change'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
@@ -641,6 +685,13 @@ class _CartPanel extends StatelessWidget {
                       ? null
                       : () => _pay(context, transfer: true),
                   child: const Text('Chuyển khoản'),
+                ),
+                TextButton(
+                  key: const Key('pos_pay_debt'),
+                  onPressed: cart.lines.isEmpty
+                      ? null
+                      : () => _pay(context, debt: true),
+                  child: const Text('Ghi nợ'),
                 ),
               ],
             ),

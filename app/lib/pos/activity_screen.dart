@@ -13,12 +13,13 @@ const _icons = {
   'discount': Icons.percent,
   'staff': Icons.badge,
   'settings': Icons.settings,
+  'debt': Icons.menu_book,
 };
 
 /// Nhóm lọc → các loại việc server trả về.
 const _filters = {
   'all': ('Tất cả', <String>{}),
-  'money': ('Hủy, bỏ món', {'cancel', 'remove'}),
+  'money': ('Hủy, bỏ món, nợ', {'cancel', 'remove', 'debt'}),
   'price': ('Giá, giảm giá', {'price', 'discount'}),
   'other': ('Khác', {'menu', 'staff', 'settings'}),
 };

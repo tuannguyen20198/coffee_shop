@@ -4,6 +4,11 @@ const db = require('../repositories/db');
 const repo = require('../repositories/posRepository');
 const stock = require('../repositories/stockRepository');
 const { toVnIso } = require('./time');
+const activityRepo = require('../repositories/activityRepository');
+
+// Bán nợ là cho khách giữ tiền của quán: luôn ghi vào nhật ký.
+const logDebt = (client, userId, { name }, orderCode, total) => activityRepo.add(client, userId, 'debt',
+  `Bán nợ ${Number(total).toLocaleString('vi-VN')} đ cho ${name} (${orderCode})`);
 
 // Hàm thuần: tính từng dòng từ giá trong database.
 function priceLines(items, products, toppings) {
@@ -103,12 +108,13 @@ async function createOrder(userId, input) {
       if (input.transferAmount !== total) {
         throw new AppError(409, 'TOTAL_CHANGED', 'Số tiền phải thu đã đổi. Kiểm lại với khách rồi bấm Chuyển khoản lần nữa.', { total });
       }
-    } else if (input.cashReceived < total) {
+    } else if (input.paymentMethod === 'cash' && input.cashReceived < total) {
       throw new AppError(400, 'CASH_NOT_ENOUGH', 'Tiền khách đưa chưa đủ.', { total });
     }
     const orderCode = await repo.nextOrderCode(client);
     await repo.insertOrder(client, { ...input, orderCode, userId, total, discount, discountCode }, lines);
     await stock.consume(client, orderCode, userId, lines);
+    if (input.debtor) await logDebt(client, userId, input.debtor, orderCode, total);
     return { order: format(await repo.findByCode(orderCode, client)), created: true };
   });
 }
@@ -144,4 +150,4 @@ async function dayReport(day, period) {
   };
 }
 
-module.exports = { price, format, priceLines, discountAmount, quote, createOrder, listOrders, searchOrders, cancelOrder, dayReport };
+module.exports = { logDebt, price, format, priceLines, discountAmount, quote, createOrder, listOrders, searchOrders, cancelOrder, dayReport };

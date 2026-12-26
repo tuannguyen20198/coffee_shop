@@ -3,15 +3,9 @@ const express = require('express');
 const { staffOnly } = require('./identity');
 const online = require('../services/onlineService');
 const { parseItems } = require('./posRoutes');
-const { fail, object, text, optionalText, money } = require('./posInput');
+const { fail, object, text, optionalText, money, phone } = require('./posInput');
 
 const router = express.Router();
-
-function phone(value) {
-  const digits = typeof value === 'string' ? value.replace(/[\s.]/g, '') : '';
-  if (!/^0\d{9}$/.test(digits)) fail('phone', 'Số điện thoại gồm 10 số, bắt đầu bằng 0.');
-  return digits;
-}
 
 // Đơn online giới hạn chặt hơn đơn tại quầy.
 function items(list) {

@@ -9,15 +9,16 @@ const db = require('../repositories/db');
 const activityRepo = require('../repositories/activityRepository');
 const activity = require('../services/activityService');
 
-const { fail, isInt, object, text, optionalText, money, id, day, period } = require('./posInput');
+const { fail, isInt, object, text, optionalText, money, id, debtor, day, period } = require('./posInput');
 
 const router = express.Router();
 const ownerOnly = [requireUser, requireRole('owner')];
 
 function parseOrder(body) {
-  object(body, ['request_id', 'items', 'cash_received', 'transfer_amount', 'note', 'payment_method', 'discount_code'], 'body');
+  object(body, ['request_id', 'items', 'cash_received', 'transfer_amount', 'note', 'payment_method', 'discount_code',
+    'customer_name', 'phone'], 'body');
   const method = body.payment_method ?? 'cash';
-  if (!['cash', 'vietqr'].includes(method)) fail('payment_method', 'Thanh toán là cash hoặc vietqr.');
+  if (!['cash', 'vietqr', 'debt'].includes(method)) fail('payment_method', 'Thanh toán là cash, vietqr hoặc debt.');
   // vietqr: khách chuyển khoản, người bán tự kiểm tiền đã vào rồi mới ghi đơn (chưa nối ngân hàng).
   const transfer = method === 'vietqr';
   return {
@@ -25,7 +26,8 @@ function parseOrder(body) {
     transferAmount: transfer ? money(body.transfer_amount, 'transfer_amount') : null,
     requestId: text(body.request_id, 'request_id', 100),
     items: parseItems(body.items),
-    cashReceived: transfer ? null : money(body.cash_received, 'cash_received'),
+    cashReceived: method === 'cash' ? money(body.cash_received, 'cash_received') : null,
+    debtor: method === 'debt' ? debtor(body) : null,
     note: optionalText(body.note, 'note'),
     discountCode: optionalText(body.discount_code, 'discount_code'),
   };

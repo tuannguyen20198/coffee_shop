@@ -207,10 +207,17 @@ class _TableScreenState extends State<TableScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Đã thu tiền · ${paid['order_code']}'),
+        title: Text(
+          '${paid['payment_method'] == 'debt' ? 'Đã ghi nợ' : 'Đã thu tiền'}'
+          ' · ${paid['order_code']}',
+        ),
         content: Text(
           'Tổng ${formatPrice(paid['total'])}\n'
-          '${paid['payment_method'] == 'vietqr' ? 'Đã nhận chuyển khoản' : 'Tiền thừa ${formatPrice(paid['change'])}'}',
+          '${switch (paid['payment_method']) {
+            'vietqr' => 'Đã nhận chuyển khoản',
+            'debt' => 'Ghi nợ cho ${paid['customer_name']}',
+            _ => 'Tiền thừa ${formatPrice(paid['change'])}',
+          }}',
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         actions: [

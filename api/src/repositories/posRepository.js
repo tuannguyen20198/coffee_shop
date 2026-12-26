@@ -57,9 +57,10 @@ async function nextOrderCode(client) {
 async function insertOrder(client, o, lines) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, created_by, status, payment_method, total, cash_received, note,
-                             discount_code, discount)
-     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, $9) RETURNING id`,
-    [o.orderCode, o.requestId, o.userId, o.paymentMethod, o.total, o.cashReceived, o.note, o.discountCode, o.discount],
+                             discount_code, discount, customer_name, customer_phone)
+     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [o.orderCode, o.requestId, o.userId, o.paymentMethod, o.total, o.cashReceived, o.note, o.discountCode, o.discount,
+      o.debtor?.name ?? null, o.debtor?.phone ?? null],
   );
   for (const l of lines) {
     await client.query(
@@ -133,6 +134,7 @@ async function report(day, period = 'day') {
             coalesce(sum(total) FILTER (WHERE source = 'online'), 0)::int AS online_revenue,
             coalesce(sum(total) FILTER (WHERE payment_method = 'cash'), 0)::int AS cash_revenue,
             coalesce(sum(total) FILTER (WHERE payment_method = 'vietqr'), 0)::int AS transfer_revenue,
+            coalesce(sum(total) FILTER (WHERE payment_method = 'debt'), 0)::int AS debt_revenue,
             coalesce(sum(total) FILTER (WHERE (created_at ${VN})::time >= '10:00'
                                           AND (created_at ${VN})::time < '12:30'), 0)::int AS peak_revenue
        FROM pos_orders WHERE status = 'paid' AND ${inPeriod('created_at')}`,

@@ -78,6 +78,16 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Sổ nợ
+
+- **Ghi nợ:** nút **Ghi nợ** trong giỏ ở quầy, hoặc trong hộp Thu tiền của bàn. Bắt buộc tên và số điện thoại; khách đã nợ thì chạm tên để điền.
+- **Thu nợ:** ⋮ → **Sổ nợ** → chọn khách → **Thu nợ**, trả một phần hoặc hết, tiền mặt hoặc chuyển khoản.
+- **Tính tiền:** bán nợ tính vào doanh thu ngay ngày bán (dòng **Bán nợ**); thu nợ không tính doanh thu lần nữa. Thu nợ tiền mặt được cộng vào tiền mặt của ca đang mở. Hủy đơn nợ thì trừ nợ; đã trả nhiều hơn số còn lại thì sổ hiện số âm (quán còn giữ của khách).
+- Nhân viên ghi và thu nợ được; mọi lần đều vào Nhật ký.
+- Đơn online chưa ghi nợ được.
+
+Database `tambong` đã tạo trước đó: chạy thêm `015_them_so_no.up.sql`.
+
 ## Chuông báo và tìm đơn
 
 - **Báo ngay (realtime):** quầy giữ kênh WebSocket `/api/v1/pos/live`; việc ghi nào của quầy hay đơn khách đặt thành công thì server gửi tín hiệu, màn Bán / Bàn / Online / Bếp tải lại liền. Tin đầu tiên app gửi là vé đăng nhập (chỉ nhân viên, chủ quán). Đứt thì tự nối lại; vẫn hỏi định kỳ để dự phòng. Server sau proxy phải cho phép WebSocket; chạy nhiều tiến trình thì phải đổi cách báo.

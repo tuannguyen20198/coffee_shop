@@ -136,7 +136,7 @@ async function quote(tableId, discountCode, selection) {
   return { subtotal, discount, total };
 }
 
-async function pay(userId, tableId, { method, expectedTotal, cashReceived, discountCode, selection, requestId }) {
+async function pay(userId, tableId, { method, expectedTotal, cashReceived, discountCode, selection, requestId, debtor }) {
   const code = await locked(async (client) => {
     // Trả riêng mà bấm lại khi mạng chậm: trả đúng đơn đã thu, không thu hai lần.
     const splitId = selection ? `split:${requestId}` : null;
@@ -151,7 +151,7 @@ async function pay(userId, tableId, { method, expectedTotal, cashReceived, disco
     if (method === 'cash' && cashReceived < b.total) {
       throw new AppError(400, 'CASH_NOT_ENOUGH', 'Tiền khách đưa chưa đủ.', { total: b.total });
     }
-    const money = { ...b, method, cashReceived: method === 'cash' ? cashReceived : null };
+    const money = { ...b, method, debtor, cashReceived: method === 'cash' ? cashReceived : null };
     let paidCode = order.order_code;
     if (b.whole) {
       await tables.pay(client, order.id, money);
@@ -162,6 +162,7 @@ async function pay(userId, tableId, { method, expectedTotal, cashReceived, disco
       await tables.recount(client, order.id);
     }
     await stock.consume(client, paidCode, userId, b.lines);
+    if (debtor) await posService.logDebt(client, userId, debtor, paidCode, b.total);
     return paidCode;
   });
   return posService.format(await repo.findByCode(code));
