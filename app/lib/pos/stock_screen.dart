@@ -255,32 +255,35 @@ class _StockScreenState extends State<StockScreen> {
     padding: const EdgeInsets.all(12),
     children: [
       const Text('Chạm loại chi để ghi một khoản:'),
+      const Text('Mua nguyên liệu thì ghi ở ⋮ → Nhập hàng.'),
       Wrap(
         spacing: 8,
         children: [
           for (final e in _expenseNames.entries)
-            ActionChip(
-              key: Key('expense_${e.key}'),
-              label: Text(e.value),
-              onPressed: () => _form(
-                e.value,
-                {
-                  'amount': ('Số tiền (đồng)', ''),
-                  'date': (
-                    'Ngày chi (năm-tháng-ngày)',
-                    DateTime.now().toIso8601String().substring(0, 10),
-                  ),
-                  'note': ('Ghi chú', ''),
-                },
-                (v) => widget.api.post('/pos/admin/expenses', {
-                  'category': e.key,
-                  'amount':
-                      int.tryParse(v['amount']!.replaceAll('.', '')) ?? -1,
-                  'spent_on': v['date'],
-                  'note': v['note'],
-                }),
+            // Khoản "mua nguyên liệu" đã ghi trước đây vẫn hiện bên dưới.
+            if (e.key != 'ingredient')
+              ActionChip(
+                key: Key('expense_${e.key}'),
+                label: Text(e.value),
+                onPressed: () => _form(
+                  e.value,
+                  {
+                    'amount': ('Số tiền (đồng)', ''),
+                    'date': (
+                      'Ngày chi (năm-tháng-ngày)',
+                      DateTime.now().toIso8601String().substring(0, 10),
+                    ),
+                    'note': ('Ghi chú', ''),
+                  },
+                  (v) => widget.api.post('/pos/admin/expenses', {
+                    'category': e.key,
+                    'amount':
+                        int.tryParse(v['amount']!.replaceAll('.', '')) ?? -1,
+                    'spent_on': v['date'],
+                    'note': v['note'],
+                  }),
+                ),
               ),
-            ),
         ],
       ),
       for (final x in _profit!['expenses'])
@@ -325,8 +328,8 @@ class _StockScreenState extends State<StockScreen> {
             ),
           ),
         const Divider(),
-        row('Tiền đã mua hàng trong kỳ', 'purchases'),
-        row('Thu trừ tiền thực chi', 'cash_result'),
+        row('Giá trị hàng đã mua trong kỳ', 'purchases'),
+        row('Doanh thu trừ chi phí và hàng đã mua', 'cash_result'),
         const Divider(),
         const ListTile(title: Text('Nguyên liệu đã dùng')),
         for (final c in p['consumption'])

@@ -16,6 +16,69 @@ http.Response _json(Object data, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('nhập hàng còn nợ: gửi số lượng, giá, số trả trước', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Map<String, dynamic>? saved;
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'c@example.com', role: 'owner'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/pos/menu')) {
+          return _json({'categories': [], 'products': [], 'toppings': []});
+        }
+        if (path.endsWith('/pos/admin/suppliers')) {
+          return _json([
+            {'id': '4', 'name': 'Lò thịt', 'balance': 80000},
+          ]);
+        }
+        if (path.endsWith('/pos/admin/ingredients')) {
+          return _json([
+            {'id': '9', 'name': 'Sườn', 'unit': 'kg'},
+          ]);
+        }
+        if (request.method == 'POST') {
+          saved = jsonDecode(request.body);
+          return _json({'id': 1}, 201);
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('pos_suppliers');
+    await tap('add_purchase');
+    await tap('pick_supplier_4');
+    await tap('item_0_9');
+    await tester.enterText(find.byKey(const Key('quantity_0')), '2,5');
+    await tester.enterText(find.byKey(const Key('price_0')), '100.000');
+    await tap('pay_part');
+    await tester.enterText(find.byKey(const Key('paid')), '50.000');
+    await tap('save_purchase');
+
+    expect(saved?['supplier_id'], 4);
+    expect(saved?['items'], [
+      {'ingredient_id': 9, 'quantity': 2.5, 'unit_price': 100000},
+    ]);
+    expect(saved?['paid'], 50000);
+    expect(saved?['method'], 'drawer');
+  });
+
   testWidgets('chủ quán đổi quyền nhân viên và xem trước sau', (tester) async {
     tester.view.physicalSize = const Size(1280, 1600);
     tester.view.devicePixelRatio = 1;

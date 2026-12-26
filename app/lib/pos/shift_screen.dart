@@ -258,6 +258,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
             'Đầu ca ${formatPrice(s['opening_cash'])} · bán tiền mặt ${formatPrice(s['cash_sales'])}\n'
             'Hoàn đơn cũ ${formatPrice(s['refunds'])} · lấy ra ${formatPrice(s['paid_out'])}\n'
             'Phải có ${formatPrice(s['expected_cash'])} · đếm được ${formatPrice(s['counted_cash'])}'
+            '${(s['supplier_cash'] ?? 0) == 0 ? '' : '\nTrả nhà cung cấp từ ngăn kéo ${formatPrice(s['supplier_cash'])}'}'
             '${s['note'] == null ? '' : '\n${s['note']}'}',
           ),
           ..._others(s),
@@ -312,7 +313,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                   _field(
                     _paidOut,
                     'shift_paid_out',
-                    'Đã lấy ra để chi (bỏ trống nếu không)',
+                    'Lấy ra chi việc khác (trả hàng đã ghi ở Nhập hàng thì không tính)',
                   ),
                   _field(
                     _transfer,

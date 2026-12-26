@@ -17,7 +17,7 @@ router.get('/pos/shift', ...can('shift'), async (req, res) => {
   if (req.user.role !== 'owner') return send(res, shift);
   const flow = await repo.cashFlow(db, shift.id);
   return send(res, {
-    ...shift, ...flow, expected_cash: shift.opening_cash + flow.cash_sales - flow.refunds,
+    ...shift, ...flow, expected_cash: shift.opening_cash + flow.cash_sales - flow.refunds - flow.supplier_cash,
     expected_transfer: flow.transfer_sales + flow.debt_repaid_transfer,
   });
 });
@@ -49,7 +49,7 @@ router.post('/pos/shift/close', ...can('shift'), async (req, res) => {
     const shift = await repo.current(client);
     if (!shift) throw new AppError(409, 'NO_OPEN_SHIFT', 'Chưa mở ca.');
     const flow = await repo.cashFlow(client, shift.id);
-    const expected = shift.opening_cash + flow.cash_sales - flow.refunds - paidOut;
+    const expected = shift.opening_cash + flow.cash_sales - flow.refunds - flow.supplier_cash - paidOut;
     await repo.close(client, shift.id, {
       userId: req.user.id, cashSales: flow.cash_sales, refunds: flow.refunds, paidOut, expected, counted, note, flow, countedTransfer,
     });

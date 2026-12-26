@@ -194,6 +194,15 @@ Database `tambong` đã tạo trước đó: chạy thêm `019_them_nhat_ky_truo
 
 Database `tambong` đã tạo trước đó: chạy thêm `021_them_doi_soat_ca.up.sql`.
 
+## Nhập hàng và công nợ nhà cung cấp
+⋮ → Nhập hàng (cần quyền kho).
+- Phiếu nhập: nhà cung cấp (hoặc "Mua lẻ"), ngày, các dòng nguyên liệu, trả đủ hoặc còn nợ. Tồn kho tự cộng, giá nhập được cập nhật.
+- Ba cách trả: **tiền trong ngăn kéo** (tự trừ vào tiền của ca, đừng ghi thêm ở "Lấy ra chi việc khác"), tiền mặt ngoài, chuyển khoản.
+- Nhập nhầm: chạm vào phiếu để hủy; kho trừ lại, số trả kèm phiếu không còn tính.
+- Không còn ghi "Mua nguyên liệu" ở Chi phí (trước đây dễ bị tính hai lần). Khoản đã ghi vẫn giữ. Nút "Nhập" ở màn Kho vẫn còn để chỉnh nhanh, đừng dùng cả hai cho cùng một lần mua.
+
+Database `tambong` đã tạo trước đó: chạy thêm `022_them_nha_cung_cap.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |

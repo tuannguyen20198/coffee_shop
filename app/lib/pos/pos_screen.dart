@@ -26,6 +26,7 @@ import 'product_widgets.dart';
 import 'settings_screen.dart';
 import 'shift_screen.dart';
 import 'stock_screen.dart';
+import 'suppliers_screen.dart';
 import 'tables_screen.dart';
 
 /// Một mục trên thanh tiêu đề (biểu tượng ở màn rộng, dòng trong menu ở điện thoại).
@@ -222,6 +223,13 @@ class _PosScreenState extends State<PosScreen> {
         'Kho và lợi nhuận',
         Icons.inventory_2,
         () => _open(StockScreen(api: widget.auth.api)),
+      ),
+    if (_can('stock'))
+      _Action(
+        'pos_suppliers',
+        'Nhập hàng',
+        Icons.local_shipping,
+        () => _open(SuppliersScreen(api: widget.auth.api)),
       ),
     if (_can('menu'))
       _Action(

@@ -61,8 +61,16 @@ async function cashFlow(client, shiftId) {
       WHERE s.id = $1`,
     [shiftId],
   );
+  // Trả nhà cung cấp bằng tiền trong ngăn kéo.
+  const suppliers = await client.query(
+    `SELECT coalesce(sum(p.amount), 0)::int AS supplier_cash
+       FROM pos_supplier_payments p JOIN pos_shifts s ON p.created_at >= s.opened_at
+      WHERE s.id = $1 AND p.method = 'drawer' AND p.voided_at IS NULL`,
+    [shiftId],
+  );
   // Khách trả nợ bằng tiền mặt trong ca cũng nằm trong ngăn kéo.
   return {
+    ...suppliers.rows[0],
     ...rows[0], ...others.rows[0], ...debts.rows[0],
     cash_sales: rows[0].cash_sales + debts.rows[0].debt_repaid_cash,
   };
@@ -72,9 +80,10 @@ async function close(client, shiftId, s) {
   await client.query(
     `UPDATE pos_shifts SET closed_at = now(), closed_by = $2, cash_sales = $3, refunds = $4, paid_out = $5,
             expected_cash = $6, counted_cash = $7, note = $8, transfer_sales = $9, debt_sales = $10,
-            debt_repaid_cash = $11, debt_repaid_transfer = $12, counted_transfer = $13 WHERE id = $1`,
+            debt_repaid_cash = $11, debt_repaid_transfer = $12, counted_transfer = $13, supplier_cash = $14 WHERE id = $1`,
     [shiftId, s.userId, s.cashSales, s.refunds, s.paidOut, s.expected, s.counted, s.note, s.flow.transfer_sales,
-      s.flow.debt_sales, s.flow.debt_repaid_cash, s.flow.debt_repaid_transfer, s.countedTransfer],
+      s.flow.debt_sales, s.flow.debt_repaid_cash, s.flow.debt_repaid_transfer, s.countedTransfer,
+      s.flow.supplier_cash],
   );
 }
 
