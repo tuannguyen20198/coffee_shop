@@ -8,10 +8,14 @@ const userRepository = require('../repositories/userRepository');
 const orderRepository = require('../repositories/orderRepository');
 const { readAccessToken } = require('../services/tokens');
 const liveHub = require('../services/liveHub');
+const posHub = require('../services/posHub');
 const { AppError, unauthenticated, notFound, internalError, toBody } = require('../errors');
 const { orderNotFound } = require('../services/orderLifecycleService');
 
 const LIVE_PATH = /^\/api\/v1\/orders\/([^/]+)\/live$/;
+const POS_PATH = '/api/v1/pos/live';
+const POS_AUTH_MS = 5_000; // nối xong phải gửi vé trong khoảng này
+const CLOSE_FORBIDDEN = 4403;
 const HEARTBEAT_MS = 30_000; // ping mỗi 30 giây; không trả pong trước lần sau thì coi như đã mất
 const CLOSE_TOKEN_EXPIRED = 4401; // mã đóng kênh khi vé hết hạn: app đổi vé rồi nối lại
 
@@ -78,12 +82,45 @@ async function onConnection(ws, { orderCode, expiresAt }) {
   }
 }
 
+// Kênh của quầy. Trình duyệt không gửi được header khi mở WebSocket nên vé là tin nhắn đầu tiên
+// (không đưa vé lên địa chỉ, vì địa chỉ hay bị ghi log).
+function onPosConnection(ws) {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('error', () => ws.terminate());
+  let timer = setTimeout(() => ws.close(CLOSE_TOKEN_EXPIRED, 'Thieu ve'), POS_AUTH_MS);
+  timer.unref();
+  ws.on('close', () => {
+    clearTimeout(timer);
+    posHub.leave(ws);
+  });
+  ws.once('message', async (data) => {
+    clearTimeout(timer);
+    try {
+      const token = readAccessToken(String(data));
+      const user = token && (await userRepository.findActiveById(token.userId));
+      if (!user) return ws.close(CLOSE_TOKEN_EXPIRED, 'Ve khong dung');
+      if (!['staff', 'owner'].includes(user.role)) return ws.close(CLOSE_FORBIDDEN, 'Khong duoc phep');
+      // Hết hạn vé thì đóng: nối lại bằng vé mới, quyền được kiểm lại.
+      timer = setTimeout(() => ws.close(CLOSE_TOKEN_EXPIRED, 'Ve da het han'), token.expiresAt - Date.now());
+      timer.unref();
+      posHub.join(ws);
+    } catch (err) {
+      console.error(err);
+      ws.close(1011, 'Loi may chu');
+    }
+  });
+}
+
 // Gắn kênh vào máy chủ HTTP (gọi sau app.listen, ở server.js và trong test).
 function attachLive(server) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
+    if (new URL(req.url, 'http://localhost').pathname === POS_PATH) {
+      return wss.handleUpgrade(req, socket, head, onPosConnection);
+    }
     authorize(req).then(
       (ctx) => wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, ctx)),
       (err) => {

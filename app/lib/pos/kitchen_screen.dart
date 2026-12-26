@@ -1,9 +1,13 @@
 // Màn hình bếp: món cần làm của bàn, mang về và online, cũ trước. Tự tải lại mỗi 5 giây.
+
+import '../api_client.dart';
+import 'chime.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../api_client.dart';
+import 'pos_live.dart';
 
 class KitchenScreen extends StatefulWidget {
   const KitchenScreen({super.key, required this.api});
@@ -18,17 +22,20 @@ class _KitchenScreenState extends State<KitchenScreen> {
   String? _error;
   Timer? _timer;
   bool _busy = false;
+  Set<String>? _seen; // món đã thấy; null = chưa tải lần nào
 
   @override
   void initState() {
     super.initState();
     _load();
+    posChanges.addListener(_load);
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    posChanges.removeListener(_load);
     super.dispose();
   }
 
@@ -36,6 +43,13 @@ class _KitchenScreenState extends State<KitchenScreen> {
     try {
       final data = await widget.api.get('/pos/kitchen') as List<dynamic>;
       if (mounted) {
+        // Có món chưa thấy bao giờ thì reo (lần mở màn đầu tiên không reo).
+        final items = {
+          for (final t in data)
+            for (final i in t['items']) '${t['order_code']}:${i['id']}',
+        };
+        if (_seen != null && !_seen!.containsAll(items)) ring();
+        _seen = {...?_seen, ...items};
         setState(() {
           _tickets = data;
           _error = null;

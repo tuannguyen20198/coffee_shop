@@ -9,11 +9,13 @@ import '../api_client.dart';
 import '../auth_controller.dart';
 import '../models.dart';
 import 'activity_screen.dart';
+import 'chime.dart';
 import 'dashboard_screen.dart';
 import 'kitchen_screen.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
 import 'online_orders_screen.dart';
+import 'pos_live.dart';
 import 'pos_models.dart';
 import 'product_widgets.dart';
 import 'settings_screen.dart';
@@ -31,8 +33,9 @@ class _Action {
 }
 
 class PosScreen extends StatefulWidget {
-  const PosScreen({super.key, required this.auth});
+  const PosScreen({super.key, required this.auth, this.live});
   final AuthController auth;
+  final PosConnector? live;
 
   @override
   State<PosScreen> createState() => _PosScreenState();
@@ -46,13 +49,20 @@ class _PosScreenState extends State<PosScreen> {
   int _newOnline = 0; // đơn online chưa ai nhận
   int _tab = 0; // mục đang chọn ở thanh dưới (chỉ màn hẹp)
   Timer? _timer;
+  PosLive? _live;
 
   @override
   void initState() {
     super.initState();
     _load();
     _checkOnline();
+    // Server báo thì hỏi ngay; hỏi định kỳ chỉ để dự phòng khi đứt kênh.
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _checkOnline());
+    posChanges.addListener(_checkOnline);
+    final connector = widget.live;
+    if (connector != null) {
+      _live = PosLive(widget.auth.api, connector)..start();
+    }
   }
 
   Future<void> _checkOnline() async {
@@ -62,6 +72,7 @@ class _PosScreenState extends State<PosScreen> {
       final count = data.where((o) => o['progress'] == 'new').length;
       final more = count > _newOnline;
       if (more) {
+        ring();
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Có đơn online mới')));
       }
@@ -75,6 +86,8 @@ class _PosScreenState extends State<PosScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    posChanges.removeListener(_checkOnline);
+    _live?.stop();
     _cart.dispose();
     super.dispose();
   }
@@ -180,6 +193,15 @@ class _PosScreenState extends State<PosScreen> {
         () => _open(SettingsScreen(api: widget.auth.api)),
       ),
     ],
+    _Action(
+      'pos_chime',
+      chimeOn ? 'Tắt chuông báo' : 'Bật chuông báo',
+      chimeOn ? Icons.notifications_active : Icons.notifications_off,
+      () {
+        setState(() => chimeOn = !chimeOn);
+        ring(); // bật lại thì nghe thử ngay
+      },
+    ),
     _Action('pos_reload', 'Tải lại thực đơn', Icons.refresh, _load),
     _Action('pos_logout', 'Đăng xuất', Icons.logout, widget.auth.logout),
   ];
@@ -197,7 +219,10 @@ class _PosScreenState extends State<PosScreen> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      Listener(onPointerDown: (_) => unlockChime(), child: _layout(context));
+
+  Widget _layout(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     if (wide) return _sellScreen(wide);
 

@@ -1,13 +1,16 @@
 // Một bàn: các món đã gọi, đánh dấu đã bưng ra, gọi thêm, chuyển bàn, gộp bàn,
 // tách hóa đơn, thu tiền.
-import 'dart:async';
-
-import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
 import '../models.dart';
 import 'add_items_screen.dart';
+
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
 import 'pay_table_dialog.dart';
+import 'pos_live.dart';
 import 'pos_models.dart';
 import 'split_dialog.dart';
 
@@ -41,12 +44,14 @@ class _TableScreenState extends State<TableScreen> {
   void initState() {
     super.initState();
     _load();
+    posChanges.addListener(_load);
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    posChanges.removeListener(_load);
     super.dispose();
   }
 

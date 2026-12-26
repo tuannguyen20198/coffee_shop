@@ -14,6 +14,7 @@ const menuRoutes = require('./routes/menuRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const authRoutes = require('./routes/authRoutes');
 const liveRoutes = require('./routes/liveRoutes');
+const posHub = require('./services/posHub');
 const pushRoutes = require('./routes/pushRoutes');
 const posRoutes = require('./routes/posRoutes');
 const stockRoutes = require('./routes/stockRoutes');
@@ -37,6 +38,7 @@ api.get('/health', (req, res) => {
 });
 
 api.use(authRoutes);
+api.use(posHub.notifyAfterWrite); // việc ghi thành công thì báo quầy (kênh /pos/live)
 api.use(menuRoutes);
 api.use(orderRoutes);
 api.use(liveRoutes.router);

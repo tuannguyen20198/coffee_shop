@@ -2,7 +2,7 @@
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { acceptingOnline } = require('../src/services/settingsService');
-const { startServer, dbSkip, closeDb, newCustomer, auth } = require('./helpers');
+const { startServer, dbSkip, closeDb, exclusiveSales, newCustomer, auth } = require('./helpers');
 
 after(closeDb);
 
@@ -19,6 +19,7 @@ test('nhận đơn theo giờ Việt Nam; mở / đóng thủ công thì bỏ qu
 
 test('chủ quán lưu cài đặt; nhân viên không được; dữ liệu sai bị từ chối', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t); // cài đặt là một dòng chung, file test khác cũng sửa
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const path = '/pos/admin/settings';

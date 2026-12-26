@@ -137,3 +137,30 @@ test('giao tận nơi: server tính phí, có bước đang giao', { skip: dbSki
   assert.equal(after_.delivery_total - before.delivery_total, 10000);
   await settings({ delivery_enabled: false, delivery_fee: 0, free_delivery_from: null });
 });
+
+test('tìm đơn theo số điện thoại, mã đơn, tên; chỉ người của quán', { skip: dbSkip }, async (t) => {
+  const call = await startServer(t);
+  await exclusiveSales(t);
+  const owner = auth(await newCustomer(0, 'owner'));
+  const staff = auth(await newCustomer(0, 'staff'));
+  const tag = randomUUID().slice(0, 8);
+  const post = (path, body, headers) => call('POST', path, { body, headers });
+  await call('PUT', '/pos/admin/settings', { body: { open_time: '00:00', close_time: '23:59', online_mode: 'open' }, headers: owner });
+  const category = (await post('/pos/admin/categories', { name: `Tìm ${tag}` }, owner)).body.data;
+  const product = (await post('/pos/admin/products', { category_id: Number(category.id), name: `Cơm tìm ${tag}`, price: 30000 }, owner)).body.data;
+  const phone = `09${String(randomInt(0, 1e8)).padStart(8, '0')}`;
+  const made = (await post('/shop/orders', {
+    request_id: randomUUID(), customer_name: `Khách ${tag}`, phone, pickup_time: '23:59',
+    items: [{ product_id: Number(product.id), quantity: 1 }],
+  })).body.data;
+
+  const search = (q, headers = staff) => call('GET', `/pos/orders/search?q=${encodeURIComponent(q)}`, { headers });
+  const codes = async (q) => (await search(q)).body.data.map((o) => o.order_code);
+  assert.deepEqual(await codes(phone.slice(-7)), [made.order_code]);
+  assert.deepEqual(await codes(`khách ${tag}`), [made.order_code]);
+  assert.ok((await codes(made.order_code.toLowerCase())).includes(made.order_code));
+  assert.deepEqual(await codes('%%%'), []);
+  assert.equal((await search('09')).status, 400);
+  assert.equal((await search(phone, {})).status, 401);
+  await post(`/pos/online-orders/${made.order_code}/cancel`, { reason: 'dọn test' }, staff);
+});

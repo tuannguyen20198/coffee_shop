@@ -41,6 +41,10 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
         'toppings': [],
       });
     }
+    if (path == '/pos/orders/search') {
+      expect(request.url.queryParameters['q'], '0901234');
+      return _json([]);
+    }
     if (path == '/pos/tables' ||
         path == '/pos/kitchen' ||
         path == '/pos/online-orders') {
@@ -308,6 +312,25 @@ void main() {
     await tester.tap(find.byKey(const Key('down_category_1')));
     await tester.pumpAndSettle();
     expect(calls, contains('PUT /pos/admin/categories/order {"ids":[2,1]}'));
+  });
+
+  testWidgets('tìm đơn theo số điện thoại', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    await tester.pumpWidget(TamBongApp(api: _api('staff', calls)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_orders')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('order_search')), '0901234');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(calls, contains('GET /pos/orders/search'));
+    expect(find.byKey(const Key('date_label')), findsNothing);
+    await tester.tap(find.byKey(const Key('order_search_clear')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('date_label')), findsOneWidget);
   });
 
   testWidgets('đặt số suất mỗi ngày cho món', (tester) async {

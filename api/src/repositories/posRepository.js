@@ -94,6 +94,18 @@ async function listByDay(day) {
   return rows;
 }
 
+// Tìm ở mọi ngày theo một phần mã đơn, số điện thoại hoặc tên khách; mới nhất trước.
+async function search(text) {
+  // Ký tự % và _ người dùng gõ là chữ thường, không phải ký hiệu tìm.
+  const pattern = `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+  const { rows } = await db.query(
+    `${ORDER_SELECT} WHERE o.order_code ILIKE $1 OR o.customer_phone ILIKE $1 OR o.customer_name ILIKE $1
+      ORDER BY o.id DESC LIMIT 50`,
+    [pattern],
+  );
+  return rows;
+}
+
 // Đơn online chưa thu tiền, giờ lấy sớm trước.
 async function listOpenOnline() {
   const { rows } = await db.query(`${ORDER_SELECT} WHERE o.source = 'online' AND o.status = 'pending' ORDER BY o.pickup_at, o.id`);
@@ -316,5 +328,5 @@ async function removeStaff(id, client = db) {
 module.exports = {
   setSoldOut, reorderProducts, reorderCategories, lockProduct, lockTopping, findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
   menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
-  listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
+  search, listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
 };

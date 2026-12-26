@@ -1,11 +1,15 @@
 // Sơ đồ bàn: bàn trống / đang có khách, số tiền, số món chưa bưng ra. Tự tải lại mỗi 10 giây.
-import 'dart:async';
-
-import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
 import '../models.dart';
+
+import 'dart:async';
+
 import 'form_dialog.dart';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'pos_live.dart';
 import 'pos_models.dart';
 import 'table_screen.dart';
 
@@ -33,12 +37,14 @@ class _TablesScreenState extends State<TablesScreen> {
   void initState() {
     super.initState();
     _load();
+    posChanges.addListener(_load);
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    posChanges.removeListener(_load);
     super.dispose();
   }
 

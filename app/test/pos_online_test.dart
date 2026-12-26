@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:caphe_go/api_client.dart';
 import 'package:caphe_go/main_pos.dart';
+import 'package:caphe_go/pos/chime.dart';
 import 'package:caphe_go/session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -59,9 +60,14 @@ void main() {
         ]);
       }),
     );
+    var rings = 0;
+    final original = playChime;
+    playChime = () => rings++;
+    addTearDown(() => playChime = original);
     await tester.pumpWidget(TamBongApp(api: api));
     await tester.pumpAndSettle();
     expect(find.text('1'), findsOneWidget); // huy hiệu đơn mới
+    expect(rings, 1);
 
     await tester.tap(find.byKey(const Key('pos_online')));
     await tester.pumpAndSettle();
@@ -125,5 +131,62 @@ void main() {
     expect(posts, [
       '/pos/online-orders/TTB-261226-002/advance {"progress":"delivering"}',
     ]);
+  });
+
+  testWidgets('server báo là reo ngay, không đợi tới lượt hỏi', (tester) async {
+    var orders = <Map<String, dynamic>>[];
+    var rings = 0;
+    final original = playChime;
+    playChime = () => rings++;
+    addTearDown(() => playChime = original);
+    void Function()? message;
+    final sent = <String>[];
+    var closed = false;
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 've-cua-quay',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'x@x.vn', role: 'staff'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path.split('/api/v1').last;
+        return http.Response(
+          jsonEncode({
+            'data': path == '/pos/menu'
+                ? {'categories': [], 'products': [], 'toppings': []}
+                : orders,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      TamBongApp(
+        api: api,
+        live: (url, token, {required onMessage, required onClose}) {
+          sent.add('${url.scheme} ${url.path.split('/api/v1').last} $token');
+          message = onMessage;
+          return () => closed = true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(sent, ['ws /pos/live ve-cua-quay']);
+    expect(rings, 0);
+
+    orders = [
+      {'order_code': 'TTB-261226-007', 'progress': 'new'},
+    ];
+    message!();
+    await tester.pumpAndSettle(); // chưa tới 15 giây
+    expect(rings, 1);
+    expect(find.text('Có đơn online mới'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(closed, isTrue);
   });
 }

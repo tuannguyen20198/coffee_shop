@@ -78,6 +78,12 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Chuông báo và tìm đơn
+
+- **Báo ngay (realtime):** quầy giữ kênh WebSocket `/api/v1/pos/live`; việc ghi nào của quầy hay đơn khách đặt thành công thì server gửi tín hiệu, màn Bán / Bàn / Online / Bếp tải lại liền. Tin đầu tiên app gửi là vé đăng nhập (chỉ nhân viên, chủ quán). Đứt thì tự nối lại; vẫn hỏi định kỳ để dự phòng. Server sau proxy phải cho phép WebSocket; chạy nhiều tiến trình thì phải đổi cách báo.
+- **Chuông:** reo khi có đơn online mới, và khi màn Bếp có món mới. Bản web phát tiếng (trình duyệt chỉ cho phát sau khi đã chạm vào trang ít nhất một lần); app cài trên iOS / Android chỉ rung. Tắt ở ⋮ → **Tắt chuông báo**; tải lại trang thì bật lại. Không reo khi app / tab đang đóng.
+- **Tìm đơn:** ô ở đầu màn Đơn hàng, gõ ít nhất 3 ký tự của mã đơn, số điện thoại hoặc tên khách. Tìm mọi ngày, tối đa 50 đơn mới nhất. Tên phải gõ đúng dấu.
+
 ## Gộp bàn, tách hóa đơn
 
 Ở màn một bàn, trên thanh tiêu đề:

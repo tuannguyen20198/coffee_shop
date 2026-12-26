@@ -5,17 +5,21 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'auth_controller.dart';
+import 'pos/pos_live.dart';
 import 'pos/pos_screen.dart';
 import 'screens/login_screen.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'web_api_url.dart';
 
-void main() => runApp(const TamBongApp());
+void main() => runApp(const TamBongApp(live: platformPosConnector));
 
 class TamBongApp extends StatefulWidget {
-  const TamBongApp({super.key, this.api});
+  const TamBongApp({super.key, this.api, this.live});
   final ApiClient? api;
+
+  /// Kênh báo tin của quầy; null trong test (không mở kết nối thật).
+  final PosConnector? live;
 
   @override
   State<TamBongApp> createState() => _TamBongAppState();
@@ -56,6 +60,7 @@ class _TamBongAppState extends State<TamBongApp> {
         AuthStatus.signedOut => LoginScreen(auth: _auth),
         AuthStatus.signedIn when _auth.user?.role != 'customer' => PosScreen(
           auth: _auth,
+          live: widget.live,
         ),
         AuthStatus.signedIn => Scaffold(
           body: Center(

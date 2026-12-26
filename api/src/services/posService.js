@@ -117,6 +117,8 @@ async function listOrders(day) {
   return (await repo.listByDay(day)).map(format);
 }
 
+const searchOrders = async (text) => (await repo.search(text)).map(format);
+
 async function cancelOrder(userId, code, reason) {
   const changed = await db.withTransaction(async (client) => {
     const done = await repo.cancel(code, userId, reason, client);
@@ -142,4 +144,4 @@ async function dayReport(day, period) {
   };
 }
 
-module.exports = { price, format, priceLines, discountAmount, quote, createOrder, listOrders, cancelOrder, dayReport };
+module.exports = { price, format, priceLines, discountAmount, quote, createOrder, listOrders, searchOrders, cancelOrder, dayReport };

@@ -1,10 +1,13 @@
 // Đơn online chưa thu tiền: nhận đơn, báo xong, thu tiền khi khách lấy. Tự tải lại mỗi 10 giây.
+
+import '../api_client.dart';
+import '../models.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../api_client.dart';
-import '../models.dart';
+import 'pos_live.dart';
 
 class OnlineOrdersScreen extends StatefulWidget {
   const OnlineOrdersScreen({super.key, required this.api});
@@ -24,12 +27,14 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
   void initState() {
     super.initState();
     _load();
+    posChanges.addListener(_load);
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load());
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    posChanges.removeListener(_load);
     super.dispose();
   }
 

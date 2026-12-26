@@ -99,6 +99,12 @@ router.get('/pos/orders', ...staffOnly, async (req, res) => {
   res.json({ data: await posService.listOrders(day(req.query.date)) });
 });
 
+router.get('/pos/orders/search', ...staffOnly, async (req, res) => {
+  const q = text(req.query.q, 'q', 60);
+  if (q.length < 3) fail('q', 'Gõ ít nhất 3 ký tự.');
+  res.json({ data: await posService.searchOrders(q) });
+});
+
 router.post('/pos/orders/:code/cancel', ...ownerOnly, async (req, res) => {
   const reason = text(object(req.body, ['reason'], 'body').reason, 'reason');
   res.json({ data: await posService.cancelOrder(req.user.id, req.params.code, reason) });

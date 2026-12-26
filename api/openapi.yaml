@@ -713,6 +713,18 @@ paths:
         '403': { description: Vai trò không được làm việc này }
         '409': { description: Món đã hết, mã giảm giá không dùng được, hoặc số tiền chuyển khoản không khớp (TOTAL_CHANGED) }
 
+  /pos/orders/search:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Tìm đơn theo mã, số điện thoại hoặc tên khách (tối đa 50 đơn mới nhất)'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 3 } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/orders/{code}/cancel:
     parameters:
       - { name: code, in: path, required: true, schema: { type: string } }
