@@ -35,7 +35,7 @@ Hệ thống mới chạy trên máy phát triển, **chưa đưa lên máy ch�
 ### Nền tảng và an toàn
 - Web cài được lên màn hình chính (PWA); app iOS chạy trên máy ảo.
 - Đăng nhập bằng mã gửi email.
-- Sao lưu hằng ngày 14:30 có khôi phục thử. Lịch này đang sao lưu database `tambong`, **không phải** `tambong_saas` mà server nhánh `saas` đang dùng.
+- Sao lưu hằng ngày 14:30 có khôi phục thử. Lịch này sao lưu database `tambong_saas` mà server đang dùng.
 
 ## Chưa làm
 
