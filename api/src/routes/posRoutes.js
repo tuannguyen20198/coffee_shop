@@ -4,6 +4,7 @@ const { requireUser, requireRole, staffOnly } = require('./identity');
 const { AppError } = require('../errors');
 const repo = require('../repositories/posRepository');
 const posService = require('../services/posService');
+const settings = require('../repositories/settingsRepository');
 
 const { fail, isInt, object, text, optionalText, money, id, day, period } = require('./posInput');
 
@@ -76,7 +77,9 @@ function parseDiscount(body) {
   };
 }
 
-router.get('/pos/menu', ...staffOnly, async (req, res) => res.json({ data: await repo.menu() }));
+router.get('/pos/menu', ...staffOnly, async (req, res) => {
+  res.json({ data: { ...(await repo.menu()), qr_image_url: (await settings.get()).qr_image_url } });
+});
 
 router.post('/pos/orders', ...staffOnly, async (req, res) => {
   const { order, created } = await posService.createOrder(req.user.id, parseOrder(req.body));

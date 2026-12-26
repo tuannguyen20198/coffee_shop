@@ -77,6 +77,11 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Cài đặt (chủ quán)
+
+Giờ mở cửa (mặc định 05:00–14:00), nhận đơn online theo giờ / luôn nhận / tạm đóng, và địa chỉ ảnh QR (https) hiện khi bấm Chuyển khoản. Bán tại quầy không bị chặn theo giờ.
+Database `tambong` đã tạo trước đó: chạy thêm `007_them_cai_dat_quan.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |
@@ -84,6 +89,6 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 | 3 | VietQR TPBank và đối soát; in hóa đơn và phiếu bếp; hoàn tiền và lịch sử thao tác |
 | 4b | Tải ảnh món từ máy |
 
-- **VietQR tự đối soát:** cần tài khoản TPBank hoặc nhà cung cấp VietQR có webhook, và server có địa chỉ https. Chưa có thì người bán xác nhận bằng tay. App cũng chưa hiện ảnh QR: quán dùng QR in sẵn.
+- **VietQR tự đối soát:** cần tài khoản TPBank hoặc nhà cung cấp VietQR có webhook, và server có địa chỉ https. Chưa có thì người bán xác nhận bằng tay. QR hiện là ảnh cố định, khách tự nhập số tiền.
 - Giá cơm sườn bì chả, cơm thập cẩm, canh, nước và các topping ngoài bì là giá gợi ý, cần chủ quán sửa.
 - Sao lưu dùng `scripts/backup.sh` (xem `docs/van-hanh.md`).

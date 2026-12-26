@@ -90,6 +90,15 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
         },
       ]);
     }
+    if (path == '/pos/admin/settings') {
+      return _json({
+        'open_time': '05:00',
+        'close_time': '14:00',
+        'online_mode': 'auto',
+        'qr_image_url': null,
+        'accepting_online': true,
+      });
+    }
     const lists = [
       '/pos/orders',
       '/pos/admin/discounts',
@@ -269,6 +278,28 @@ void main() {
     await tester.tap(find.byKey(const Key('pos_dashboard')));
     await tester.pumpAndSettle();
     expect(find.text('Doanh thu'), findsWidgets);
+  });
+
+  testWidgets('chủ quán sửa giờ và tạm đóng đơn online', (tester) async {
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    await tester.pumpWidget(TamBongApp(api: _api('owner', calls)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_settings')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('settings_open')), '06:00');
+    await tester.tap(find.byKey(const Key('mode_closed')));
+    await tester.tap(find.byKey(const Key('settings_save')));
+    await tester.pumpAndSettle();
+    expect(
+      calls,
+      contains(
+        'PUT /pos/admin/settings {"open_time":"06:00","close_time":"14:00",'
+        '"online_mode":"closed","qr_image_url":""}',
+      ),
+    );
   });
 
   testWidgets('nhân viên không thấy doanh thu và quản lý thực đơn', (

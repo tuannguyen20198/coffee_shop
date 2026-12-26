@@ -791,6 +791,30 @@ paths:
         '404': { description: Không có nhóm này }
         '409': { description: Nhóm còn món (CATEGORY_NOT_EMPTY) }
 
+  /pos/admin/settings:
+    get:
+      tags: [Bán tại quầy]
+      summary: Cài đặt quán và đang nhận đơn online hay không (chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    put:
+      tags: [Bán tại quầy]
+      summary: Lưu cài đặt quán (chủ quán)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [open_time, close_time, online_mode], properties: { open_time: { type: string }, close_time: { type: string }, online_mode: { type: string, enum: [auto, open, closed] }, qr_image_url: { type: string } } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '400': { description: Dữ liệu gửi lên không đúng }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/products:
     post:
       tags: [Bán tại quầy]

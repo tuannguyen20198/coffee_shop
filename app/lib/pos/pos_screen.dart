@@ -9,6 +9,7 @@ import 'dashboard_screen.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
 import 'pos_models.dart';
+import 'settings_screen.dart';
 import 'stock_screen.dart';
 
 /// Một mục trên thanh tiêu đề (biểu tượng ở màn rộng, dòng trong menu ở điện thoại).
@@ -85,6 +86,12 @@ class _PosScreenState extends State<PosScreen> {
         'Quản lý thực đơn',
         Icons.restaurant_menu,
         () => _open(MenuAdminScreen(api: widget.auth.api)),
+      ),
+      _Action(
+        'pos_settings',
+        'Cài đặt',
+        Icons.settings,
+        () => _open(SettingsScreen(api: widget.auth.api)),
       ),
     ],
     _Action('pos_reload', 'Tải lại thực đơn', Icons.refresh, _load),
@@ -188,6 +195,7 @@ class _PosScreenState extends State<PosScreen> {
       cart: _cart,
       toppings: menu.toppings,
       discountCodes: menu.discountCodes,
+      qrImageUrl: menu.qrImageUrl,
       api: widget.auth.api,
     );
 
@@ -296,7 +304,9 @@ class _CartPanel extends StatelessWidget {
     required this.toppings,
     required this.api,
     required this.discountCodes,
+    required this.qrImageUrl,
   });
+  final String? qrImageUrl;
   final List<String> discountCodes;
   final PosCart cart;
   final List<PosTopping> toppings;
@@ -333,7 +343,12 @@ class _CartPanel extends StatelessWidget {
       context: context,
       barrierDismissible: false,
       builder: (_) => transfer
-          ? _TransferDialog(cart: cart, api: api, total: total)
+          ? _TransferDialog(
+              cart: cart,
+              api: api,
+              total: total,
+              qrImageUrl: qrImageUrl,
+            )
           : _CashDialog(cart: cart, api: api, total: total),
     );
     if (order == null || !context.mounted) return;
@@ -656,7 +671,9 @@ class _TransferDialog extends StatefulWidget {
     required this.cart,
     required this.api,
     required this.total,
+    required this.qrImageUrl,
   });
+  final String? qrImageUrl;
   final int total;
   final PosCart cart;
   final ApiClient api;
@@ -706,6 +723,17 @@ class _TransferDialogState extends State<_TransferDialog> {
               key: const Key('pos_transfer_total'),
               style: theme.textTheme.headlineMedium,
             ),
+            if (widget.qrImageUrl != null)
+              Image.network(
+                widget.qrImageUrl!,
+                key: const Key('pos_qr'),
+                width: 240,
+                height: 240,
+                // Bản web: máy chủ ảnh không cho tải chéo trang thì hiện bằng thẻ <img>.
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                errorBuilder: (_, _, _) =>
+                    const Text('Không tải được ảnh QR, dùng mã in ở quầy.'),
+              ),
             const SizedBox(height: 12),
             const Text(
               'Khách quét mã QR của quán. Chỉ bấm "Đã nhận tiền" khi app ngân '

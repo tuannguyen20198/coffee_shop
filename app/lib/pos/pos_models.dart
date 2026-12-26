@@ -45,7 +45,9 @@ class PosMenu {
     : categories = [for (final c in j['categories']) PosCategory(c)],
       products = [for (final p in j['products']) PosProduct(p)],
       toppings = [for (final t in j['toppings']) PosTopping(t)],
-      discountCodes = [for (final d in j['discounts'] ?? []) '${d['code']}'];
+      discountCodes = [for (final d in j['discounts'] ?? []) '${d['code']}'],
+      qrImageUrl = j['qr_image_url'];
+  final String? qrImageUrl;
   final List<PosCategory> categories;
   final List<PosProduct> products;
   final List<PosTopping> toppings;
