@@ -24,7 +24,7 @@ async function today(userId) {
 // Đang trong ca rồi thì không mở thêm (bấm hai lần không tạo hai lượt).
 async function clockIn(userId) {
   await db.query(
-    'INSERT INTO pos_attendance (user_id) VALUES ($1) ON CONFLICT (user_id) WHERE clock_out IS NULL DO NOTHING',
+    'INSERT INTO pos_attendance (user_id) VALUES ($1) ON CONFLICT (shop_id, user_id) WHERE clock_out IS NULL DO NOTHING',
     [userId],
   );
 }

@@ -40,7 +40,7 @@ async function profile(client, phone) {
 async function saveProfile(client, phone, { name, note }) {
   await client.query(
     `INSERT INTO pos_customers (phone, name, note) VALUES ($1, $2, $3)
-     ON CONFLICT (phone) DO UPDATE SET name = $2, note = $3, updated_at = now()`,
+     ON CONFLICT (shop_id, phone) DO UPDATE SET name = $2, note = $3, updated_at = now()`,
     [phone, name, note],
   );
 }

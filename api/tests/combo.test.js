@@ -82,8 +82,8 @@ test('tích điểm: đủ 10 phần được tặng một, hủy đơn thì tr�
   const { call, owner, post, rice, combo } = await shop(t);
   const phone = `09${String(Date.now()).slice(-8)}`;
   const loyalty = async (on) => db.query(
-    `INSERT INTO pos_settings (id, open_time, close_time, online_mode, loyalty_enabled) VALUES (1, '05:00', '14:00', 'auto', $1)
-     ON CONFLICT (id) DO UPDATE SET loyalty_enabled = $1`, [on]);
+    `INSERT INTO pos_settings (open_time, close_time, online_mode, loyalty_enabled) VALUES ('05:00', '14:00', 'auto', $1)
+     ON CONFLICT (shop_id) DO UPDATE SET loyalty_enabled = $1`, [on]);
   await loyalty(true);
   t.after(() => loyalty(false));
   const points = async () => (await post('/pos/loyalty', { phone })).body.data.points;
