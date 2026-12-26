@@ -82,6 +82,25 @@ Sau khi khôi phục: đổi `DATABASE_URL` của server sang database đích, k
 
 `backups/` chứa dữ liệu khách và chỉ nằm trên máy chạy lệnh. Nên chép thêm một bản ra nơi khác.
 
+### Sao lưu tự động hằng ngày (macOS)
+
+`scripts/backup-daily.sh` sao lưu, **thử khôi phục** vào database tạm, rồi chép thêm một bản nếu có đặt `BACKUP_COPY_DIR`. Kết quả ghi ở `backups/backup.log`; hỏng thì máy hiện thông báo.
+
+```sh
+# 1. File cấu hình (ngoài Git, chỉ mình bạn đọc được)
+mkdir -p ~/.config/caphego && touch ~/.config/caphego/backup.env && chmod 600 ~/.config/caphego/backup.env
+open -e ~/.config/caphego/backup.env      # thêm dòng: DATABASE_URL='postgres://…'
+# 2. Chạy thử một lần bằng tay
+scripts/backup-daily.sh
+# 3. Đặt lịch 14:30 mỗi ngày (bỏ lịch: thêm chữ remove)
+scripts/install-backup-schedule.sh
+```
+
+- Máy phải bật và Docker phải đang chạy. Máy ngủ lúc đến giờ thì chạy khi thức dậy; tắt máy thì bỏ qua hôm đó.
+- Bản sao lưu cũ quá 7 ngày bị xóa trong `backups/`. Bản chép thêm **không** tự xóa.
+- `BACKUP_COPY_DIR` trỏ vào thư mục đồng bộ đám mây thì dữ liệu khách (email, số điện thoại) nằm trên đám mây đó.
+- Chỉ thử khôi phục: `scripts/verify-backup.sh`.
+
 ### RPO và RTO
 
 **RPO** (mất tối đa bao nhiêu dữ liệu): **chưa có mức bảo đảm.** Sao lưu đang chạy tay, không có lịch, nên mất mọi thay đổi từ lần chạy `backup.sh` gần nhất. Mức mong muốn: **chưa rõ**.

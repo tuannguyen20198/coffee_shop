@@ -1418,6 +1418,18 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /pos/admin/customers/{phone}:
+    parameters:
+      - { name: phone, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Đặt tên, ghi chú cho một khách'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/discounts:
     get:
       tags: [Bán tại quầy]

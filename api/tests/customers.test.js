@@ -33,7 +33,20 @@ test('khách hàng: gom theo số điện thoại, chỉ chủ quán xem', { ski
   assert.equal(others.length, 0);
   const { last_at: lastAt, ...rest } = found;
   assert.match(lastAt, /\+07:00$/);
-  assert.deepEqual(rest, { phone, name: `Anh ${tag}`, orders: 2, spent: 90000, debt: 30000, points: 3 });
+  assert.deepEqual(rest, { phone, name: `Anh ${tag}`, note: null, orders: 2, spent: 90000, debt: 30000, points: 3 });
+
+  // Tên và ghi chú chủ quán đặt được ưu tiên, tìm được theo ghi chú, có ghi nhật ký.
+  const put = (body, headers = owner, number = phone) => call('PUT', `/pos/admin/customers/${number}`, { body, headers });
+  assert.equal((await put({ note: 'x' }, staff)).status, 403);
+  assert.equal((await put({ note: 'x' }, owner, '0100000001')).status, 404);
+  assert.equal((await put({ name: `Chị ${tag}`, note: `không hành ${tag}` })).status, 200);
+  const [renamed] = (await get(`?q=${encodeURIComponent(`hành ${tag}`)}`)).body.data;
+  assert.equal(renamed.name, `Chị ${tag}`);
+  assert.equal(renamed.note, `không hành ${tag}`);
+  await put({ name: '', note: '' });
+  assert.equal((await get(`?q=${phone}`)).body.data[0].name, `Anh ${tag}`);
+  const log = (await call('GET', '/pos/admin/activity', { headers: owner })).body.data;
+  assert.ok(log.some((e) => e.kind === 'customer' && e.message.includes(phone)));
   assert.equal((await get(`?q=${encodeURIComponent(`Anh ${tag}`)}&sort=debt`)).body.data[0].phone, phone);
   assert.equal((await get('?q=%25')).body.data.length, 0);
   assert.equal((await get('?sort=x')).status, 400);

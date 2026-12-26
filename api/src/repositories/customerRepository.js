@@ -17,8 +17,11 @@ async function list(text, sort) {
                 - coalesce((SELECT sum(amount) FROM pos_debt_payments d WHERE d.phone = o.customer_phone), 0))::int AS debt
          FROM pos_orders o WHERE o.customer_phone IS NOT NULL
         GROUP BY o.customer_phone
-       HAVING count(*) FILTER (WHERE o.status <> 'cancelled') > 0)
-     SELECT * FROM c WHERE phone ILIKE $1 OR name ILIKE $1
+       HAVING count(*) FILTER (WHERE o.status <> 'cancelled') > 0),
+     -- Tên chủ quán đặt được ưu tiên hơn tên khách ghi trên đơn.
+     d AS (SELECT c.phone, coalesce(k.name, c.name) AS name, k.note, c.orders, c.spent, c.last_at, c.debt
+             FROM c LEFT JOIN pos_customers k ON k.phone = c.phone)
+     SELECT * FROM d WHERE phone ILIKE $1 OR name ILIKE $1 OR note ILIKE $1
       ORDER BY CASE $2 WHEN 'spent' THEN spent WHEN 'debt' THEN debt ELSE 0 END DESC, last_at DESC
       LIMIT 200`,
     [pattern, sort],
@@ -26,4 +29,20 @@ async function list(text, sort) {
   return rows.map((r) => ({ ...r, last_at: toVnIso(r.last_at) }));
 }
 
-module.exports = { list };
+async function exists(client, phone) {
+  return (await client.query('SELECT 1 FROM pos_orders WHERE customer_phone = $1 LIMIT 1', [phone])).rowCount > 0;
+}
+
+async function profile(client, phone) {
+  return (await client.query('SELECT name, note FROM pos_customers WHERE phone = $1 FOR UPDATE', [phone])).rows[0];
+}
+
+async function saveProfile(client, phone, { name, note }) {
+  await client.query(
+    `INSERT INTO pos_customers (phone, name, note) VALUES ($1, $2, $3)
+     ON CONFLICT (phone) DO UPDATE SET name = $2, note = $3, updated_at = now()`,
+    [phone, name, note],
+  );
+}
+
+module.exports = { list, exists, profile, saveProfile };

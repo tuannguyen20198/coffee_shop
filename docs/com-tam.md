@@ -211,6 +211,10 @@ Database `tambong` đã tạo trước đó: chạy thêm `022_them_nha_cung_cap
 
 Database `tambong` đã tạo trước đó: chạy thêm `023_them_gia_binh_quan.up.sql`.
 
+## Ghi chú khách
+⋮ → Khách hàng → chạm một người → biểu tượng bút: đặt tên, ghi chú (vd "không hành"). Tìm được theo ghi chú.
+Database `tambong` đã tạo trước đó: chạy thêm `024_them_ghi_chu_khach.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |

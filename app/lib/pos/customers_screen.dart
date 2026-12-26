@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
 import '../models.dart';
+import 'form_dialog.dart';
 
 const _sorts = {'recent': 'Mới mua', 'spent': 'Mua nhiều', 'debt': 'Còn nợ'};
 
@@ -115,19 +116,23 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       if (c['debt'] != 0) 'Nợ ${formatPrice(c['debt'])}',
                       if (c['points'] != 0) '${c['points']} điểm',
                     ].join(' · '),
+                    if (c['note'] != null) '📝 ${c['note']}',
                   ].where((line) => line.isNotEmpty).join('\n'),
                 ),
                 trailing: Text(
                   formatPrice(c['spent']),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        _CustomerOrders(api: widget.api, customer: c),
-                  ),
-                ),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          _CustomerOrders(api: widget.api, customer: c),
+                    ),
+                  );
+                  if (mounted) await _load(); // tên, ghi chú có thể vừa đổi
+                },
               ),
         ],
       ),
@@ -150,11 +155,43 @@ class _CustomerOrdersState extends State<_CustomerOrders> {
     '/pos/orders/search?q=${widget.customer['phone']}',
   );
 
+  Future<void> _edit() async {
+    final c = widget.customer;
+    final saved = await showFormDialog(
+      context,
+      title: 'Khách ${c['phone']}',
+      fields: {
+        'name': ('Tên (trống: lấy theo đơn)', '${c['name'] ?? ''}'),
+        'note': ('Ghi chú', '${c['note'] ?? ''}'),
+      },
+      onSave: (v) async {
+        await widget.api.send(
+          'PUT',
+          '/pos/admin/customers/${c['phone']}',
+          body: v,
+        );
+        c['name'] = v['name']!.isEmpty ? c['name'] : v['name'];
+        c['note'] = v['note']!.isEmpty ? null : v['note'];
+      },
+    );
+    if (saved && mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = widget.customer;
     return Scaffold(
-      appBar: AppBar(title: Text('${c['name'] ?? c['phone']}')),
+      appBar: AppBar(
+        title: Text('${c['name'] ?? c['phone']}'),
+        actions: [
+          IconButton(
+            key: const Key('edit_customer'),
+            tooltip: 'Sửa tên, ghi chú',
+            onPressed: _edit,
+            icon: const Icon(Icons.edit),
+          ),
+        ],
+      ),
       body: FutureBuilder<dynamic>(
         future: _orders,
         builder: (context, snapshot) {

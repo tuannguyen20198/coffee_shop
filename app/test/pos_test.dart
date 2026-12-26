@@ -203,6 +203,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final asked = <String>[];
+    Map<String, dynamic>? saved;
     final api = ApiClient(
       store: MemorySessionStore(
         Session(
@@ -230,6 +231,10 @@ void main() {
               'last_at': '2026-12-26T09:30:00+07:00',
             },
           ]);
+        }
+        if (request.method == 'PUT') {
+          saved = jsonDecode(request.body);
+          return _json({});
         }
         if (path.endsWith('/pos/orders/search')) {
           return _json([
@@ -261,6 +266,12 @@ void main() {
     await tester.tap(find.byKey(const Key('customer_0901234567')));
     await tester.pumpAndSettle();
     expect(find.text('2 × Cơm sườn'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('edit_customer')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('form_note')), 'Không hành');
+    await tester.tap(find.byKey(const Key('form_save')));
+    await tester.pumpAndSettle();
+    expect(saved?['note'], 'Không hành');
   });
 
   testWidgets('tích điểm: xem điểm, đổi điểm, số tiền lấy từ server', (
