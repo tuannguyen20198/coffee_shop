@@ -1,16 +1,15 @@
 // Ứng dụng quầy bán hàng quán cơm tấm TÁM TÁM BỒNG (nhân viên, chủ quán).
 // Chạy: flutter run -t lib/main_pos.dart. Bản web (PWA): scripts/build-web.sh.
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'api_client.dart';
 import 'auth_controller.dart';
-import 'config.dart';
 import 'pos/pos_screen.dart';
 import 'screens/login_screen.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'web_api_url.dart';
 
 void main() => runApp(const TamBongApp());
 
@@ -28,10 +27,7 @@ class _TamBongAppState extends State<TamBongApp> {
         ApiClient(
           httpClient: http.Client(),
           store: SecureSessionStore(),
-          // Bản web do chính server phục vụ: không khai API_BASE_URL thì gọi cùng địa chỉ.
-          baseUrl: kIsWeb && !const bool.hasEnvironment('API_BASE_URL')
-              ? '${Uri.base.origin}/api/v1'
-              : apiBaseUrl,
+          baseUrl: webAwareApiUrl(),
         ),
   );
   final _navigator = GlobalKey<NavigatorState>();

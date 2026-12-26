@@ -18,6 +18,7 @@ const pushRoutes = require('./routes/pushRoutes');
 const posRoutes = require('./routes/posRoutes');
 const stockRoutes = require('./routes/stockRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
+const onlineRoutes = require('./routes/onlineRoutes');
 const db = require('./repositories/db');
 const { createShutdown } = require('./shutdown');
 
@@ -39,6 +40,7 @@ api.use(pushRoutes);
 api.use(posRoutes);
 api.use(stockRoutes);
 api.use(settingsRoutes);
+api.use(onlineRoutes);
 
 app.use('/api/v1', api);
 

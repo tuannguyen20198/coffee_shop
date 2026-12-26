@@ -154,6 +154,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       '${'${o['created_at']}'.substring(11, 16)} · '
                           '${o['status'] == 'cancelled'
                               ? 'ĐÃ HỦY: ${o['cancel_reason']}'
+                              : o['status'] == 'pending'
+                              ? 'Đơn online, chưa thu tiền'
                               : o['payment_method'] == 'vietqr'
                               ? 'Đã nhận chuyển khoản'
                               : 'Đã thu tiền mặt'}',

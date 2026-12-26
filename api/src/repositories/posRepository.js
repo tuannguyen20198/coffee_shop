@@ -61,7 +61,7 @@ async function insertOrder(client, o, lines) {
 }
 
 const ORDER_SELECT = `SELECT o.order_code, o.request_id, o.status, o.payment_method, o.total, o.cash_received, o.note, o.discount_code, o.discount,
-    o.created_at, o.cancel_reason,
+    o.created_at, o.cancel_reason, o.source, o.customer_name, o.customer_phone, o.pickup_at, o.progress,
     (SELECT json_agg(json_build_object('product_id', i.product_id, 'product_name', i.product_name,
               'toppings', i.toppings, 'note', i.note, 'unit_price', i.unit_price,
               'quantity', i.quantity, 'line_total', i.line_total) ORDER BY i.id)
@@ -83,6 +83,12 @@ async function listByDay(day) {
   return rows;
 }
 
+// Đơn online chưa thu tiền, giờ lấy sớm trước.
+async function listOpenOnline() {
+  const { rows } = await db.query(`${ORDER_SELECT} WHERE o.source = 'online' AND o.status = 'pending' ORDER BY o.pickup_at, o.id`);
+  return rows;
+}
+
 async function cancel(code, userId, reason, client = db) {
   const { rowCount } = await client.query(
     `UPDATE pos_orders SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3
@@ -100,6 +106,7 @@ async function report(day, period = 'day') {
   const [summary] = await q(
     `SELECT coalesce(sum(total), 0)::int AS revenue, count(*)::int AS orders,
             coalesce(sum(discount), 0)::int AS discount_total,
+            coalesce(sum(total) FILTER (WHERE source = 'online'), 0)::int AS online_revenue,
             coalesce(sum(total) FILTER (WHERE payment_method = 'cash'), 0)::int AS cash_revenue,
             coalesce(sum(total) FILTER (WHERE payment_method = 'vietqr'), 0)::int AS transfer_revenue,
             coalesce(sum(total) FILTER (WHERE (created_at ${VN})::time >= '10:00'
@@ -202,7 +209,7 @@ async function findDiscount(client, code) {
   const { rows } = await client.query(
     `SELECT ${DISCOUNT_COLUMNS},
             to_char(now() ${VN}, 'YYYY-MM-DD') AS today, to_char(now() ${VN}, 'HH24:MI') AS now_time,
-            (SELECT count(*)::int FROM pos_orders o WHERE o.status = 'paid' AND upper(o.discount_code) = upper(d.code)) AS used
+            (SELECT count(*)::int FROM pos_orders o WHERE o.status <> 'cancelled' AND upper(o.discount_code) = upper(d.code)) AS used
        FROM pos_discounts d WHERE upper(code) = upper($1)`,
     [code],
   );
@@ -259,5 +266,5 @@ async function removeStaff(id) {
 module.exports = {
   findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
   menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
-  listByDay, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
+  listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
 };

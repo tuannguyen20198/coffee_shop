@@ -18,6 +18,8 @@ Cập nhật 25/12/2026. Lịch sử chi tiết: [app/docs/PROGRESS.md](../app/d
 - [ ] Cộng điểm khi mua.
 - [ ] `schema.sql` chưa gồm migration 002, 003; chưa có bảng ghi migration đã chạy.
 
+- [ ] Giới hạn đặt / tra đơn online đang đếm theo IP: sau proxy (Railway) mọi khách chung một IP, cần đặt `trust proxy` đúng trước khi mở cho khách.
+
 ## App
 
 - [ ] Màn Chào mừng, Điểm, Thông báo, Quản lý quán mới chỉ có tên.

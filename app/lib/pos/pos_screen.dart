@@ -1,5 +1,7 @@
 // Màn bán tại quầy. Màn rộng (máy tính, máy tính bảng ngang): danh mục | món | giỏ.
 // Màn hẹp (điện thoại): danh mục ở trên, món ở giữa, nút mở giỏ ở dưới.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
@@ -8,7 +10,9 @@ import '../models.dart';
 import 'dashboard_screen.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
+import 'online_orders_screen.dart';
 import 'pos_models.dart';
+import 'product_widgets.dart';
 import 'settings_screen.dart';
 import 'stock_screen.dart';
 
@@ -34,15 +38,35 @@ class _PosScreenState extends State<PosScreen> {
   PosMenu? _menu;
   String? _error;
   int? _categoryId;
+  int _newOnline = 0; // đơn online chưa ai nhận
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _checkOnline();
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _checkOnline());
+  }
+
+  Future<void> _checkOnline() async {
+    try {
+      final data = await widget.auth.api.get('/pos/online-orders');
+      if (!mounted || data is! List) return;
+      final count = data.where((o) => o['progress'] == 'new').length;
+      if (count > _newOnline) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Có đơn online mới')));
+      }
+      setState(() => _newOnline = count);
+    } on ApiException {
+      // Mất mạng: lần sau hỏi lại.
+    }
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _cart.dispose();
     super.dispose();
   }
@@ -105,6 +129,19 @@ class _PosScreenState extends State<PosScreen> {
       appBar: AppBar(
         title: const Text('TÁM TÁM BỒNG'),
         actions: [
+          IconButton(
+            key: const Key('pos_online'),
+            tooltip: 'Đơn online',
+            onPressed: () async {
+              await _open(OnlineOrdersScreen(api: widget.auth.api));
+              await _checkOnline();
+            },
+            icon: Badge(
+              isLabelVisible: _newOnline > 0,
+              label: Text('$_newOnline'),
+              child: const Icon(Icons.delivery_dining),
+            ),
+          ),
           IconButton(
             key: const Key('pos_orders'),
             tooltip: 'Đơn hàng',
@@ -189,7 +226,7 @@ class _PosScreenState extends State<PosScreen> {
               mainAxisSpacing: 8,
             ),
             itemCount: products.length,
-            itemBuilder: (_, i) => _ProductTile(products[i], _cart.add),
+            itemBuilder: (_, i) => ProductTile(products[i], _cart.add),
           );
     final cart = _CartPanel(
       cart: _cart,
@@ -239,61 +276,6 @@ class _PosScreenState extends State<PosScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ProductTile extends StatelessWidget {
-  const _ProductTile(this.product, this.onAdd);
-  final PosProduct product;
-  final void Function(PosProduct) onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const noImage = Center(child: Icon(Icons.rice_bowl, size: 48));
-    final url = product.imageUrl;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        key: Key('pos_product_${product.id}'),
-        onTap: () => onAdd(product),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: url == null
-                  ? noImage
-                  : Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => noImage,
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    formatPrice(product.price),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -400,7 +382,7 @@ class _CartPanel extends StatelessWidget {
                             context: context,
                             isScrollControlled: true,
                             useSafeArea: true,
-                            builder: (_) => _LineSheet(cart, line, toppings),
+                            builder: (_) => LineSheet(cart, line, toppings),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -477,79 +459,6 @@ class _CartPanel extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Topping, số lượng và ghi chú của một dòng.
-class _LineSheet extends StatelessWidget {
-  const _LineSheet(this.cart, this.line, this.toppings);
-  final PosCart cart;
-  final CartLine line;
-  final List<PosTopping> toppings;
-
-  void _set(PosTopping t, int quantity) {
-    if (quantity <= 0) {
-      line.toppings.remove(t);
-    } else if (quantity <= 20) {
-      line.toppings[t] = quantity;
-    }
-    cart.changed();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: cart,
-    builder: (context, _) => ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(line.product.name, style: Theme.of(context).textTheme.titleLarge),
-        for (final t in toppings)
-          if (!t.hidden)
-            ListTile(
-              key: Key('pos_topping_${t.id}'),
-              title: Text(t.name),
-              subtitle: Text(t.price == 0 ? 'Miễn phí' : formatPrice(t.price)),
-              onTap: () => _set(t, (line.toppings[t] ?? 0) + 1),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Bớt ${t.name}',
-                    onPressed: () => _set(t, (line.toppings[t] ?? 0) - 1),
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Text('${line.toppings[t] ?? 0}'),
-                  IconButton(
-                    tooltip: 'Thêm ${t.name}',
-                    onPressed: () => _set(t, (line.toppings[t] ?? 0) + 1),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-            ),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final note in quickNotes)
-              FilterChip(
-                label: Text(note),
-                selected: line.notes.contains(note),
-                onSelected: (on) {
-                  on ? line.notes.add(note) : line.notes.remove(note);
-                  cart.changed();
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          key: const Key('pos_line_done'),
-          onPressed: () => Navigator.pop(context),
-          child: Text('Xong · ${formatPrice(line.total)}'),
-        ),
-      ],
-    ),
-  );
 }
 
 /// Chọn số tiền khách đưa; chạm một nút là tạo đơn luôn.

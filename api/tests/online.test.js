@@ -1,0 +1,79 @@
+// Đặt món online: không đăng nhập, giờ lấy, tra đơn, quán xử lý và thu tiền.
+const { test, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID, randomInt } = require('node:crypto');
+const { pickupSlots, pickupAllowed } = require('../src/services/settingsService');
+const { limiters } = require('../src/services/onlineService');
+const { startServer, dbSkip, closeDb, newCustomer, auth } = require('./helpers');
+
+after(closeDb);
+beforeEach(() => Object.values(limiters).forEach((l) => l.reset()));
+
+const at = (vnTime) => new Date(`2026-12-26T${vnTime}:00+07:00`);
+const day = { open_time: '05:00', close_time: '14:00', online_mode: 'auto' };
+
+test('giờ lấy: cách ít nhất 15 phút, chia 15 phút, trong giờ mở cửa', () => {
+  assert.deepEqual(pickupSlots(day, at('13:20')), ['13:45', '14:00']);
+  assert.equal(pickupSlots(day, at('05:00'))[0], '05:15');
+  assert.deepEqual(pickupSlots(day, at('13:50')), []);
+  assert.deepEqual(pickupSlots({ ...day, online_mode: 'closed' }, at('10:00')), []);
+  assert.equal(pickupSlots({ ...day, online_mode: 'open' }, at('20:00'))[0], '20:15');
+  assert.equal(pickupAllowed(day, at('10:00'), '10:30'), true);
+  assert.equal(pickupAllowed(day, at('10:00'), '09:00'), false);
+  assert.equal(pickupAllowed(day, at('10:00'), '14:15'), false);
+});
+
+test('đặt online → tra đơn → quán làm và thu tiền; không đăng nhập', { skip: dbSkip }, async (t) => {
+  const call = await startServer(t);
+  const owner = auth(await newCustomer(0, 'owner'));
+  const staff = auth(await newCustomer(0, 'staff'));
+  const tag = randomUUID().slice(0, 8);
+  const post = (path, body, headers) => call('POST', path, { body, headers });
+  const settings = (online_mode) => call('PUT', '/pos/admin/settings', {
+    body: { open_time: '00:00', close_time: '23:59', online_mode }, headers: owner,
+  });
+  const category = (await post('/pos/admin/categories', { name: `Web ${tag}` }, owner)).body.data;
+  const product = (await post('/pos/admin/products', { category_id: Number(category.id), name: `Cơm web ${tag}`, price: 30000 }, owner)).body.data;
+  const phone = `09${String(randomInt(0, 1e8)).padStart(8, '0')}`;
+  const order = () => ({
+    request_id: randomUUID(), customer_name: 'Lan', phone, pickup_time: '23:59',
+    items: [{ product_id: Number(product.id), quantity: 2 }],
+  });
+
+  await settings('closed');
+  assert.equal((await post('/shop/orders', order())).body.error.code, 'SHOP_CLOSED');
+  assert.equal((await call('GET', '/shop/menu')).body.data.accepting_online, false);
+  await settings('open');
+
+  const body = order();
+  const made = await post('/shop/orders', body);
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.body.data.total, 60000);
+  assert.equal(made.body.data.status, 'pending');
+  assert.equal((await post('/shop/orders', body)).status, 200);
+  assert.equal((await post('/shop/orders', { ...order(), phone: '123' })).status, 400);
+
+  const code = made.body.data.order_code;
+  assert.equal((await post('/shop/orders/lookup', { order_code: code, phone: '0900000000' })).status, 404);
+  assert.equal((await post('/shop/orders/lookup', { order_code: code, phone })).body.data.progress, 'new');
+
+  assert.equal((await call('GET', '/pos/online-orders')).status, 401);
+  const open = (await call('GET', '/pos/online-orders', { headers: staff })).body.data;
+  assert.equal(open.find((o) => o.order_code === code).customer_phone, phone);
+
+  const report = async () => (await call('GET', '/pos/reports/day', { headers: owner })).body.data;
+  const before = await report();
+  assert.equal((await post(`/pos/online-orders/${code}/advance`, { progress: 'ready' }, staff)).body.data.progress, 'ready');
+  const paid = await post(`/pos/online-orders/${code}/collect`, { payment_method: 'vietqr' }, staff);
+  assert.equal(paid.body.data.status, 'paid', JSON.stringify(paid.body));
+  assert.equal((await report()).online_revenue - before.online_revenue, 60000);
+  assert.equal((await post(`/pos/online-orders/${code}/collect`, { payment_method: 'cash' }, staff)).body.error.code, 'ORDER_NOT_OPEN');
+
+  // Tối đa 3 đơn chưa lấy cho một số điện thoại; quán từ chối thì đặt lại được.
+  const codes = [];
+  for (let i = 0; i < 3; i++) codes.push((await post('/shop/orders', order())).body.data.order_code);
+  assert.equal((await post('/shop/orders', order())).body.error.code, 'TOO_MANY_OPEN_ORDERS');
+  const cancelled = await post(`/pos/online-orders/${codes[0]}/cancel`, { reason: 'gọi không được' }, staff);
+  assert.equal(cancelled.body.data.status, 'cancelled', JSON.stringify(cancelled.body));
+  assert.equal((await post('/shop/orders', order())).status, 201);
+});

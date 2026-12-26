@@ -71,6 +71,7 @@ async function quote(input) {
 
 const format = ({ request_id, ...order }) => ({
   ...order,
+  pickup_at: order.pickup_at && toVnIso(order.pickup_at),
   change: order.cash_received === null ? null : order.cash_received - order.total,
   created_at: toVnIso(order.created_at),
 });
@@ -128,4 +129,4 @@ async function dayReport(day, period) {
   };
 }
 
-module.exports = { priceLines, discountAmount, quote, createOrder, listOrders, cancelOrder, dayReport };
+module.exports = { price, format, priceLines, discountAmount, quote, createOrder, listOrders, cancelOrder, dayReport };

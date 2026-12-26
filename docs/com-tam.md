@@ -36,7 +36,7 @@ Mã đăng nhập nằm trong `api/.dev-mailbox/`.
 
 ```sh
 scripts/build-web.sh          # dựng vào api/public/
-# rồi chạy server như trên và mở http://localhost:3000
+# rồi chạy server như trên. Khách: http://localhost:3000 · Quầy và quản trị: http://localhost:3000/quan/
 ```
 
 Server phục vụ luôn app nên app gọi API cùng địa chỉ. **Đăng nhập chỉ chạy trên `localhost` hoặc https** (trình duyệt không cho lưu phiên an toàn qua http), nên điện thoại thật cần server https. Cài lên điện thoại: mở bằng Safari / Chrome → **Thêm vào màn hình chính**. Cần mạng, không bán được khi mất kết nối.
@@ -81,6 +81,13 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 
 Giờ mở cửa (mặc định 05:00–14:00), nhận đơn online theo giờ / luôn nhận / tạm đóng, và địa chỉ ảnh QR (https) hiện khi bấm Chuyển khoản. Bán tại quầy không bị chặn theo giờ.
 Database `tambong` đã tạo trước đó: chạy thêm `007_them_cai_dat_quan.up.sql`.
+
+## Khách đặt món online
+
+Không đăng nhập: chọn món, topping, nhập tên, số điện thoại, giờ lấy (mỗi 15 phút, trong giờ mở cửa), mã giảm giá. Nhận tại quán, trả khi lấy. Tra đơn bằng mã đơn + số điện thoại.
+Quán xử lý ở biểu tượng xe máy **Đơn online**: Nhận đơn → Món đã xong → Thu tiền mặt / chuyển khoản, hoặc Từ chối kèm lý do. Doanh thu tính và kho trừ lúc thu tiền.
+Chặn đặt ảo: một số điện thoại tối đa 3 đơn chưa lấy trong ngày, giới hạn số lần đặt theo IP. Số điện thoại **không** được xác minh.
+Database `tambong` đã tạo trước đó: chạy thêm `008_them_don_online.up.sql`.
 
 ## Chưa có
 

@@ -208,3 +208,4 @@ router.delete('/pos/admin/staff/:id', ...ownerOnly, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.parseItems = parseItems;

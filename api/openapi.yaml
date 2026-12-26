@@ -791,6 +791,76 @@ paths:
         '404': { description: Không có nhóm này }
         '409': { description: Nhóm còn món (CATEGORY_NOT_EMPTY) }
 
+  /shop/menu:
+    get:
+      tags: [Đơn online]
+      summary: Thực đơn cho khách, giờ lấy còn chọn được
+      security: []
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /shop/quote:
+    post:
+      tags: [Đơn online]
+      summary: Tính tiền giỏ hàng
+      security: []
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /shop/orders:
+    post:
+      tags: [Đơn online]
+      summary: Đặt món nhận tại quán (201; gửi lại cùng request_id trả 200)
+      security: []
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /shop/orders/lookup:
+    post:
+      tags: [Đơn online]
+      summary: Tra đơn bằng mã đơn và số điện thoại
+      security: []
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/online-orders:
+    get:
+      tags: [Đơn online]
+      summary: Đơn online chưa thu tiền (nhân viên, chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/online-orders/{code}/advance:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Đơn online]
+      summary: Đang làm / đã xong
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/online-orders/{code}/collect:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Đơn online]
+      summary: Thu tiền khi khách lấy
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/online-orders/{code}/cancel:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Đơn online]
+      summary: Từ chối đơn chưa thu tiền, kèm lý do
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
   /pos/admin/settings:
     get:
       tags: [Bán tại quầy]

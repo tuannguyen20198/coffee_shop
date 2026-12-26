@@ -121,6 +121,14 @@ class PosCart extends ChangeNotifier {
     changed();
   }
 
+  /// Trang khách: mỗi lần chọn là một dòng mới, để topping không dính sang phần đã chọn trước.
+  CartLine addLine(PosProduct product) {
+    final line = CartLine(product);
+    lines.add(line);
+    changed();
+    return line;
+  }
+
   void setQuantity(CartLine line, int quantity) {
     if (quantity <= 0) {
       lines.remove(line);
