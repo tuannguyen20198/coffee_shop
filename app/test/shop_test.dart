@@ -20,6 +20,7 @@ ApiClient _api(
   List<Map<String, dynamic>> sent, {
   bool open = true,
   bool delivery = false,
+  List<Map<String, dynamic>> zones = const [],
 }) => ApiClient(
   store: MemorySessionStore(),
   httpClient: MockClient((request) async {
@@ -38,7 +39,12 @@ ApiClient _api(
         'close_time': '14:00',
         'accepting_online': open,
         'pickup_slots': open ? ['11:15', '11:30'] : <String>[],
-        'delivery': {'enabled': delivery, 'fee': 10000, 'free_from': null},
+        'delivery': {
+          'enabled': delivery,
+          'fee': 10000,
+          'free_from': null,
+          'zones': zones,
+        },
       });
     }
     if (request.url.path.endsWith('/shop/quote')) {
@@ -136,6 +142,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent.single['delivery_address'], '12 Lê Lợi');
     expect(sent.single['expected_total'], 40000);
+  });
+
+  testWidgets('quán chia khu: phải chọn khu rồi mới đặt', (tester) async {
+    tester.view.physicalSize = const Size(390, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final sent = <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      ShopApp(
+        api: _api(
+          sent,
+          delivery: true,
+          zones: [
+            {'id': '4', 'name': 'Phường 1', 'fee': 10000},
+          ],
+        ),
+        store: MemoryOrderStore(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_product_5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_line_done')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shop_cart')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shop_delivery')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('shop_name')), 'Lan');
+    await tester.enterText(find.byKey(const Key('shop_phone')), '0901234567');
+    await tester.enterText(find.byKey(const Key('shop_address')), '12 Lê Lợi');
+    await tester.tap(find.byKey(const Key('shop_place')));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text('Chọn khu vực giao.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('zone_4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shop_place')));
+    await tester.pumpAndSettle();
+    expect(sent.single['zone_id'], 4);
   });
 
   testWidgets('quán đóng: xem được món nhưng không thêm vào giỏ', (

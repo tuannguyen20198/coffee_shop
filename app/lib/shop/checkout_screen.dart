@@ -40,6 +40,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _address = TextEditingController();
   late String? _time = widget.slots.firstOrNull;
   bool _delivery = false;
+  int? _zoneId; // khu giao đã chọn (khi quán chia khu)
+  List<dynamic> get _zones => widget.delivery?['zones'] ?? const [];
+  bool get _needsZone => _delivery && _zones.isNotEmpty && _zoneId == null;
   Map<String, dynamic>? _quote; // tiền giảm, phí giao, tổng do server tính
   int _quoteNo = 0; // bỏ câu trả lời của lần hỏi cũ
   String? _error;
@@ -83,12 +86,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _requote() async {
+    if (_needsZone) return; // chưa chọn khu thì chưa có phí
     final no = ++_quoteNo;
     setState(() => _error = null);
     try {
       final data = await widget.api.post('/shop/quote', {
         ...widget.cart.toJson(),
         if (_delivery) 'delivery': true,
+        if (_delivery) 'zone_id': ?_zoneId,
       });
       if (mounted && no == _quoteNo) setState(() => _quote = data);
     } on ApiException catch (e) {
@@ -116,6 +121,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       setState(() => _error = 'Cần nhập địa chỉ giao.');
       return;
     }
+    if (_needsZone) {
+      setState(() => _error = 'Chọn khu vực giao.');
+      return;
+    }
     _applyCode();
     // Đơn giao phải cho khách thấy tổng có phí trước rồi mới đặt.
     if (_delivery && _quote == null) {
@@ -136,6 +145,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
         if (_delivery) 'delivery_address': _address.text.trim(),
         if (_delivery) 'expected_total': _quote!['total'],
+        if (_delivery) 'zone_id': ?_zoneId,
       });
       final String code = order['order_code'];
       await widget.store.add((code: code, phone: phone));
@@ -260,10 +270,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             if (_delivery) ...[
               Text(
                 [
-                  'Phí giao ${formatPrice(widget.delivery!['fee'])}',
+                  if (_zones.isEmpty)
+                    'Phí giao ${formatPrice(widget.delivery!['fee'])}'
+                  else
+                    'Chọn khu vực giao',
                   if (widget.delivery!['free_from'] != null)
                     'miễn phí cho đơn từ ${formatPrice(widget.delivery!['free_from'])}',
                 ].join(', '),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final z in _zones)
+                    ChoiceChip(
+                      key: Key('zone_${z['id']}'),
+                      label: Text('${z['name']} · ${formatPrice(z['fee'])}'),
+                      selected: _zoneId == int.parse('${z['id']}'),
+                      onSelected: (_) {
+                        setState(() {
+                          _zoneId = int.parse('${z['id']}');
+                          _quote = null;
+                        });
+                        _requote();
+                      },
+                    ),
+                ],
               ),
               field(_address, 'shop_address', 'Địa chỉ giao'),
             ],

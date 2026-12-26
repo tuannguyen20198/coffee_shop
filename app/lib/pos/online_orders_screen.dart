@@ -145,6 +145,7 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
               // Chọn được để chép sang ứng dụng bản đồ.
               SelectableText(
                 '${o['delivery_address']} '
+                '${o['delivery_zone'] == null ? '' : '· ${o['delivery_zone']} '}'
                 '(phí giao ${formatPrice(o['delivery_fee'])})',
                 style: theme.textTheme.titleMedium,
               ),

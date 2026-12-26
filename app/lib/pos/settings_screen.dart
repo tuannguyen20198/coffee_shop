@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
+import 'zones_section.dart';
 
 const _modes = {
   'auto': 'Theo giờ mở cửa',
@@ -161,6 +162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     'settings_free_from',
                     'Miễn phí cho đơn từ (để trống: không)',
                   ),
+                  ZonesSection(api: widget.api),
                 ],
                 const SizedBox(height: 24),
                 Text('Chuyển khoản', style: theme.textTheme.titleMedium),

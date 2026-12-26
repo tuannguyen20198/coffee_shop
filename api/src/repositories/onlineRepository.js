@@ -16,10 +16,10 @@ async function countOpenByPhone(client, phone) {
 async function insert(client, o, lines) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, status, payment_method, total, note, discount_code, discount,
-                             source, customer_name, customer_phone, pickup_at, progress, delivery_address, delivery_fee)
+                             source, customer_name, customer_phone, pickup_at, progress, delivery_address, delivery_fee, delivery_zone)
      VALUES ($1, $2, 'pending', 'cash', $3, $4, $5, $6, 'online', $7, $8,
-             (((now() ${VN})::date + $9::time) ${VN}), 'new', $10, $11) RETURNING id`,
-    [o.orderCode, o.requestId, o.total, o.note, o.discountCode, o.discount, o.customerName, o.phone, o.pickupTime, o.address, o.deliveryFee],
+             (((now() ${VN})::date + $9::time) ${VN}), 'new', $10, $11, $12) RETURNING id`,
+    [o.orderCode, o.requestId, o.total, o.note, o.discountCode, o.discount, o.customerName, o.phone, o.pickupTime, o.address, o.deliveryFee, o.zoneName],
   );
   for (const l of lines) {
     await client.query(

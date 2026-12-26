@@ -122,9 +122,11 @@ Bật ở ⋮ → **Cài đặt** → Giao tận nơi: phí đồng giá mỗi �
 
 Khách chọn **Giao tận nơi**, nhập địa chỉ, chọn giờ muốn nhận, trả tiền khi nhận. Server tính phí; tổng đổi giữa lúc xem và lúc đặt thì báo lại. Quán xử lý ở Đơn online: Nhận đơn → Món đã xong → **Đang giao** → Thu tiền mặt / chuyển khoản.
 
-Doanh thu gồm cả phí giao (có dòng **Phí giao đã thu**). Chưa có: phí theo khu vực, phân người giao, bản đồ.
+**Theo khu vực:** Cài đặt → Giao tận nơi → **Thêm khu** (tên, phí). Còn khu đang dùng thì khách phải chọn khu và trả phí của khu; ẩn hết khu thì quay lại phí đồng giá. Mức miễn phí giao áp dụng cho cả hai.
 
-Database `tambong` đã tạo trước đó: chạy thêm `012_them_giao_hang.up.sql`.
+Doanh thu gồm cả phí giao (có dòng **Phí giao đã thu**). Chưa có: phân người giao, bản đồ.
+
+Database `tambong` đã tạo trước đó: chạy thêm `012_them_giao_hang.up.sql` và `017_them_khu_giao.up.sql`.
 
 ## Nhật ký hoạt động (chủ quán)
 

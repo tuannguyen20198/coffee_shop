@@ -5,6 +5,7 @@ const repo = require('../repositories/posRepository');
 const online = require('../repositories/onlineRepository');
 const settingsRepo = require('../repositories/settingsRepository');
 const stock = require('../repositories/stockRepository');
+const zones = require('../repositories/zoneRepository');
 const posService = require('./posService');
 const { createRateLimiter } = require('./rateLimiter');
 const { acceptingOnline, pickupAllowed, pickupSlots, deliveryFee } = require('./settingsService');
@@ -38,21 +39,28 @@ async function shopMenu() {
       enabled: settings.delivery_enabled,
       fee: settings.delivery_fee,
       free_from: settings.free_delivery_from,
+      zones: (await zones.active()).map(({ id, name, fee }) => ({ id, name, fee })),
     },
   };
 }
 
 // Tiền món cộng phí giao (nếu giao tận nơi). total là số khách phải trả.
-function addDelivery(settings, priced, delivery) {
+// Còn khu đang dùng thì phải chọn một khu và trả phí của khu đó; không có khu nào thì phí đồng giá.
+function addDelivery(settings, active, priced, delivery, zoneId) {
   if (delivery && !settings.delivery_enabled) {
     throw new AppError(409, 'DELIVERY_UNAVAILABLE', 'Quán đang không giao tận nơi. Chọn "Đến lấy" nhé.');
   }
-  const fee = delivery ? deliveryFee(settings, priced.total) : 0;
-  return { ...priced, deliveryFee: fee, total: priced.total + fee };
+  let zone = null;
+  if (delivery && active.length > 0) {
+    zone = active.find((z) => Number(z.id) === zoneId);
+    if (!zone) throw new AppError(409, 'ZONE_REQUIRED', 'Chọn khu vực giao nhé.');
+  }
+  const fee = delivery ? deliveryFee({ ...settings, delivery_fee: zone ? zone.fee : settings.delivery_fee }, priced.total) : 0;
+  return { ...priced, deliveryFee: fee, zoneName: zone?.name ?? null, total: priced.total + fee };
 }
 
-async function quote({ delivery, ...input }) {
-  const priced = addDelivery(await settingsRepo.get(), await posService.price(db, input), delivery);
+async function quote({ delivery, zoneId, ...input }) {
+  const priced = addDelivery(await settingsRepo.get(), await zones.active(), await posService.price(db, input), delivery, zoneId);
   return {
     subtotal: priced.subtotal, discount: priced.discount, discount_code: priced.discountCode,
     delivery_fee: priced.deliveryFee, total: priced.total,
@@ -63,7 +71,7 @@ async function quote({ delivery, ...input }) {
 const forCustomer = (o) => ({
   order_code: o.order_code, status: o.status, progress: o.progress, total: o.total, discount: o.discount,
   customer_name: o.customer_name, note: o.note, cancel_reason: o.cancel_reason,
-  delivery_address: o.delivery_address, delivery_fee: o.delivery_fee,
+  delivery_address: o.delivery_address, delivery_fee: o.delivery_fee, delivery_zone: o.delivery_zone,
   pickup_at: o.pickup_at, created_at: o.created_at,
   items: o.items.map(({ product_name, toppings, note, quantity, line_total }) => ({ product_name, toppings, note, quantity, line_total })),
 });
@@ -86,14 +94,15 @@ async function place(input) {
     if ((await online.countOpenByPhone(client, input.phone)) >= MAX_OPEN_PER_PHONE) {
       throw new AppError(409, 'TOO_MANY_OPEN_ORDERS', `Số này đang có ${MAX_OPEN_PER_PHONE} đơn chưa lấy. Gọi quán để đặt thêm nhé.`);
     }
-    const priced = addDelivery(settings, await posService.price(client, input), input.address !== null);
+    const priced = addDelivery(settings, await zones.active(client), await posService.price(client, input),
+      input.address !== null, input.zoneId);
     const { lines, discount, discountCode, total } = priced;
     // Phí giao hoặc giá đổi sau khi khách đã xem tổng tiền: không ghi đơn sai số.
     if (input.expectedTotal !== null && input.expectedTotal !== total) {
       throw new AppError(409, 'TOTAL_CHANGED', 'Tổng tiền vừa đổi. Xem lại rồi bấm đặt lần nữa nhé.', { total });
     }
     const orderCode = await repo.nextOrderCode(client);
-    await online.insert(client, { ...input, orderCode, total, discount, discountCode, deliveryFee: priced.deliveryFee }, lines);
+    await online.insert(client, { ...input, orderCode, total, discount, discountCode, deliveryFee: priced.deliveryFee, zoneName: priced.zoneName }, lines);
     return { order: forCustomer(posService.format(await repo.findByCode(orderCode, client))), created: true };
   });
 }

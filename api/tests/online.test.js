@@ -164,3 +164,38 @@ test('tìm đơn theo số điện thoại, mã đơn, tên; chỉ người củ
   assert.equal((await search(phone, {})).status, 401);
   await post(`/pos/online-orders/${made.order_code}/cancel`, { reason: 'dọn test' }, staff);
 });
+
+test('giao theo khu: phải chọn khu, phí theo khu, đủ mức thì miễn phí', { skip: dbSkip }, async (t) => {
+  const call = await startServer(t);
+  await exclusiveSales(t);
+  const owner = auth(await newCustomer(0, 'owner'));
+  const tag = randomUUID().slice(0, 8);
+  const post = (path, body, headers = owner) => call('POST', path, { body, headers });
+  const settings = (delivery) => call('PUT', '/pos/admin/settings', {
+    body: { open_time: '00:00', close_time: '23:59', online_mode: 'open', ...delivery }, headers: owner,
+  });
+  await settings({ delivery_enabled: true, delivery_fee: 10000, free_delivery_from: 90000 });
+  const category = (await post('/pos/admin/categories', { name: `Khu ${tag}` })).body.data;
+  const product = (await post('/pos/admin/products', { category_id: Number(category.id), name: `Cơm khu ${tag}`, price: 30000 })).body.data;
+  const zone = (await post('/pos/admin/zones', { name: `Xa ${tag}`, fee: 25000 })).body.data;
+  const items = (quantity) => [{ product_id: Number(product.id), quantity }];
+  const quote = async (quantity, extra) => (await post('/shop/quote', { items: items(quantity), delivery: true, ...extra }, {})).body;
+
+  assert.equal((await quote(1)).error.code, 'ZONE_REQUIRED');
+  assert.equal((await quote(1, { zone_id: 999999 })).error.code, 'ZONE_REQUIRED');
+  assert.equal((await quote(1, { zone_id: Number(zone.id) })).data.total, 55000);
+  assert.equal((await quote(3, { zone_id: Number(zone.id) })).data.delivery_fee, 0);
+  assert.ok((await call('GET', '/shop/menu')).body.data.delivery.zones.some((z) => z.name === `Xa ${tag}`));
+
+  const phone = `09${String(randomInt(0, 1e8)).padStart(8, '0')}`;
+  const made = await post('/shop/orders', {
+    request_id: randomUUID(), customer_name: 'Lan', phone, pickup_time: '23:59', items: items(1),
+    delivery_address: '5 Hai Bà Trưng', zone_id: Number(zone.id), expected_total: 55000,
+  }, {});
+  assert.equal(made.body.data.delivery_zone, `Xa ${tag}`, JSON.stringify(made.body));
+
+  // Ẩn hết khu của test thì quay lại phí đồng giá.
+  await call('PATCH', `/pos/admin/zones/${zone.id}`, { body: { is_hidden: true }, headers: owner });
+  assert.equal((await quote(1)).data.delivery_fee, 10000);
+  await settings({ delivery_enabled: false, delivery_fee: 0, free_delivery_from: null });
+});

@@ -103,7 +103,10 @@ class _TrackScreenState extends State<TrackScreen> {
               '${'${o['pickup_at']}'.substring(11, 16)}',
             ),
             if (o['delivery_address'] != null) ...[
-              Text('Giao đến: ${o['delivery_address']}'),
+              Text(
+                'Giao đến: ${o['delivery_address']}'
+                '${o['delivery_zone'] == null ? '' : ' (${o['delivery_zone']})'}',
+              ),
               Text('Phí giao: ${formatPrice(o['delivery_fee'])}'),
             ],
             const Divider(),
