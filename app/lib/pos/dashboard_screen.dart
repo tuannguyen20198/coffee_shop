@@ -94,10 +94,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (_error != null) Text(_error!),
           if (r == null && _error == null)
             const Center(child: CircularProgressIndicator()),
+          if (r != null) ..._alerts(r['alerts']),
           if (r != null) ..._content(r),
         ],
       ),
     );
+  }
+
+  /// Việc cần để ý lúc này (không theo kỳ đang xem).
+  List<Widget> _alerts(Map<String, dynamic>? a) {
+    if (a == null) return const [];
+    final low = a['low_stock'] as List<dynamic>;
+    final shift = a['open_shift'] as Map<String, dynamic>?;
+    Widget alert(String key, IconData icon, String text) => Card(
+      child: ListTile(key: Key(key), leading: Icon(icon), title: Text(text)),
+    );
+    final opened = '${shift?['opened_at']}';
+    return [
+      if (low.isNotEmpty)
+        alert(
+          'alert_stock',
+          Icons.inventory_2,
+          'Sắp hết: ${[for (final i in low) '${i['name']} (còn ${i['stock']} ${i['unit']})'].join(', ')}',
+        ),
+      if (a['debtors'] > 0)
+        alert(
+          'alert_debt',
+          Icons.menu_book,
+          '${a['debtors']} khách còn nợ ${formatPrice(a['debt_total'])}',
+        ),
+      if (shift != null)
+        alert(
+          'alert_shift',
+          Icons.point_of_sale,
+          'Ca đang mở từ ${opened.substring(11, 16)} ${opened.substring(8, 10)}/${opened.substring(5, 7)}',
+        ),
+    ];
   }
 
   List<Widget> _content(Map<String, dynamic> r) {

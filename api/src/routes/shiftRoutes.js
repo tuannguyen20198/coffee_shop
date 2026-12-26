@@ -4,7 +4,9 @@ const { requireUser, requireRole, can } = require('./identity');
 const { AppError } = require('../errors');
 const db = require('../repositories/db');
 const repo = require('../repositories/shiftRepository');
-const { object, money, optionalText } = require('./posInput');
+const activityRepo = require('../repositories/activityRepository');
+const { vnd } = require('../services/activityService');
+const { object, money, optionalText, id: parseId } = require('./posInput');
 
 const router = express.Router();
 const send = (res, data, status = 200) => res.status(status).json({ data });
@@ -14,7 +16,10 @@ router.get('/pos/shift', ...can('shift'), async (req, res) => {
   if (!shift) return send(res, null);
   if (req.user.role !== 'owner') return send(res, shift);
   const flow = await repo.cashFlow(db, shift.id);
-  return send(res, { ...shift, ...flow, expected_cash: shift.opening_cash + flow.cash_sales - flow.refunds });
+  return send(res, {
+    ...shift, ...flow, expected_cash: shift.opening_cash + flow.cash_sales - flow.refunds,
+    expected_transfer: flow.transfer_sales + flow.debt_repaid_transfer,
+  });
 });
 
 router.post('/pos/shift/open', ...can('shift'), async (req, res) => {
@@ -29,7 +34,10 @@ router.post('/pos/shift/open', ...can('shift'), async (req, res) => {
 });
 
 router.post('/pos/shift/close', ...can('shift'), async (req, res) => {
-  const b = object(req.body, ['counted_cash', 'paid_out', 'note'], 'body');
+  const b = object(req.body, ['counted_cash', 'paid_out', 'note', 'counted_transfer'], 'body');
+  // Không bắt buộc: người chốt ca có thể không xem được tài khoản ngân hàng.
+  const countedTransfer = b.counted_transfer === undefined || b.counted_transfer === null
+    ? null : money(b.counted_transfer, 'counted_transfer');
   const counted = money(b.counted_cash, 'counted_cash');
   const paidOut = b.paid_out === undefined ? 0 : money(b.paid_out, 'paid_out');
   const note = optionalText(b.note, 'note');
@@ -43,7 +51,7 @@ router.post('/pos/shift/close', ...can('shift'), async (req, res) => {
     const flow = await repo.cashFlow(client, shift.id);
     const expected = shift.opening_cash + flow.cash_sales - flow.refunds - paidOut;
     await repo.close(client, shift.id, {
-      userId: req.user.id, cashSales: flow.cash_sales, refunds: flow.refunds, paidOut, expected, counted, note,
+      userId: req.user.id, cashSales: flow.cash_sales, refunds: flow.refunds, paidOut, expected, counted, note, flow, countedTransfer,
     });
     return shift.id;
   });
@@ -51,5 +59,18 @@ router.post('/pos/shift/close', ...can('shift'), async (req, res) => {
 });
 
 router.get('/pos/admin/shifts', requireUser, requireRole('owner'), async (req, res) => send(res, await repo.recent()));
+
+router.put('/pos/admin/shifts/:id/transfer', requireUser, requireRole('owner'), async (req, res) => {
+  const amount = money(object(req.body, ['counted_transfer'], 'body').counted_transfer, 'counted_transfer');
+  const shiftId = parseId(req.params.id, 'id');
+  await db.withTransaction(async (client) => {
+    const before = await repo.setCountedTransfer(client, shiftId, amount);
+    if (!before) throw new AppError(404, 'NOT_FOUND', 'Không có ca đã chốt này, hoặc ca chốt trước khi có đối soát chuyển khoản.');
+    await activityRepo.add(client, req.user.id, 'shift', `Nhập tiền chuyển khoản của ca: ${vnd(amount)}`, {
+      entity: 'shift', entityId: shiftId, before, after: { counted_transfer: amount },
+    });
+  });
+  send(res, await repo.find(shiftId));
+});
 
 module.exports = router;

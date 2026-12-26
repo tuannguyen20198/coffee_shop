@@ -29,6 +29,7 @@ class ShiftScreen extends StatefulWidget {
 class _ShiftScreenState extends State<ShiftScreen> {
   final _opening = TextEditingController();
   final _counted = TextEditingController();
+  final _transfer = TextEditingController();
   final _paidOut = TextEditingController();
   final _note = TextEditingController();
   Map<String, dynamic>? _shift;
@@ -48,6 +49,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
   void dispose() {
     _opening.dispose();
     _counted.dispose();
+    _transfer.dispose();
     _paidOut.dispose();
     _note.dispose();
     super.dispose();
@@ -101,7 +103,12 @@ class _ShiftScreenState extends State<ShiftScreen> {
   Future<void> _close() async {
     final counted = _money(_counted.text);
     final paidOut = _paidOut.text.trim().isEmpty ? 0 : _money(_paidOut.text);
-    if (counted == null || paidOut == null) {
+    // Không bắt buộc: người chốt ca có thể không xem được tài khoản ngân hàng.
+    final transferText = _transfer.text.trim();
+    final transfer = transferText.isEmpty ? null : _money(transferText);
+    if (counted == null ||
+        paidOut == null ||
+        (transferText.isNotEmpty && transfer == null)) {
       setState(() => _error = 'Nhập số tiền đếm được (số đồng).');
       return;
     }
@@ -131,11 +138,91 @@ class _ShiftScreenState extends State<ShiftScreen> {
         'counted_cash': counted,
         'paid_out': paidOut,
         'note': _note.text.trim(),
+        'counted_transfer': ?transfer,
       });
       _counted.clear();
+      _transfer.clear();
       _paidOut.clear();
       _note.clear();
     });
+  }
+
+  /// Chủ quán nhập (hoặc sửa) số tiền chuyển khoản sau khi xem app ngân hàng.
+  Future<void> _enterTransfer(Map<String, dynamic> s) async {
+    var typed = '${s['counted_transfer'] ?? ''}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tiền chuyển khoản của ca'),
+        content: TextFormField(
+          key: const Key('transfer_amount'),
+          initialValue: typed,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Tiền vào tài khoản (đọc trong app ngân hàng)',
+          ),
+          onChanged: (v) => typed = v,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Đóng'),
+          ),
+          FilledButton(
+            key: const Key('transfer_save'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final amount = _money(typed);
+    if (amount == null) {
+      setState(() => _error = 'Nhập số tiền (số đồng).');
+      return;
+    }
+    await _run(() async {
+      final saved = await widget.api.send(
+        'PUT',
+        '/pos/admin/shifts/${s['id']}/transfer',
+        body: {'counted_transfer': amount},
+      );
+      if (_closed?['id'] == saved['id']) _closed = saved;
+    });
+  }
+
+  /// Chuyển khoản và ghi nợ. Ca chốt trước khi có đối soát thì không có số.
+  List<Widget> _others(Map<String, dynamic> s) {
+    if (s['transfer_sales'] == null) return const [];
+    final difference = s['transfer_difference'] as int?;
+    return [
+      const SizedBox(height: 8),
+      Text(
+        'Chuyển khoản phải vào ${formatPrice(s['expected_transfer'])}'
+        ' (bán ${formatPrice(s['transfer_sales'])}, thu nợ ${formatPrice(s['debt_repaid_transfer'])})\n'
+        'Bán ghi nợ ${formatPrice(s['debt_sales'])} · thu nợ tiền mặt ${formatPrice(s['debt_repaid_cash'])} (đã tính trong tiền mặt)',
+      ),
+      if (difference != null)
+        Text(
+          'Ngân hàng ${formatPrice(s['counted_transfer'])} · ${_difference(difference)}',
+          style: TextStyle(
+            color: difference == 0 ? null : Theme.of(context).colorScheme.error,
+          ),
+        )
+      else if (s['closed_at'] != null)
+        const Text('Chưa đối chiếu chuyển khoản'),
+      if (widget.isOwner && s['closed_at'] != null)
+        TextButton(
+          key: Key('transfer_${s['id']}'),
+          onPressed: _busy ? null : () => _enterTransfer(s),
+          child: Text(
+            difference == null
+                ? 'Nhập tiền chuyển khoản'
+                : 'Sửa số chuyển khoản',
+          ),
+        ),
+    ];
   }
 
   Widget _field(TextEditingController c, String key, String label) => Padding(
@@ -173,6 +260,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
             'Phải có ${formatPrice(s['expected_cash'])} · đếm được ${formatPrice(s['counted_cash'])}'
             '${s['note'] == null ? '' : '\n${s['note']}'}',
           ),
+          ..._others(s),
         ],
       ),
     ),
@@ -215,6 +303,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                       'Đang phải có ${formatPrice(shift['expected_cash'])}',
                       key: const Key('shift_expected'),
                     ),
+                  if (shift['expected_cash'] != null) ..._others(shift),
                   _field(
                     _counted,
                     'shift_counted',
@@ -224,6 +313,11 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     _paidOut,
                     'shift_paid_out',
                     'Đã lấy ra để chi (bỏ trống nếu không)',
+                  ),
+                  _field(
+                    _transfer,
+                    'shift_transfer',
+                    'Tiền chuyển khoản trong app ngân hàng (bỏ trống nếu chưa xem)',
                   ),
                   _field(_note, 'shift_note', 'Ghi chú'),
                   const SizedBox(height: 12),

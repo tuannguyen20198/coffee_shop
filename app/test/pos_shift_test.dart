@@ -16,6 +16,105 @@ http.Response _json(Object? data) => http.Response(
 );
 
 void main() {
+  testWidgets('chủ quán xem cảnh báo và đối chiếu chuyển khoản', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    int? counted;
+    Map<String, dynamic> shift() => {
+      'id': 3,
+      'opened_at': '2026-12-26T05:00:00+07:00',
+      'closed_at': '2026-12-26T14:00:00+07:00',
+      'opening_cash': 500000,
+      'cash_sales': 300000,
+      'refunds': 0,
+      'paid_out': 0,
+      'expected_cash': 800000,
+      'counted_cash': 800000,
+      'difference': 0,
+      'note': null,
+      'transfer_sales': 90000,
+      'debt_sales': 60000,
+      'debt_repaid_cash': 0,
+      'debt_repaid_transfer': 10000,
+      'expected_transfer': 100000,
+      'counted_transfer': counted,
+      'transfer_difference': counted == null ? null : counted! - 100000,
+    };
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'c@example.com', role: 'owner'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path.split('/api/v1').last;
+        if (path == '/pos/menu') {
+          return _json({'categories': [], 'products': [], 'toppings': []});
+        }
+        if (path == '/pos/admin/shifts') return _json([shift()]);
+        if (path == '/pos/admin/shifts/3/transfer') {
+          counted = jsonDecode(request.body)['counted_transfer'];
+          return _json(shift());
+        }
+        if (path == '/pos/shift') return _json(null);
+        if (path == '/pos/reports/day') {
+          return _json({
+            'revenue': 0,
+            'orders': 0,
+            'average_order': 0,
+            'cash_revenue': 0,
+            'transfer_revenue': 0,
+            'peak_revenue': 0,
+            'items_sold': 0,
+            'yesterday_revenue': 0,
+            'by_hour': [],
+            'last_7_days': [],
+            'dishes': [],
+            'toppings': [],
+            'alerts': {
+              'low_stock': [
+                {'name': 'Sườn', 'stock': 2, 'unit': 'kg'},
+              ],
+              'debtors': 1,
+              'debt_total': 45000,
+              'open_shift': null,
+            },
+          });
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const Key('pos_dashboard')));
+    expect(find.text('Sắp hết: Sườn (còn 2 kg)'), findsOneWidget);
+    expect(find.text('1 khách còn nợ ${formatPrice(45000)}'), findsOneWidget);
+    expect(find.byKey(const Key('alert_shift')), findsNothing);
+    await tap(find.byType(BackButton));
+
+    await tap(find.byKey(const Key('pos_shift')));
+    expect(find.text('Chưa đối chiếu chuyển khoản'), findsOneWidget);
+    await tap(find.byKey(const Key('transfer_3')));
+    await tester.enterText(find.byKey(const Key('transfer_amount')), '95.000');
+    await tap(find.byKey(const Key('transfer_save')));
+    expect(counted, 95000);
+    expect(
+      find.text('Ngân hàng ${formatPrice(95000)} · Hụt ${formatPrice(5000)}'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('nhân viên chốt ca và bấm xong món ở bếp', (tester) async {
     tester.view.physicalSize = const Size(390, 1200);
     tester.view.devicePixelRatio = 1;

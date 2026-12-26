@@ -2,10 +2,17 @@
 const db = require('./db');
 const { toVnIso } = require('../services/time');
 
-// difference: dư (+) hay hụt (−) so với số phải có; ca còn mở thì chưa có.
+// Tiền phải vào tài khoản trong ca: bán chuyển khoản và khách trả nợ bằng chuyển khoản.
+const expectedTransfer = (s) => (s.transfer_sales === null || s.transfer_sales === undefined
+  ? null : s.transfer_sales + s.debt_repaid_transfer);
+
+// difference: dư (+) hay hụt (−) so với số phải có; chưa đếm thì chưa có.
 const format = (s) => s && {
   ...s, opened_at: toVnIso(s.opened_at), closed_at: s.closed_at && toVnIso(s.closed_at),
   difference: s.counted_cash === null ? null : s.counted_cash - s.expected_cash,
+  expected_transfer: expectedTransfer(s),
+  transfer_difference: s.counted_transfer === null || expectedTransfer(s) === null
+    ? null : s.counted_transfer - expectedTransfer(s),
 };
 const SELECT = `SELECT s.*, o.email AS opened_by_email, c.email AS closed_by_email
   FROM pos_shifts s LEFT JOIN users o ON o.id = s.opened_by LEFT JOIN users c ON c.id = s.closed_by`;
@@ -37,21 +44,49 @@ async function cashFlow(client, shiftId) {
       WHERE s.id = $1`,
     [shiftId],
   );
-  // Khách trả nợ bằng tiền mặt trong ca cũng nằm trong ngăn kéo.
-  const debts = await client.query(
-    `SELECT coalesce(sum(p.amount), 0)::int AS paid FROM pos_debt_payments p JOIN pos_shifts s ON p.created_at >= s.opened_at
-      WHERE s.id = $1 AND p.method = 'cash'`,
+  // Chuyển khoản và bán nợ không nằm trong ngăn kéo, đối soát riêng.
+  const others = await client.query(
+    `SELECT coalesce(sum(o.total) FILTER (WHERE o.payment_method = 'vietqr' AND o.status = 'paid'
+                                           AND o.paid_at >= s.opened_at), 0)::int AS transfer_sales,
+            coalesce(sum(o.total) FILTER (WHERE o.payment_method = 'debt' AND o.status <> 'cancelled'
+                                           AND o.paid_at >= s.opened_at), 0)::int AS debt_sales
+       FROM pos_shifts s LEFT JOIN pos_orders o ON o.payment_method IN ('vietqr','debt')
+      WHERE s.id = $1`,
     [shiftId],
   );
-  return { ...rows[0], cash_sales: rows[0].cash_sales + debts.rows[0].paid };
+  const debts = await client.query(
+    `SELECT coalesce(sum(p.amount) FILTER (WHERE p.method = 'cash'), 0)::int AS debt_repaid_cash,
+            coalesce(sum(p.amount) FILTER (WHERE p.method = 'vietqr'), 0)::int AS debt_repaid_transfer
+       FROM pos_debt_payments p JOIN pos_shifts s ON p.created_at >= s.opened_at
+      WHERE s.id = $1`,
+    [shiftId],
+  );
+  // Khách trả nợ bằng tiền mặt trong ca cũng nằm trong ngăn kéo.
+  return {
+    ...rows[0], ...others.rows[0], ...debts.rows[0],
+    cash_sales: rows[0].cash_sales + debts.rows[0].debt_repaid_cash,
+  };
 }
 
 async function close(client, shiftId, s) {
   await client.query(
     `UPDATE pos_shifts SET closed_at = now(), closed_by = $2, cash_sales = $3, refunds = $4, paid_out = $5,
-            expected_cash = $6, counted_cash = $7, note = $8 WHERE id = $1`,
-    [shiftId, s.userId, s.cashSales, s.refunds, s.paidOut, s.expected, s.counted, s.note],
+            expected_cash = $6, counted_cash = $7, note = $8, transfer_sales = $9, debt_sales = $10,
+            debt_repaid_cash = $11, debt_repaid_transfer = $12, counted_transfer = $13 WHERE id = $1`,
+    [shiftId, s.userId, s.cashSales, s.refunds, s.paidOut, s.expected, s.counted, s.note, s.flow.transfer_sales,
+      s.flow.debt_sales, s.flow.debt_repaid_cash, s.flow.debt_repaid_transfer, s.countedTransfer],
   );
 }
 
-module.exports = { current, find, recent, open, cashFlow, close };
+// Chủ quán nhập (hoặc sửa) số tiền chuyển khoản của một ca đã chốt. Trả số cũ; ca không hợp lệ thì undefined.
+async function setCountedTransfer(client, id, amount) {
+  const { rows } = await client.query(
+    'SELECT counted_transfer FROM pos_shifts WHERE id = $1 AND closed_at IS NOT NULL AND transfer_sales IS NOT NULL FOR UPDATE',
+    [id],
+  );
+  if (!rows[0]) return undefined;
+  await client.query('UPDATE pos_shifts SET counted_transfer = $2 WHERE id = $1', [id, amount]);
+  return rows[0];
+}
+
+module.exports = { current, find, recent, open, cashFlow, close, setCountedTransfer };

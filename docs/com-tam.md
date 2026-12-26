@@ -186,6 +186,14 @@ Chạm một dòng có mũi tên để xem giá trị trước và sau. Dòng gh
 
 Database `tambong` đã tạo trước đó: chạy thêm `019_them_nhat_ky_truoc_sau.up.sql` và `020_them_phan_quyen.up.sql`.
 
+## Đối soát cuối ca và cảnh báo
+- Chốt ca thấy: tiền mặt (kèm chênh lệch), chuyển khoản phải vào, bán ghi nợ, thu nợ.
+- Chuyển khoản đối chiếu bằng tay: nhập tổng tiền xem trong app ngân hàng lúc chốt, hoặc chủ quán nhập / sửa sau (được ghi vào nhật ký). App chưa nối ngân hàng.
+- Đơn chuyển khoản bị hủy ngay trong ca không tính vào số phải vào: ngân hàng sẽ dư, nhớ kiểm đã trả lại khách chưa.
+- Màn Doanh thu hiện cảnh báo: nguyên liệu sắp hết, khách còn nợ, ca đang mở.
+
+Database `tambong` đã tạo trước đó: chạy thêm `021_them_doi_soat_ca.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |

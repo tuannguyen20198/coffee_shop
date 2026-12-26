@@ -8,9 +8,10 @@ const LABELS = {
   delivery_enabled: 'Giao tận nơi', delivery_fee: 'Phí giao', free_delivery_from: 'Miễn phí giao từ', loyalty_enabled: 'Tích điểm',
   role: 'Vai trò', permissions: 'Quyền', time_in: 'Giờ vào', time_out: 'Giờ ra', balance: 'Còn nợ',
   unit: 'Đơn vị', stock: 'Tồn kho', low_stock: 'Báo sắp hết', recipe: 'Định mức',
+  counted_transfer: 'Tiền chuyển khoản đếm được',
   category: 'Loại chi', amount: 'Số tiền', spent_on: 'Ngày chi', note: 'Ghi chú',
 };
-const MONEY = new Set(['price', 'fee', 'min_total', 'delivery_fee', 'free_delivery_from', 'balance', 'amount']);
+const MONEY = new Set(['price', 'fee', 'min_total', 'delivery_fee', 'free_delivery_from', 'balance', 'amount', 'counted_transfer']);
 const WORDS = {
   auto: 'theo giờ mở cửa', open: 'luôn nhận', closed: 'tạm đóng', owner: 'chủ quán', staff: 'nhân viên', customer: 'khách',
   percent: 'phần trăm', ingredient: 'nguyên liệu', electric: 'điện', water: 'nước', rent: 'thuê mặt bằng', salary: 'lương',

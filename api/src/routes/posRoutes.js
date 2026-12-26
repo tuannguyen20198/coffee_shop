@@ -3,6 +3,7 @@ const express = require('express');
 const { requireUser, requireRole, staffOnly, can, forbidden } = require('./identity');
 const permissions = require('../services/permissions');
 const permissionRepo = require('../repositories/permissionRepository');
+const { alerts } = require('../repositories/alertRepository');
 const { AppError } = require('../errors');
 const repo = require('../repositories/posRepository');
 const posService = require('../services/posService');
@@ -129,7 +130,8 @@ router.post('/pos/orders/:code/cancel', ...can('cancel_order'), async (req, res)
 });
 
 router.get('/pos/reports/day', ...can('reports'), async (req, res) => {
-  res.json({ data: await posService.dayReport(day(req.query.date), period(req.query.period)) });
+  const report = await posService.dayReport(day(req.query.date), period(req.query.period));
+  res.json({ data: { ...report, alerts: await alerts() } });
 });
 
 // Thành phần combo: [{ product_id, quantity }].

@@ -49,6 +49,46 @@ test('mở ca, bán, chốt ca: lệch tiền hiện rõ; nhân viên không th�
   assert.equal((await call('GET', '/pos/admin/shifts', { headers: staff })).status, 403);
 });
 
+test('đối soát chuyển khoản và nợ: số trong ca, nhập tiền ngân hàng sau, cảnh báo Doanh thu', { skip: dbSkip }, async (t) => {
+  const { call, owner, staff, post, items } = await setup(t);
+  if ((await call('GET', '/pos/shift', { headers: owner })).body.data) await post('/pos/shift/close', { counted_cash: 0 }, owner);
+  await new Promise((r) => setTimeout(r, 20));
+  await post('/pos/shift/open', { opening_cash: 100000 });
+  const sell = (extra) => post('/pos/orders', { request_id: randomUUID(), items, ...extra });
+  assert.equal((await sell({ payment_method: 'vietqr', transfer_amount: 30000 })).status, 201);
+  const phone = `07${String(Date.now()).slice(-8)}`;
+  await sell({ payment_method: 'debt', customer_name: 'Chú Năm', phone });
+  await sell({ payment_method: 'debt', customer_name: 'Chú Năm', phone });
+  const repay = (amount, method) => post(`/pos/debts/${phone}/pay`, { request_id: randomUUID(), amount, method });
+  await repay(10000, 'vietqr');
+  await repay(5000, 'cash');
+
+  const open = (await call('GET', '/pos/shift', { headers: owner })).body.data;
+  assert.equal(open.expected_transfer, 40000);
+  assert.equal(open.debt_sales, 60000);
+  const report = (await call('GET', '/pos/reports/day', { headers: owner })).body.data;
+  assert.ok(report.alerts.open_shift.opened_at);
+  assert.ok(report.alerts.debt_total >= 45000);
+  assert.equal(report.alerts.open_shift.expected_cash, undefined);
+
+  const closed = (await post('/pos/shift/close', { counted_cash: 105000 })).body.data;
+  assert.equal(closed.difference, 0, JSON.stringify(closed));
+  assert.equal(closed.transfer_sales, 30000);
+  assert.equal(closed.debt_repaid_transfer, 10000);
+  assert.equal(closed.debt_repaid_cash, 5000);
+  assert.equal(closed.expected_transfer, 40000);
+  assert.equal(closed.transfer_difference, null);
+
+  const enter = (headers, amount = 35000) =>
+    call('PUT', `/pos/admin/shifts/${closed.id}/transfer`, { body: { counted_transfer: amount }, headers });
+  assert.equal((await enter(staff)).status, 403);
+  assert.equal((await enter(owner, -1)).status, 400);
+  assert.equal((await enter(owner)).body.data.transfer_difference, -5000);
+  const log = (await call('GET', '/pos/admin/activity', { headers: owner })).body.data;
+  assert.ok(log.some((e) => e.kind === 'shift' && e.changes[0].after === '35.000 đ'));
+  assert.equal((await call('PUT', '/pos/admin/shifts/999999/transfer', { body: { counted_transfer: 1 }, headers: owner })).status, 404);
+});
+
 test('bếp thấy đơn mang về và món của bàn; bấm Xong thì hết', { skip: dbSkip }, async (t) => {
   const { call, owner, staff, tag, post, items, sell } = await setup(t);
   const kitchen = async () => (await call('GET', '/pos/kitchen', { headers: staff })).body.data;
