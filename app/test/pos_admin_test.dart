@@ -111,6 +111,7 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
         'cogs': 12000,
         'gross_profit': 78000,
         'operating_cost': 5000,
+        'waste': 2000,
         'total_cost': 17000,
         'net_profit': 73000,
         'purchases': 7000,
@@ -249,6 +250,7 @@ void main() {
     await tester.tap(find.text('Lợi nhuận'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profit_net_profit')), findsOneWidget);
+    expect(find.text('Hao hụt (hỏng, xuất bỏ, kiểm kê thiếu)'), findsOneWidget);
     expect(
       find.textContaining('Chưa đặt định mức cho: Cơm bì'),
       findsOneWidget,

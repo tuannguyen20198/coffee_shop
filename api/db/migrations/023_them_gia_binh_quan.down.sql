@@ -1,0 +1,5 @@
+\set ON_ERROR_STOP 1
+BEGIN;
+ALTER TABLE stock_moves DROP COLUMN cost;
+ALTER TABLE ingredients DROP COLUMN avg_cost;
+COMMIT;

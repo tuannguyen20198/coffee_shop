@@ -3,7 +3,20 @@ const db = require('./db');
 
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 const INGREDIENT = `id, name, unit, stock::float8 AS stock, low_stock::float8 AS low_stock, unit_cost,
-  stock <= low_stock AS is_low`;
+  round(avg_cost)::int AS avg_cost, stock <= low_stock AS is_low`;
+
+// Cộng hàng vào kho. Có giá thì tính lại giá bình quân; kho đang trống (hoặc chưa từng có giá) thì lấy giá mới.
+async function receive(client, id, quantity, price) {
+  const r = await client.query(
+    `UPDATE ingredients SET stock = stock + $2::numeric, unit_cost = coalesce($3::int, unit_cost),
+            avg_cost = CASE WHEN $3::int IS NULL THEN avg_cost
+                            WHEN stock <= 0 OR avg_cost = 0 THEN $3::int
+                            ELSE (stock * avg_cost + $2::numeric * $3::int) / (stock + $2::numeric) END
+      WHERE id = $1 RETURNING ${INGREDIENT}`,
+    [id, quantity, price],
+  );
+  return r.rows[0];
+}
 
 const rows = async (sql, params) => (await db.query(sql, params)).rows;
 
@@ -35,13 +48,12 @@ async function move(client, id, m) {
   if (!current) return undefined;
   const delta = m.kind === 'in' ? m.quantity : m.kind === 'out' ? -m.quantity : m.quantity - current.stock;
   await client.query(
-    'INSERT INTO stock_moves (ingredient_id, kind, quantity, unit_price, note, created_by) VALUES ($1, $2, $3, $4, $5, $6)',
+    `INSERT INTO stock_moves (ingredient_id, kind, quantity, unit_price, note, created_by, cost)
+     SELECT $1::bigint, $2, $3, $4, $5, $6, avg_cost FROM ingredients WHERE id = $1::bigint`,
     [id, m.kind, delta, m.unit_price, m.note, m.userId],
   );
-  const r = await client.query(
-    `UPDATE ingredients SET stock = stock + $2, unit_cost = coalesce($3, unit_cost) WHERE id = $1 RETURNING ${INGREDIENT}`,
-    [id, delta, m.kind === 'in' ? m.unit_price : null],
-  );
+  if (m.kind === 'in') return receive(client, id, delta, m.unit_price);
+  const r = await client.query(`UPDATE ingredients SET stock = stock + $2 WHERE id = $1 RETURNING ${INGREDIENT}`, [id, delta]);
   return r.rows[0];
 }
 
@@ -90,8 +102,8 @@ async function consume(client, orderCode, userId, sold) {
   let cost = 0;
   // Theo thứ tự mã để hai đơn cùng lúc không khóa chéo nhau.
   for (const [ingredientId, quantity] of [...used].sort((a, b) => Number(a[0]) - Number(b[0]))) {
-    const r = await client.query('UPDATE ingredients SET stock = stock - $2 WHERE id = $1 RETURNING unit_cost', [ingredientId, quantity]);
-    cost += r.rows[0].unit_cost * quantity;
+    const r = await client.query('UPDATE ingredients SET stock = stock - $2 WHERE id = $1 RETURNING avg_cost::float8 AS avg_cost', [ingredientId, quantity]);
+    cost += r.rows[0].avg_cost * quantity;
     await client.query(
       "INSERT INTO stock_moves (ingredient_id, kind, quantity, order_id, created_by) VALUES ($1, 'sale', $2, $3, $4)",
       [ingredientId, -quantity, orderId, userId],
@@ -152,9 +164,13 @@ async function profit(day, period) {
      SELECT part->>'name' FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id, jsonb_array_elements(i.parts) part
       WHERE ${paid} AND NOT EXISTS (SELECT 1 FROM recipe_items r WHERE r.product_id = (part->>'product_id')::bigint)
      ORDER BY 1`, p);
-  return { ...sales, expenses, imports: imports.value, consumption, missing_recipe: missing.map((m) => m.name) };
+  // Xuất bỏ và kiểm kê thiếu (âm), trừ đi phần kiểm kê dư.
+  const [waste] = await rows(
+    `SELECT coalesce(round(-sum(quantity * cost)), 0)::int AS value FROM stock_moves
+      WHERE kind IN ('out','adjust') AND cost IS NOT NULL AND ${inPeriod(localDate('created_at'))}`, p);
+  return { ...sales, expenses, imports: imports.value, waste: waste.value, consumption, missing_recipe: missing.map((m) => m.name) };
 }
 
 module.exports = {
-  lockIngredient, recipeSummary, listIngredients, insertIngredient, move, history, listRecipes, replaceRecipe, consume, restore, insertExpense, profit,
+  receive, lockIngredient, recipeSummary, listIngredients, insertIngredient, move, history, listRecipes, replaceRecipe, consume, restore, insertExpense, profit,
 };

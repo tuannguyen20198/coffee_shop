@@ -197,7 +197,8 @@ class _StockScreenState extends State<StockScreen> {
           key: Key('ingredient_${i['id']}'),
           title: Text('${i['name']}: ${i['stock']} ${i['unit']}'),
           subtitle: Text(
-            '${i['is_low'] ? 'SẮP HẾT · ' : ''}Giá nhập ${formatPrice(i['unit_cost'])}',
+            '${i['is_low'] ? 'SẮP HẾT · ' : ''}Giá nhập ${formatPrice(i['unit_cost'])}'
+            '${i['avg_cost'] == null ? '' : ' · bình quân ${formatPrice(i['avg_cost'])}'}',
           ),
           onTap: () => _history(i),
           trailing: Wrap(
@@ -316,7 +317,9 @@ class _StockScreenState extends State<StockScreen> {
         row('Giá vốn (theo định mức)', 'cogs'),
         row('Lợi nhuận gộp', 'gross_profit', bold: true),
         row('Chi phí điện, nước, thuê, lương, phát sinh', 'operating_cost'),
-        row('Tổng chi phí (giá vốn + chi phí)', 'total_cost'),
+        if (p['waste'] != null)
+          row('Hao hụt (hỏng, xuất bỏ, kiểm kê thiếu)', 'waste'),
+        row('Tổng chi phí (giá vốn, chi phí, hao hụt)', 'total_cost'),
         row('Lợi nhuận sau chi phí', 'net_profit', bold: true),
         if (missing.isNotEmpty)
           Padding(

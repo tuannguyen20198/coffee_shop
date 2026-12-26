@@ -111,8 +111,8 @@ router.get('/pos/reports/profit', ...manage, async (req, res) => {
   const gross = r.revenue - r.cogs;
   const purchases = r.imports + sum(bought);
   send(res, {
-    ...r, gross_profit: gross, operating_cost: operating, total_cost: r.cogs + operating,
-    net_profit: gross - operating, purchases, cash_result: r.revenue - operating - purchases,
+    ...r, gross_profit: gross, operating_cost: operating, total_cost: r.cogs + operating + r.waste,
+    net_profit: gross - operating - r.waste, purchases, cash_result: r.revenue - operating - purchases,
   });
 });
 

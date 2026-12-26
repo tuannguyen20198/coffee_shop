@@ -1,6 +1,7 @@
 // Nhà cung cấp, phiếu nhập hàng, trả nợ.
 const db = require('./db');
 const { toVnIso } = require('../services/time');
+const { receive } = require('./stockRepository');
 
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 const COLUMNS = 'id, name, phone, note, is_hidden';
@@ -82,8 +83,7 @@ async function insertPurchase(client, p) {
        VALUES ($1, 'in', $2, ${MOVE_AT}, $3, $5, $6)`,
       [i.ingredient_id, i.quantity, i.unit_price, p.purchasedOn, p.userId, purchaseId],
     );
-    await client.query('UPDATE ingredients SET stock = stock + $2, unit_cost = $3 WHERE id = $1',
-      [i.ingredient_id, i.quantity, i.unit_price]);
+    await receive(client, i.ingredient_id, i.quantity, i.unit_price);
   }
   return purchaseId;
 }
@@ -118,13 +118,17 @@ async function cancelPurchase(client, id, userId, reason) {
        VALUES ($1, 'in', -($2::numeric), $3, 'Hủy phiếu nhập', $4, $5, $6)`,
       [m.ingredient_id, m.quantity, m.unit_price, userId, m.created_at, id],
     );
+    // Gỡ lô này ra khỏi giá bình quân; không gỡ được (đã dùng gần hết) thì giữ giá bình quân hiện tại.
     await client.query(
-      `UPDATE ingredients g SET stock = stock - $2::numeric, unit_cost = coalesce((
+      `UPDATE ingredients g SET stock = stock - $2::numeric,
+              avg_cost = CASE WHEN stock - $2::numeric > 0 AND stock * avg_cost - $2::numeric * $3::int > 0
+                              THEN (stock * avg_cost - $2::numeric * $3::int) / (stock - $2::numeric) ELSE avg_cost END,
+              unit_cost = coalesce((
          SELECT s.unit_price FROM stock_moves s LEFT JOIN pos_purchases p ON p.id = s.purchase_id
           WHERE s.ingredient_id = g.id AND s.kind = 'in' AND s.quantity > 0 AND s.unit_price IS NOT NULL AND p.cancelled_at IS NULL
           ORDER BY s.id DESC LIMIT 1), unit_cost)
         WHERE g.id = $1`,
-      [m.ingredient_id, m.quantity],
+      [m.ingredient_id, m.quantity, m.unit_price],
     );
   }
   await client.query('UPDATE pos_supplier_payments SET voided_at = now() WHERE purchase_id = $1 AND voided_at IS NULL', [id]);

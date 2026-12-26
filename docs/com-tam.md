@@ -203,6 +203,14 @@ Database `tambong` đã tạo trước đó: chạy thêm `021_them_doi_soat_ca.
 
 Database `tambong` đã tạo trước đó: chạy thêm `022_them_nha_cung_cap.up.sql`.
 
+## Giá vốn bình quân và hao hụt
+- Giá vốn lấy theo **giá bình quân** của hàng trong kho (mỗi lần nhập tính lại), không lấy giá lần mua cuối. Giá vốn của đơn đã bán giữ nguyên.
+- Xuất bỏ và kiểm kê thiếu vào dòng **Hao hụt**, trừ vào lợi nhuận. Kiểm kê dư thì bù lại. Các lần xuất bỏ, kiểm kê trước đây không tính.
+- Lần kiểm kê đầu tiên để khai tồn ban đầu cũng được coi là "dư" nếu nguyên liệu đã có giá: khai tồn ban đầu bằng nút **Nhập**, đừng dùng kiểm kê.
+- Món đã bưng ra rồi bỏ khỏi bàn chưa được tính vào hao hụt.
+
+Database `tambong` đã tạo trước đó: chạy thêm `023_them_gia_binh_quan.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |
