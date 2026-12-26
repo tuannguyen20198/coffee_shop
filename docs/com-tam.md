@@ -78,6 +78,13 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Gộp bàn, tách hóa đơn
+
+Ở màn một bàn, trên thanh tiêu đề:
+
+- **Tách hóa đơn:** chọn món và số lượng khách này trả → thu tiền. Phần đó thành một đơn riêng đã thu, món còn lại ở lại bàn. Mã giảm giá (nếu chọn) tính trên phần đang trả.
+- **Gộp bàn:** chuyển hết món sang một bàn đang có khách; bàn cũ trống. Đơn cũ hiện ở Đơn hàng là "ĐÃ HỦY: Gộp vào …" với 0 đồng.
+
 ## Hết món và thứ tự món
 
 - **Báo hết:** ở màn Bán, nhấn giữ món → **Báo hết**. Quầy và trang khách ngừng bán tới hết ngày (giờ Việt Nam), hôm sau tự bán lại. Chạm vào món đang hết để bán lại sớm. Nhân viên làm được, có ghi vào Nhật ký. Ẩn hẳn món thì dùng công tắc ở Quản lý thực đơn.

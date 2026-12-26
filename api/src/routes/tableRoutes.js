@@ -4,7 +4,7 @@ const { requireUser, requireRole, staffOnly } = require('./identity');
 const service = require('../services/tableService');
 const repo = require('../repositories/tableRepository');
 const { parseItems } = require('./posRoutes');
-const { fail, object, text, optionalText, money, id } = require('./posInput');
+const { fail, isInt, object, text, optionalText, money, id } = require('./posInput');
 
 const router = express.Router();
 const ownerOnly = [requireUser, requireRole('owner')];
@@ -34,19 +34,39 @@ router.post('/pos/tables/:id/move', ...staffOnly, async (req, res) => {
   send(res, await service.move(tableId(req), id(b.to_table_id, 'to_table_id')));
 });
 
+router.post('/pos/tables/:id/merge', ...staffOnly, async (req, res) => {
+  const b = object(req.body, ['to_table_id'], 'body');
+  send(res, await service.merge(req.user.id, tableId(req), id(b.to_table_id, 'to_table_id')));
+});
+
+// Phần khách trả riêng: [{ id dòng, quantity }]. Không gửi là cả bàn.
+function selection(list) {
+  if (list === undefined) return null;
+  if (!Array.isArray(list) || !isInt(list.length, 1, 100)) fail('items', 'Chọn ít nhất một món.');
+  const parsed = list.map((raw) => {
+    object(raw, ['id', 'quantity'], 'items');
+    if (!isInt(raw.quantity, 1, 100)) fail('items', 'Số lượng từ 1 đến 100.');
+    return { id: id(raw.id, 'items'), quantity: raw.quantity };
+  });
+  if (new Set(parsed.map((i) => i.id)).size !== parsed.length) fail('items', 'Món bị lặp.');
+  return parsed;
+}
+
 router.post('/pos/tables/:id/quote', ...staffOnly, async (req, res) => {
-  const b = object(req.body, ['discount_code'], 'body');
-  send(res, await service.quote(tableId(req), optionalText(b.discount_code, 'discount_code')));
+  const b = object(req.body, ['discount_code', 'items'], 'body');
+  send(res, await service.quote(tableId(req), optionalText(b.discount_code, 'discount_code'), selection(b.items)));
 });
 
 router.post('/pos/tables/:id/pay', ...staffOnly, async (req, res) => {
-  const b = object(req.body, ['payment_method', 'expected_total', 'cash_received', 'discount_code'], 'body');
+  const b = object(req.body, ['payment_method', 'expected_total', 'cash_received', 'discount_code', 'items', 'request_id'], 'body');
   if (!['cash', 'vietqr'].includes(b.payment_method)) fail('payment_method', 'Thanh toán là cash hoặc vietqr.');
   send(res, await service.pay(req.user.id, tableId(req), {
     method: b.payment_method,
     expectedTotal: money(b.expected_total, 'expected_total'),
     cashReceived: b.payment_method === 'cash' ? money(b.cash_received, 'cash_received') : null,
     discountCode: optionalText(b.discount_code, 'discount_code'),
+    selection: selection(b.items),
+    requestId: b.items === undefined ? null : text(b.request_id, 'request_id', 100),
   }));
 });
 

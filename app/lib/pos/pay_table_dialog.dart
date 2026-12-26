@@ -12,11 +12,17 @@ class PayTableDialog extends StatefulWidget {
     required this.menu,
     required this.tableId,
     required this.total,
+    this.items,
+    this.requestId,
   });
   final ApiClient api;
   final PosMenu menu;
   final int tableId;
   final int total; // tổng server trả, chưa giảm
+
+  /// Phần trả riêng [{id, quantity}]; null là thu cả bàn.
+  final List<Map<String, int>>? items;
+  final String? requestId; // bấm lại khi mạng chậm không thu hai lần
 
   @override
   State<PayTableDialog> createState() => _PayTableDialogState();
@@ -36,7 +42,7 @@ class _PayTableDialogState extends State<PayTableDialog> {
     try {
       final data = await widget.api.post(
         '/pos/tables/${widget.tableId}/quote',
-        {'discount_code': ?code},
+        {'discount_code': ?code, 'items': ?widget.items},
       );
       if (mounted) {
         setState(() {
@@ -62,6 +68,8 @@ class _PayTableDialogState extends State<PayTableDialog> {
         'expected_total': _total,
         'cash_received': ?cash,
         'discount_code': ?_code,
+        'items': ?widget.items,
+        'request_id': ?widget.requestId,
       });
       if (mounted) Navigator.pop(context, order as Map<String, dynamic>);
     } on ApiException catch (e) {

@@ -5,6 +5,8 @@ const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 // Món nào còn phải làm: bàn thì món chưa bưng ra; online chưa thu và chưa xong; mang về bán hôm nay chưa bấm xong.
 const WAITING = `(
      (o.source = 'table' AND o.status = 'pending' AND NOT i.served)
+  OR (o.source = 'table' AND o.status = 'paid' AND o.request_id LIKE 'split:%' AND NOT i.served
+      AND (o.created_at ${VN})::date = (now() ${VN})::date)
   OR (o.source = 'online' AND o.status = 'pending' AND o.progress IN ('new','preparing'))
   OR (o.source = 'counter' AND o.status = 'paid' AND o.kitchen_done_at IS NULL
       AND (o.created_at ${VN})::date = (now() ${VN})::date))`;

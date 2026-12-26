@@ -1,4 +1,5 @@
-// Một bàn: các món đã gọi, đánh dấu đã bưng ra, gọi thêm, chuyển bàn, thu tiền.
+// Một bàn: các món đã gọi, đánh dấu đã bưng ra, gọi thêm, chuyển bàn, gộp bàn,
+// tách hóa đơn, thu tiền.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import '../models.dart';
 import 'add_items_screen.dart';
 import 'pay_table_dialog.dart';
 import 'pos_models.dart';
+import 'split_dialog.dart';
 
 class TableScreen extends StatefulWidget {
   const TableScreen({
@@ -112,30 +114,34 @@ class _TableScreenState extends State<TableScreen> {
     }
   }
 
+  /// Chọn một bàn khác trong [tables]; null nếu bấm ra ngoài.
+  Future<int?> _pickTable(
+    String title,
+    String key,
+    List<dynamic> tables,
+    String none,
+  ) => showDialog<int>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(title),
+      children: [
+        if (tables.isEmpty)
+          Padding(padding: const EdgeInsets.all(16), child: Text(none)),
+        for (final t in tables)
+          SimpleDialogOption(
+            key: Key('${key}_${t['id']}'),
+            onPressed: () => Navigator.pop(context, int.parse('${t['id']}')),
+            child: Text('${t['name']}'),
+          ),
+      ],
+    ),
+  );
+
   Future<void> _move() async {
-    final empty = [
+    final target = await _pickTable('Chuyển sang bàn', 'move_to', [
       for (final t in _tables!)
         if (t['order'] == null && t['is_hidden'] != true) t,
-    ];
-    final target = await showDialog<int>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Chuyển sang bàn'),
-        children: [
-          if (empty.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Không còn bàn trống.'),
-            ),
-          for (final t in empty)
-            SimpleDialogOption(
-              key: Key('move_to_${t['id']}'),
-              onPressed: () => Navigator.pop(context, int.parse('${t['id']}')),
-              child: Text('${t['name']}'),
-            ),
-        ],
-      ),
-    );
+    ], 'Không còn bàn trống.');
     if (target == null || !mounted) return;
     await _run(() async {
       await widget.api.post('/pos/tables/$_id/move', {'to_table_id': target});
@@ -143,7 +149,42 @@ class _TableScreenState extends State<TableScreen> {
     });
   }
 
-  Future<void> _pay(Map<String, dynamic> order) async {
+  Future<void> _merge() async {
+    final target = await _pickTable('Gộp vào bàn', 'merge_to', [
+      for (final t in _tables!)
+        if (t['order'] != null && int.parse('${t['id']}') != _id) t,
+    ], 'Không có bàn nào khác đang có khách.');
+    if (target == null || !mounted) return;
+    await _run(() async {
+      await widget.api.post('/pos/tables/$_id/merge', {'to_table_id': target});
+      _id = target;
+    });
+  }
+
+  /// Khách trả riêng: chọn món, hỏi server số tiền, thu; phần còn lại ở lại bàn.
+  Future<void> _split(Map<String, dynamic> order) async {
+    final items = await showDialog<List<Map<String, int>>>(
+      context: context,
+      builder: (_) => SplitDialog(items: order['items']),
+    );
+    if (items == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bill = await widget.api.post('/pos/tables/$_id/quote', {
+        'items': items,
+      });
+      if (mounted) await _pay(order, items: items, total: bill['total']);
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      await _load();
+    }
+  }
+
+  Future<void> _pay(
+    Map<String, dynamic> order, {
+    List<Map<String, int>>? items,
+    int? total,
+  }) async {
     final paid = await showDialog<Map<String, dynamic>>(
       context: context,
       barrierDismissible: false,
@@ -151,7 +192,9 @@ class _TableScreenState extends State<TableScreen> {
         api: widget.api,
         menu: widget.menu,
         tableId: _id,
-        total: order['total'],
+        total: total ?? order['total'],
+        items: items,
+        requestId: items == null ? null : PosCart().requestId,
       ),
     );
     if (!mounted) return;
@@ -174,7 +217,11 @@ class _TableScreenState extends State<TableScreen> {
         ],
       ),
     );
-    if (mounted) Navigator.pop(context); // về sơ đồ bàn
+    if (!mounted) return;
+    if (items == null) return Navigator.pop(context); // về sơ đồ bàn
+    await _load();
+    // Trả riêng mà hết món thì bàn trống, về sơ đồ bàn.
+    if (mounted && _table?['order'] == null) Navigator.pop(context);
   }
 
   @override
@@ -186,13 +233,26 @@ class _TableScreenState extends State<TableScreen> {
       appBar: AppBar(
         title: Text(table?['name'] ?? 'Bàn'),
         actions: [
-          if (order != null)
+          if (order != null) ...[
+            IconButton(
+              key: const Key('table_split'),
+              tooltip: 'Tách hóa đơn',
+              onPressed: () => _split(order),
+              icon: const Icon(Icons.call_split),
+            ),
+            IconButton(
+              key: const Key('table_merge'),
+              tooltip: 'Gộp bàn',
+              onPressed: _merge,
+              icon: const Icon(Icons.call_merge),
+            ),
             IconButton(
               key: const Key('table_move'),
               tooltip: 'Chuyển bàn',
               onPressed: _move,
               icon: const Icon(Icons.swap_horiz),
             ),
+          ],
         ],
       ),
       body: table == null

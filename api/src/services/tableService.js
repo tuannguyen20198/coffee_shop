@@ -84,10 +84,38 @@ async function move(tableId, toId) {
   return get(toId);
 }
 
-// Tổng phải thu của bàn sau mã giảm giá.
-async function bill(client, orderCode, discountCode) {
+// Gộp bàn: chuyển hết món sang bàn đang có khách, đơn cũ đóng lại với 0 đồng.
+async function merge(userId, tableId, toId) {
+  if (tableId === toId) throw new AppError(400, 'VALIDATION_FAILED', 'Chọn một bàn khác để gộp.');
+  await locked(async (client) => {
+    const order = await need(client, tableId);
+    const target = await tables.find(client, toId);
+    if (!target) throw notFound('Không có bàn này.');
+    const into = await need(client, toId);
+    await tables.moveAllItems(client, order.id, into.id);
+    await tables.recount(client, into.id);
+    await tables.recount(client, order.id);
+    await repo.cancel(order.order_code, userId, `Gộp vào ${target.name}`, client);
+  });
+  return get(toId);
+}
+
+// Các dòng được chọn để trả riêng (selection = [{ id, quantity }]); không chọn gì là trả cả bàn.
+function pick(items, selection) {
+  if (!selection) return items;
+  return selection.map(({ id, quantity }) => {
+    const item = items.find((i) => Number(i.id) === id);
+    if (!item || quantity > item.quantity) {
+      throw new AppError(409, 'TABLE_CHANGED', 'Món của bàn vừa đổi. Đóng lại rồi chọn món lần nữa.');
+    }
+    return { ...item, quantity, line_total: item.unit_price * quantity };
+  });
+}
+
+// Tổng phải thu sau mã giảm giá, của cả bàn hoặc phần được chọn.
+async function bill(client, orderCode, discountCode, selection) {
   const { items } = await repo.findByCode(orderCode, client);
-  const lines = items.map((i) => ({ ...i, product_id: Number(i.product_id) }));
+  const lines = pick(items, selection).map((i) => ({ ...i, product_id: Number(i.product_id) }));
   const subtotal = lines.reduce((sum, l) => sum + l.line_total, 0);
   let discount = 0;
   let code = null;
@@ -96,27 +124,45 @@ async function bill(client, orderCode, discountCode) {
     discount = posService.discountAmount(found, lines, subtotal);
     code = found.code;
   }
-  return { lines, subtotal, discount, discountCode: code, total: subtotal - discount };
+  // Chọn đủ mọi món thì coi như trả cả bàn.
+  const whole = lines.length === items.length
+    && lines.every((l) => l.quantity === items.find((i) => i.id === l.id).quantity);
+  return { lines, whole, subtotal, discount, discountCode: code, total: subtotal - discount };
 }
 
-async function quote(tableId, discountCode) {
-  const { subtotal, discount, total } = await bill(db, (await need(db, tableId)).order_code, discountCode);
+async function quote(tableId, discountCode, selection) {
+  const order = await need(db, tableId);
+  const { subtotal, discount, total } = await bill(db, order.order_code, discountCode, selection);
   return { subtotal, discount, total };
 }
 
-async function pay(userId, tableId, { method, expectedTotal, cashReceived, discountCode }) {
+async function pay(userId, tableId, { method, expectedTotal, cashReceived, discountCode, selection, requestId }) {
   const code = await locked(async (client) => {
+    // Trả riêng mà bấm lại khi mạng chậm: trả đúng đơn đã thu, không thu hai lần.
+    const splitId = selection ? `split:${requestId}` : null;
+    const done = splitId && (await repo.findByRequestId(splitId, client));
+    if (done) return done.order_code;
+
     const order = await need(client, tableId);
-    const b = await bill(client, order.order_code, discountCode);
+    const b = await bill(client, order.order_code, discountCode, selection);
     if (b.total !== expectedTotal) {
       throw new AppError(409, 'TOTAL_CHANGED', 'Bàn vừa đổi món. Xem lại số tiền rồi thu.', { total: b.total });
     }
     if (method === 'cash' && cashReceived < b.total) {
       throw new AppError(400, 'CASH_NOT_ENOUGH', 'Tiền khách đưa chưa đủ.', { total: b.total });
     }
-    await tables.pay(client, order.id, { ...b, method, cashReceived: method === 'cash' ? cashReceived : null });
-    await stock.consume(client, order.order_code, userId, b.lines);
-    return order.order_code;
+    const money = { ...b, method, cashReceived: method === 'cash' ? cashReceived : null };
+    let paidCode = order.order_code;
+    if (b.whole) {
+      await tables.pay(client, order.id, money);
+    } else {
+      paidCode = await repo.nextOrderCode(client);
+      const newId = await tables.createPaidSplit(client, { ...money, orderCode: paidCode, requestId: splitId, userId, tableId });
+      for (const l of b.lines) await tables.moveItem(client, order.id, newId, l.id, l.quantity);
+      await tables.recount(client, order.id);
+    }
+    await stock.consume(client, paidCode, userId, b.lines);
+    return paidCode;
   });
   return posService.format(await repo.findByCode(code));
 }
@@ -130,4 +176,4 @@ async function updateTable(tableId, change) {
   });
 }
 
-module.exports = { list, addItems, setServed, removeItem, move, quote, pay, updateTable };
+module.exports = { list, addItems, setServed, removeItem, move, merge, quote, pay, updateTable };

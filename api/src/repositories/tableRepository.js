@@ -94,6 +94,43 @@ async function pay(client, orderId, { method, total, discount, discountCode, cas
   );
 }
 
+// Phần khách trả riêng thành một đơn đã thu của cùng bàn.
+async function createPaidSplit(client, o) {
+  const { rows } = await client.query(
+    `INSERT INTO pos_orders (order_code, request_id, created_by, status, payment_method, total, discount, discount_code,
+                             cash_received, source, table_id)
+     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, 'table', $9) RETURNING id`,
+    [o.orderCode, o.requestId, o.userId, o.method, o.total, o.discount, o.discountCode, o.cashReceived, o.tableId],
+  );
+  return rows[0].id;
+}
+
+// Chuyển `quantity` suất của một dòng sang đơn khác. Giữ nguyên giờ gọi để số suất trong ngày không đổi.
+async function moveItem(client, fromId, toId, itemId, quantity) {
+  const { rowCount } = await client.query(
+    'UPDATE pos_order_items SET order_id = $2 WHERE id = $3 AND order_id = $1 AND quantity = $4',
+    [fromId, toId, itemId, quantity],
+  );
+  if (rowCount > 0) return;
+  await client.query(
+    `INSERT INTO pos_order_items (order_id, product_id, product_name, toppings, note, unit_price, quantity, line_total,
+                                  batch_id, served, added_at)
+     SELECT $2, product_id, product_name, toppings, note, unit_price, $4::int, unit_price * $4::int, batch_id, served, added_at
+       FROM pos_order_items WHERE id = $3 AND order_id = $1`,
+    [fromId, toId, itemId, quantity],
+  );
+  await client.query(
+    `UPDATE pos_order_items SET quantity = quantity - $3::int, line_total = unit_price * (quantity - $3::int)
+      WHERE id = $2 AND order_id = $1`,
+    [fromId, itemId, quantity],
+  );
+}
+
+async function moveAllItems(client, fromId, toId) {
+  await client.query('UPDATE pos_order_items SET order_id = $2 WHERE order_id = $1', [fromId, toId]);
+}
+
 module.exports = {
+  createPaidSplit, moveItem, moveAllItems,
   list, find, insert, update, openOrder, createOrder, batchExists, addItems, recount, setServed, findItem, removeItem, move, pay,
 };

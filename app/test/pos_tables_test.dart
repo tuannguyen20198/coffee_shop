@@ -132,4 +132,92 @@ void main() {
       'POST /pos/tables/1/pay payment_method,expected_total,cash_received',
     ]);
   });
+
+  testWidgets('tách hóa đơn thu một phần; gộp bàn', (tester) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final writes = <String>[];
+    Map<String, dynamic> table(int id) => {
+      'id': '$id',
+      'name': 'Bàn $id',
+      'is_hidden': false,
+      'order': {
+        'total': 60000,
+        'items': [
+          {
+            'id': 7,
+            'product_name': 'Cơm sườn',
+            'quantity': 2,
+            'line_total': 60000,
+            'toppings': [],
+            'served': true,
+          },
+        ],
+      },
+    };
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'x@x.vn', role: 'staff'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path.split('/api/v1').last;
+        if (path == '/pos/menu') {
+          return _json({'categories': [], 'products': [], 'toppings': []});
+        }
+        if (request.method == 'GET') {
+          return _json(path == '/pos/tables' ? [table(1), table(2)] : []);
+        }
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        writes.add('$path ${body.keys.join(',')}');
+        if (path.endsWith('/quote')) return _json({'total': 30000});
+        if (path.endsWith('/pay')) {
+          expect(body['items'], [
+            {'id': 7, 'quantity': 1},
+          ]);
+          return _json({
+            'order_code': 'TTB-261226-010',
+            'total': 30000,
+            'change': 0,
+            'payment_method': 'cash',
+          });
+        }
+        return _json({});
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_tables')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('table_1')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('table_split')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('split_plus_7')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('split_next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pay_cash_exact')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paid_done')));
+    await tester.pumpAndSettle();
+    // Còn món nên vẫn ở màn bàn.
+    expect(find.byKey(const Key('table_merge')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('table_merge')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('merge_to_2')));
+    await tester.pumpAndSettle();
+    expect(writes, [
+      '/pos/tables/1/quote items',
+      '/pos/tables/1/pay payment_method,expected_total,cash_received,items,request_id',
+      '/pos/tables/1/merge to_table_id',
+    ]);
+  });
 }
