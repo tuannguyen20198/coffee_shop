@@ -24,6 +24,7 @@ const tableRoutes = require('./routes/tableRoutes');
 const shiftRoutes = require('./routes/shiftRoutes');
 const activityRoutes = require('./routes/activityRoutes');
 const debtRoutes = require('./routes/debtRoutes');
+const attendanceRoutes = require('./routes/attendanceRoutes');
 const kitchenRoutes = require('./routes/kitchenRoutes');
 const db = require('./repositories/db');
 const { createShutdown } = require('./shutdown');
@@ -52,6 +53,7 @@ api.use(tableRoutes);
 api.use(shiftRoutes);
 api.use(activityRoutes);
 api.use(debtRoutes);
+api.use(attendanceRoutes);
 api.use(kitchenRoutes);
 
 app.use('/api/v1', api);

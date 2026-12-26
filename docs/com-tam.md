@@ -78,6 +78,12 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Chấm công
+
+⋮ → **Chấm công**. Mỗi người tự bấm **Vào ca** / **Ra ca** trên tài khoản của mình. Chủ quán xem tổng giờ từng người theo ngày, tuần, tháng, và sửa giờ khi ai quên ra ca (có ghi vào Nhật ký). Lượt chưa ra ca không được tính giờ. Chưa tính lương, chưa kiểm vị trí: bấm ở đâu cũng được.
+
+Database `tambong` đã tạo trước đó: chạy thêm `016_them_cham_cong.up.sql`.
+
 ## Sổ nợ
 
 - **Ghi nợ:** nút **Ghi nợ** trong giỏ ở quầy, hoặc trong hộp Thu tiền của bàn. Bắt buộc tên và số điện thoại; khách đã nợ thì chạm tên để điền.

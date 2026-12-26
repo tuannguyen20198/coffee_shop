@@ -9,6 +9,7 @@ import '../api_client.dart';
 import '../auth_controller.dart';
 import '../models.dart';
 import 'activity_screen.dart';
+import 'attendance_screen.dart';
 import 'chime.dart';
 import 'dashboard_screen.dart';
 import 'debtor_dialog.dart';
@@ -157,6 +158,12 @@ class _PosScreenState extends State<PosScreen> {
       TablesScreen(api: widget.auth.api, menu: menu, isOwner: _isOwner);
 
   List<_Action> get _menuActions => [
+    _Action(
+      'pos_attendance',
+      'Chấm công',
+      Icons.schedule,
+      () => _open(AttendanceScreen(api: widget.auth.api, isOwner: _isOwner)),
+    ),
     _Action(
       'pos_debts',
       'Sổ nợ',

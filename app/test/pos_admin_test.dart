@@ -42,6 +42,9 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
         'toppings': [],
       });
     }
+    if (path.startsWith('/pos/attendance')) {
+      return _json({'open': null, 'today': []});
+    }
     if (path == '/pos/debts') {
       return _json([
         {'phone': '0901234567', 'name': 'Chú Ba', 'balance': 60000},
@@ -326,6 +329,25 @@ void main() {
     await tester.tap(find.byKey(const Key('down_category_1')));
     await tester.pumpAndSettle();
     expect(calls, contains('PUT /pos/admin/categories/order {"ids":[2,1]}'));
+  });
+
+  testWidgets('nhân viên vào ca, không thấy giờ công của quán', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    await tester.pumpWidget(TamBongApp(api: _api('staff', calls)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_attendance')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bạn chưa vào ca'), findsOneWidget);
+    expect(find.text('Giờ công của quán'), findsNothing);
+    await tester.tap(find.byKey(const Key('clock_button')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /pos/attendance/in {}'));
+    expect(calls.any((c) => c.contains('/pos/admin/attendance')), isFalse);
   });
 
   testWidgets('sổ nợ: xem khách nợ và thu một phần', (tester) async {

@@ -1084,6 +1084,58 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /pos/attendance:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Chấm công của mình: đang trong ca và hôm nay'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/attendance/in:
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Vào ca'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/attendance/out:
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Ra ca'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/attendance:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Giờ công theo người trong một kỳ (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/attendance/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: 'Sửa giờ vào, giờ ra (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/activity:
     get:
       tags: [Bán tại quầy]
