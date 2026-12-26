@@ -1291,6 +1291,19 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /pos/admin/customers:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Khách hàng gom theo số điện thoại (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [recent, spent, debt] } }
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/discounts:
     get:
       tags: [Bán tại quầy]

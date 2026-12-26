@@ -11,6 +11,7 @@ import '../models.dart';
 import 'activity_screen.dart';
 import 'attendance_screen.dart';
 import 'chime.dart';
+import 'customers_screen.dart';
 import 'dashboard_screen.dart';
 import 'debtor_dialog.dart';
 import 'debts_screen.dart';
@@ -193,6 +194,12 @@ class _PosScreenState extends State<PosScreen> {
         'Doanh thu',
         Icons.bar_chart,
         () => _open(DashboardScreen(api: widget.auth.api)),
+      ),
+      _Action(
+        'pos_customers',
+        'Khách hàng',
+        Icons.people,
+        () => _open(CustomersScreen(api: widget.auth.api)),
       ),
       _Action(
         'pos_stock',

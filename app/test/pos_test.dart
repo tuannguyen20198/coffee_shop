@@ -16,6 +16,71 @@ http.Response _json(Object data, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('chủ quán xem khách hàng và đơn đã mua', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final asked = <String>[];
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'c@example.com', role: 'owner'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/pos/menu')) {
+          return _json({'categories': [], 'products': [], 'toppings': []});
+        }
+        if (path.endsWith('/pos/admin/customers')) {
+          asked.add(request.url.query);
+          return _json([
+            {
+              'phone': '0901234567',
+              'name': 'Anh Tư',
+              'orders': 3,
+              'spent': 120000,
+              'debt': 30000,
+              'points': 4,
+              'last_at': '2026-12-26T09:30:00+07:00',
+            },
+          ]);
+        }
+        if (path.endsWith('/pos/orders/search')) {
+          return _json([
+            {
+              'order_code': 'TTB-261226-001',
+              'status': 'paid',
+              'total': 60000,
+              'created_at': '2026-12-26T09:30:00+07:00',
+              'items': [
+                {'quantity': 2, 'product_name': 'Cơm sườn'},
+              ],
+            },
+          ]);
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_customers')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('mua gần nhất 26/12 09:30'), findsOneWidget);
+    expect(find.text(formatPrice(120000)), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sort_debt')));
+    await tester.pumpAndSettle();
+    expect(asked.last, contains('sort=debt'));
+    await tester.tap(find.byKey(const Key('customer_0901234567')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 × Cơm sườn'), findsOneWidget);
+  });
+
   testWidgets('tích điểm: xem điểm, đổi điểm, số tiền lấy từ server', (
     tester,
   ) async {

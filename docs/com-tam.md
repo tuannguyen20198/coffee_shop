@@ -172,6 +172,9 @@ Database `tambong` đã tạo trước đó: chạy thêm `009_them_ban_an_tai_c
 
 Database `tambong` đã tạo trước đó: chạy thêm `018_them_combo_tich_diem.up.sql`.
 
+## Khách hàng (chủ quán)
+⋮ → Khách hàng: gom theo số điện thoại trên đơn (đặt online, ghi nợ, tích điểm). Xem số đơn, tổng đã mua, nợ, điểm, lần mua gần nhất; lọc theo mới mua / mua nhiều / còn nợ; bấm vào xem tối đa 50 đơn gần nhất. Đơn không ghi số điện thoại thì không tính.
+
 ## Chưa có
 
 | Giai đoạn | Việc |
