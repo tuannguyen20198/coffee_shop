@@ -100,6 +100,22 @@ class _ShopProfileScreenState extends State<ShopProfileScreen> {
                   },
                 ),
               ),
+              Center(
+                child: Image.network(
+                  '$_link/qr.png',
+                  key: const Key('shop_qr'),
+                  width: 240,
+                  height: 240,
+                  errorBuilder: (_, _, _) => const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('Chưa tải được mã QR.'),
+                  ),
+                ),
+              ),
+              ListTile(
+                title: const Text('Trang in mã QR (mở bằng trình duyệt)'),
+                subtitle: SelectableText('$_link/qr'),
+              ),
               for (final e in _fields.entries)
                 ListTile(
                   title: Text(e.value),

@@ -123,6 +123,10 @@ UPDATE users SET is_super_admin = true WHERE lower(email) = lower('email@...');
 
 Còn lại: Super Admin **không** xem được dữ liệu bán hàng của quán (chưa làm quyền hỗ trợ tạm thời `support_grants`); thông báo chỉ hiện trong màn Gói và hỗ trợ; hết hạn gói chưa chặn gì (giai đoạn 6); nhật ký quản trị xem qua API `/admin/log`, chưa có trong màn hình.
 
+### Mã QR gọi món
+
+`/shop/<slug>/qr` là trang in mã QR của quán (`/qr.png` là ảnh); app hiện mã ở ⋮ → Hồ sơ quán. Dùng gói `qrcode` ở server. Mã ghi địa chỉ đang mở trang, hoặc `PUBLIC_URL` nếu có đặt — trên máy chủ thật **phải đặt** biến này. Mã mở trang đặt món nhận tại quán, chưa gọi món theo bàn.
+
 ## 4. Đã chốt (26/12/2026, theo đề xuất)
 
 | Câu hỏi | Chốt |

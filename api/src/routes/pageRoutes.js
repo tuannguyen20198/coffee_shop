@@ -2,6 +2,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
+const QRCode = require('qrcode');
+const config = require('../config');
 const repo = require('../repositories/shopRepository');
 
 const HOME = path.join(__dirname, '..', 'pages', 'home.html');
@@ -34,6 +36,29 @@ const manifest = (shop) => ({
   icons: [192, 512].map((n) => ({ src: `/icons/Icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })),
 });
 
+// Địa chỉ ghi trong mã QR: PUBLIC_URL nếu có đặt, không thì đúng địa chỉ đang mở trang này.
+const shopLink = (req, shop) => `${config.publicUrl || `${req.protocol}://${req.get('host')}`}/shop/${shop.slug}`;
+
+// Trang in ra giấy để dán ở quầy.
+const qrPage = (shop, link) => `<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mã QR · ${escape(shop.name)}</title>
+<style>
+  body { font: 18px/1.4 system-ui, sans-serif; text-align: center; margin: 24px; color: #000; }
+  h1 { font-size: 32px; margin: 0 0 4px; }
+  img { width: min(100%, 420px); }
+  p { overflow-wrap: anywhere; }
+  button { font-size: 18px; padding: 12px 28px; }
+  @media print { button { display: none; } }
+</style></head>
+<body>
+  <h1>${escape(shop.name)}</h1>
+  <p>Quét để gọi món</p>
+  <img src="/shop/${shop.slug}/qr.png" alt="Mã QR trang gọi món">
+  <p>${escape(link)}</p>
+  <button onclick="print()">In</button>
+</body></html>`;
+
 const router = express.Router();
 
 const missing = (res) => res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><title>Không có quán này</title><p>Không có quán này.</p>');
@@ -44,6 +69,18 @@ router.get('/shop/:slug/manifest.json', async (req, res) => {
   const shop = await repo.publicBySlug(req.params.slug);
   if (!shop) return missing(res);
   res.type('application/manifest+json').send(JSON.stringify(manifest(shop)));
+});
+
+router.get('/shop/:slug/qr', async (req, res) => {
+  const shop = await repo.publicBySlug(req.params.slug);
+  if (!shop) return missing(res);
+  res.type('html').send(qrPage(shop, shopLink(req, shop)));
+});
+
+router.get('/shop/:slug/qr.png', async (req, res) => {
+  const shop = await repo.publicBySlug(req.params.slug);
+  if (!shop) return missing(res);
+  res.type('png').send(await QRCode.toBuffer(shopLink(req, shop), { width: 840, margin: 2, errorCorrectionLevel: 'M' }));
 });
 
 router.get('/shop/:slug', async (req, res) => {

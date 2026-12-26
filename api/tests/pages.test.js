@@ -32,6 +32,13 @@ test('/ là trang giới thiệu; mỗi quán một manifest; quán không có t
   assert.equal(manifest.name, 'Cơm Trang');
   assert.equal(manifest.start_url, `/shop/${slug}`);
   assert.equal(manifest.theme_color, '#445566');
+  const poster = await (await fetch(`${origin}/shop/${slug}/qr`)).text();
+  assert.match(poster, /Quét để gọi món/);
+  assert.ok(poster.includes(`${origin}/shop/${slug}<`));
+  const image = await fetch(`${origin}/shop/${slug}/qr.png`);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  assert.equal(Buffer.from(await image.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
+  assert.equal((await fetch(`${origin}/shop/khong-co-quan/qr.png`)).status, 404);
   assert.equal((await fetch(`${origin}/shop/khong-co-quan`)).status, 404);
   assert.equal((await fetch(`${origin}/shop/khong-co-quan/manifest.json`)).status, 404);
 });

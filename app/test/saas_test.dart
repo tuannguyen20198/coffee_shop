@@ -131,6 +131,8 @@ void main() {
     await tester.tap(find.byKey(const Key('pos_shop_profile')));
     await tester.pumpAndSettle();
     expect(find.text('http://quan.test/shop/com-co-ba'), findsOneWidget);
+    expect(find.text('http://quan.test/shop/com-co-ba/qr'), findsOneWidget);
+    expect(find.byKey(const Key('shop_qr')), findsOneWidget);
   });
 
   testWidgets('Super Admin khóa quán; quán xem gói và gửi hỗ trợ', (

@@ -31,6 +31,8 @@ module.exports = {
   openTime: readTime('OPEN_TIME', '06:30'),
   closeTime: readTime('CLOSE_TIME', '21:00'),
   timeZone: 'Asia/Ho_Chi_Minh',
+  // Địa chỉ khách ngoài mạng dùng để vào (in trong mã QR), ví dụ https://app.vn. Trống: theo địa chỉ đang mở.
+  publicUrl: (process.env.PUBLIC_URL || '').replace(/\/+$/, ''),
   // Đơn đặt trước của app cà phê (một quán). Bản nhiều quán để trống.
   get cafeRoutes() { return process.env.CAFE_ROUTES === 'on'; },
 
