@@ -16,7 +16,7 @@ async function tickets() {
     `SELECT o.order_code, o.source, o.progress, o.note, t.name AS table_name, o.customer_name,
             coalesce(o.pickup_at, min(i.added_at)) AS due_at,
             json_agg(json_build_object('id', i.id, 'product_name', i.product_name, 'quantity', i.quantity,
-                     'toppings', i.toppings, 'note', i.note) ORDER BY i.id) AS items
+                     'toppings', i.toppings, 'note', i.note, 'parts', i.parts) ORDER BY i.id) AS items
        FROM pos_orders o JOIN pos_order_items i ON i.order_id = o.id LEFT JOIN pos_tables t ON t.id = o.table_id
       WHERE ${WAITING}
       GROUP BY o.id, t.name ORDER BY due_at, o.id`,

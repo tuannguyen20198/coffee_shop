@@ -29,7 +29,8 @@ async function shopMenu() {
   const slots = acceptingOnline(settings, now) ? pickupSlots(settings, now) : [];
   return {
     categories,
-    products: products.filter((p) => !p.is_hidden && !p.sold_out && p.remaining !== 0),
+    // Khách không cần biết món nào được tích điểm.
+    products: products.filter((p) => !p.is_hidden && !p.sold_out && p.remaining !== 0).map(({ earns_point, ...p }) => p),
     toppings: toppings.filter((t) => !t.is_hidden),
     open_time: settings.open_time,
     close_time: settings.close_time,
@@ -73,7 +74,9 @@ const forCustomer = (o) => ({
   customer_name: o.customer_name, note: o.note, cancel_reason: o.cancel_reason,
   delivery_address: o.delivery_address, delivery_fee: o.delivery_fee, delivery_zone: o.delivery_zone,
   pickup_at: o.pickup_at, created_at: o.created_at,
-  items: o.items.map(({ product_name, toppings, note, quantity, line_total }) => ({ product_name, toppings, note, quantity, line_total })),
+  items: o.items.map(({ product_name, toppings, note, quantity, line_total, parts }) => ({
+    product_name, toppings, note, quantity, line_total, parts,
+  })),
 });
 
 async function place(input) {

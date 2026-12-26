@@ -5,10 +5,15 @@ const repo = require('../repositories/posRepository');
 const stock = require('../repositories/stockRepository');
 const { toVnIso } = require('./time');
 const activityRepo = require('../repositories/activityRepository');
+const loyalty = require('./loyaltyService');
 
 // Bán nợ là cho khách giữ tiền của quán: luôn ghi vào nhật ký.
 const logDebt = (client, userId, { name }, orderCode, total) => activityRepo.add(client, userId, 'debt',
   `Bán nợ ${Number(total).toLocaleString('vi-VN')} đ cho ${name} (${orderCode})`);
+
+// Đổi điểm là tặng đồ ăn: cũng ghi vào nhật ký.
+const logReward = (client, userId, phone, orderCode) => activityRepo.add(client, userId, 'discount',
+  `Đổi ${loyalty.NEEDED} điểm tặng một phần cho ${phone} (${orderCode})`);
 
 // Hàm thuần: tính từng dòng từ giá trong database.
 function priceLines(items, products, toppings) {
@@ -16,11 +21,15 @@ function priceLines(items, products, toppings) {
   const toppingById = new Map(toppings.map((t) => [Number(t.id), t]));
   return items.map((item) => {
     const product = productById.get(item.product_id);
-    if (!product || product.is_hidden) {
+    // Món ẩn hoặc đã báo hết hôm nay đều không bán; combo hết khi món bên trong hết.
+    if (!product || product.is_hidden || product.sold_out) {
       throw new AppError(409, 'PRODUCT_UNAVAILABLE', 'Có món đã hết, bỏ món đó khỏi giỏ nhé.', {
         product_ids: [item.product_id],
       });
     }
+    const parts = product.combo_items ?? [];
+    const points = (product.earns_point ? 1 : 0)
+      + parts.reduce((sum, p) => sum + (productById.get(p.product_id)?.earns_point ? p.quantity : 0), 0);
     const chosen = item.toppings.map(({ id, quantity }) => {
       const t = toppingById.get(id);
       if (!t || t.is_hidden) throw new AppError(400, 'TOPPING_INVALID', 'Có topping không còn bán.', { topping_ids: [id] });
@@ -29,7 +38,7 @@ function priceLines(items, products, toppings) {
     const unit_price = product.price + chosen.reduce((sum, t) => sum + t.price * t.quantity, 0);
     return {
       product_id: item.product_id, product_name: product.name, toppings: chosen, note: item.note,
-      unit_price, quantity: item.quantity, line_total: unit_price * item.quantity,
+      unit_price, quantity: item.quantity, line_total: unit_price * item.quantity, parts, points,
     };
   });
 }
@@ -70,7 +79,8 @@ async function price(client, input) {
   const products = await repo.findProducts(client, input.items.map((i) => i.product_id));
   const toppings = await repo.findToppings(client, input.items.flatMap((i) => i.toppings.map((t) => t.id)));
   const lines = priceLines(input.items, products, toppings);
-  checkRemaining(input.items, products);
+  // Món bên trong combo cũng tính vào số suất của món đó.
+  checkRemaining([...lines, ...lines.flatMap((l) => l.parts.map((p) => ({ product_id: p.product_id, quantity: p.quantity * l.quantity })))], products);
   const subtotal = lines.reduce((sum, l) => sum + l.line_total, 0);
   let discount = 0;
   let discountCode = null;
@@ -79,7 +89,13 @@ async function price(client, input) {
     discount = discountAmount(found, lines, subtotal);
     discountCode = found.code;
   }
-  return { lines, subtotal, discount, discountCode, total: subtotal - discount };
+  // Đổi điểm: giảm thêm giá một phần, ghi chung vào ô giảm giá của đơn.
+  let pointsUsed = 0;
+  if (input.redeem) {
+    discount += await loyalty.reward(client, { phone: input.debtor?.phone ?? input.phone, lines, remaining: subtotal - discount });
+    pointsUsed = loyalty.NEEDED;
+  }
+  return { lines, subtotal, discount, discountCode, pointsUsed, total: subtotal - discount };
 }
 
 async function quote(input) {
@@ -102,7 +118,7 @@ async function createOrder(userId, input) {
     if (existing) return { order: format(existing), created: false };
 
     // Khóa ở trên cũng giữ cho mã có giới hạn lượt không bị dùng quá.
-    const { lines, discount, discountCode, total } = await price(client, input);
+    const { lines, discount, discountCode, pointsUsed, total } = await price(client, input);
     if (input.paymentMethod === 'vietqr') {
       // Giá hoặc mã giảm giá đổi sau khi khách đã xem số tiền → không ghi đơn sai số.
       if (input.transferAmount !== total) {
@@ -112,9 +128,10 @@ async function createOrder(userId, input) {
       throw new AppError(400, 'CASH_NOT_ENOUGH', 'Tiền khách đưa chưa đủ.', { total });
     }
     const orderCode = await repo.nextOrderCode(client);
-    await repo.insertOrder(client, { ...input, orderCode, userId, total, discount, discountCode }, lines);
+    await repo.insertOrder(client, { ...input, orderCode, userId, total, discount, discountCode, pointsUsed }, lines);
     await stock.consume(client, orderCode, userId, lines);
     if (input.debtor) await logDebt(client, userId, input.debtor, orderCode, total);
+    if (pointsUsed) await logReward(client, userId, input.debtor?.phone ?? input.phone, orderCode);
     return { order: format(await repo.findByCode(orderCode, client)), created: true };
   });
 }
@@ -150,4 +167,4 @@ async function dayReport(day, period) {
   };
 }
 
-module.exports = { logDebt, price, format, priceLines, discountAmount, quote, createOrder, listOrders, searchOrders, cancelOrder, dayReport };
+module.exports = { logDebt, logReward, price, format, priceLines, discountAmount, quote, createOrder, listOrders, searchOrders, cancelOrder, dayReport };

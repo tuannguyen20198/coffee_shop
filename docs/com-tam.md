@@ -158,6 +158,20 @@ Database `tambong` đã tạo trước đó: chạy thêm `009_them_ban_an_tai_c
 - **Bếp:** món của bàn, mang về và online chung một danh sách, cũ trước; bấm **Xong** (bàn: tính là đã ra; online: chuyển sang "Món đã xong").
 - Database `tambong` đã tạo trước đó: chạy thêm `010_them_ca_va_bep.up.sql`.
 
+## Combo
+- ⋮ → Quản lý thực đơn → Thêm món (đặt tên, giá combo) → "Combo: chọn món bên trong".
+- Combo bán một giá; kho và số suất trừ theo món bên trong; bếp thấy từng món. Một món bên trong hết thì combo cũng ngừng bán.
+- Combo không lồng combo.
+
+## Tích điểm
+- Bật ở ⋮ → Cài đặt → Tích điểm (mặc định tắt).
+- Mỗi phần cơm (món bật "Phần cơm: mua được 1 điểm") = 1 điểm, theo số điện thoại. Lúc đầu bật sẵn cho các món trong nhóm tên bắt đầu bằng "Cơm".
+- Ở quầy hoặc lúc thu tiền bàn: "Khách tích điểm" → nhập số → đủ 10 điểm thì đổi, được giảm bằng giá phần cơm rẻ nhất trong đơn. Phần được tặng không sinh điểm; hủy đơn thì điểm trả lại.
+- Đơn online tích điểm khi thu tiền, nhưng chỉ đổi điểm tại quán (số điện thoại đặt online chưa được xác minh). Không đổi điểm khi bán nợ.
+- Đơn bán trước khi có tính năng này không được tính điểm.
+
+Database `tambong` đã tạo trước đó: chạy thêm `018_them_combo_tich_diem.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |

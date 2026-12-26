@@ -22,7 +22,26 @@ class PosProduct {
       hidden = j['is_hidden'] == true,
       soldOut = j['sold_out'] == true,
       dailyLimit = j['daily_limit'],
-      remaining = j['remaining'];
+      remaining = j['remaining'],
+      earnsPoint = j['earns_point'] == true,
+      soldOutPart = j['sold_out_part'],
+      comboItems = [
+        for (final c in j['combo_items'] ?? [])
+          (
+            productId: _int(c['product_id']),
+            name: '${c['name']}',
+            quantity: _int(c['quantity']),
+          ),
+      ];
+  final bool earnsPoint; // phần cơm: mua được 1 điểm
+  final String? soldOutPart; // combo hết vì món này hết
+  final List<({int productId, String name, int quantity})> comboItems;
+
+  /// "Cơm sườn, Trà đá ×2"; rỗng nếu không phải combo.
+  String get comboText => [
+    for (final c in comboItems)
+      c.quantity == 1 ? c.name : '${c.name} ×${c.quantity}',
+  ].join(', ');
   final bool soldOut; // hết trong hôm nay
   final int? dailyLimit; // số suất mỗi ngày, null: không giới hạn
   final int? remaining; // còn lại hôm nay, server tính
@@ -53,8 +72,10 @@ class PosMenu {
       products = [for (final p in j['products']) PosProduct(p)],
       toppings = [for (final t in j['toppings']) PosTopping(t)],
       discountCodes = [for (final d in j['discounts'] ?? []) '${d['code']}'],
-      qrImageUrl = j['qr_image_url'];
+      qrImageUrl = j['qr_image_url'],
+      loyaltyEnabled = j['loyalty']?['enabled'] == true;
   final String? qrImageUrl;
+  final bool loyaltyEnabled;
   final List<PosCategory> categories;
   final List<PosProduct> products;
   final List<PosTopping> toppings;
@@ -99,9 +120,15 @@ class PosCart extends ChangeNotifier {
   /// Mã giảm giá đang chọn; số tiền giảm do server tính.
   String? discountCode;
 
+  /// Số điện thoại tích điểm và có đổi điểm không; điểm do server tính.
+  String? phone;
+  bool redeem = false;
+
   Map<String, Object> toJson() => {
     'items': [for (final l in lines) l.toJson()],
     'discount_code': ?discountCode,
+    'phone': ?phone,
+    if (redeem) 'redeem': true,
   };
   String _requestId = _newId();
 
@@ -148,6 +175,8 @@ class PosCart extends ChangeNotifier {
   void clear() {
     lines.clear();
     discountCode = null;
+    phone = null;
+    redeem = false;
     changed();
   }
 

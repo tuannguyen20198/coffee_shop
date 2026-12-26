@@ -1,5 +1,6 @@
 // Đơn online: các câu đọc ghi riêng, ngoài phần chung ở posRepository.
 const db = require('./db');
+const { insertLines } = require('./posRepository');
 
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 
@@ -21,13 +22,7 @@ async function insert(client, o, lines) {
              (((now() ${VN})::date + $9::time) ${VN}), 'new', $10, $11, $12) RETURNING id`,
     [o.orderCode, o.requestId, o.total, o.note, o.discountCode, o.discount, o.customerName, o.phone, o.pickupTime, o.address, o.deliveryFee, o.zoneName],
   );
-  for (const l of lines) {
-    await client.query(
-      `INSERT INTO pos_order_items (order_id, product_id, product_name, toppings, note, unit_price, quantity, line_total)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [rows[0].id, l.product_id, l.product_name, JSON.stringify(l.toppings), l.note, l.unit_price, l.quantity, l.line_total],
-    );
-  }
+  await insertLines(client, rows[0].id, lines);
 }
 
 async function advance(code, progress) {

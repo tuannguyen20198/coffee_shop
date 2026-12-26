@@ -52,7 +52,11 @@ async function replaceRecipe(client, { productId, toppingId, items }) {
 }
 
 // Bán một đơn: trừ kho theo định mức, ghi giá vốn vào đơn.
-async function consume(client, orderCode, userId, lines) {
+async function consume(client, orderCode, userId, sold) {
+  // Combo trừ cả định mức của món bên trong.
+  const lines = [...sold, ...sold.flatMap((l) => (l.parts ?? []).map((p) => ({
+    product_id: Number(p.product_id), quantity: p.quantity * l.quantity, toppings: [],
+  })))];
   const recipes = (await client.query(
     `SELECT product_id, topping_id, ingredient_id, quantity::float8 AS quantity FROM recipe_items
       WHERE product_id = ANY($1::bigint[]) OR topping_id = ANY($2::bigint[])`,
@@ -128,8 +132,12 @@ async function profit(day, period) {
       WHERE m.kind IN ('sale','return') AND ${inPeriod(localDate('m.created_at'))}
       GROUP BY i.name, i.unit HAVING sum(m.quantity) <> 0 ORDER BY i.name`, p);
   const missing = await rows(
-    `SELECT DISTINCT i.product_name AS name FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id
-      WHERE ${paid} AND NOT EXISTS (SELECT 1 FROM recipe_items r WHERE r.product_id = i.product_id) ORDER BY 1`, p);
+    `SELECT i.product_name AS name FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id
+      WHERE ${paid} AND i.parts = '[]' AND NOT EXISTS (SELECT 1 FROM recipe_items r WHERE r.product_id = i.product_id)
+     UNION
+     SELECT part->>'name' FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id, jsonb_array_elements(i.parts) part
+      WHERE ${paid} AND NOT EXISTS (SELECT 1 FROM recipe_items r WHERE r.product_id = (part->>'product_id')::bigint)
+     ORDER BY 1`, p);
   return { ...sales, expenses, imports: imports.value, consumption, missing_recipe: missing.map((m) => m.name) };
 }
 

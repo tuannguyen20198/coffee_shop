@@ -4,7 +4,7 @@ const { requireUser, requireRole, staffOnly } = require('./identity');
 const service = require('../services/tableService');
 const repo = require('../repositories/tableRepository');
 const { parseItems } = require('./posRoutes');
-const { fail, isInt, object, text, optionalText, money, id, debtor } = require('./posInput');
+const { fail, isInt, object, text, optionalText, money, id, debtor, reward } = require('./posInput');
 
 const router = express.Router();
 const ownerOnly = [requireUser, requireRole('owner')];
@@ -53,13 +53,13 @@ function selection(list) {
 }
 
 router.post('/pos/tables/:id/quote', ...staffOnly, async (req, res) => {
-  const b = object(req.body, ['discount_code', 'items'], 'body');
-  send(res, await service.quote(tableId(req), optionalText(b.discount_code, 'discount_code'), selection(b.items)));
+  const b = object(req.body, ['discount_code', 'items', 'phone', 'redeem'], 'body');
+  send(res, await service.quote(tableId(req), optionalText(b.discount_code, 'discount_code'), selection(b.items), reward(b)));
 });
 
 router.post('/pos/tables/:id/pay', ...staffOnly, async (req, res) => {
   const b = object(req.body, ['payment_method', 'expected_total', 'cash_received', 'discount_code', 'items', 'request_id',
-    'customer_name', 'phone'], 'body');
+    'customer_name', 'phone', 'redeem'], 'body');
   if (!['cash', 'vietqr', 'debt'].includes(b.payment_method)) fail('payment_method', 'Thanh toán là cash, vietqr hoặc debt.');
   send(res, await service.pay(req.user.id, tableId(req), {
     method: b.payment_method,
@@ -69,6 +69,7 @@ router.post('/pos/tables/:id/pay', ...staffOnly, async (req, res) => {
     selection: selection(b.items),
     requestId: b.items === undefined ? null : text(b.request_id, 'request_id', 100),
     debtor: b.payment_method === 'debt' ? debtor(b) : null,
+    ...reward(b),
   }));
 });
 

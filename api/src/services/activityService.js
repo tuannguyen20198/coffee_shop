@@ -17,6 +17,9 @@ function itemChanges(label, before, after) {
     const show = (n) => (n === null ? 'không giới hạn' : n);
     out.push({ kind: 'menu', message: `Đổi số suất mỗi ngày ${after.name}: ${show(before.daily_limit)} → ${show(after.daily_limit)}` });
   }
+  if (before.earns_point !== after.earns_point) {
+    out.push({ kind: 'menu', message: `${after.earns_point ? 'Bật' : 'Tắt'} tích điểm cho ${label} ${after.name}` });
+  }
   return out;
 }
 
@@ -49,6 +52,7 @@ function settingsChanges(before, after) {
     out.push(after.free_delivery_from === null ? 'Bỏ mức miễn phí giao'
       : `Miễn phí giao cho đơn từ ${vnd(after.free_delivery_from)}`);
   }
+  if (before.loyalty_enabled !== after.loyalty_enabled) out.push(after.loyalty_enabled ? 'Bật tích điểm' : 'Tắt tích điểm');
   return out;
 }
 

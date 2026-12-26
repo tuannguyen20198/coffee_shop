@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api_client.dart';
 import '../models.dart';
 import 'debtor_dialog.dart';
+import 'loyalty_button.dart';
 import 'pos_models.dart';
 
 class PayTableDialog extends StatefulWidget {
@@ -32,10 +33,17 @@ class PayTableDialog extends StatefulWidget {
 class _PayTableDialogState extends State<PayTableDialog> {
   late int _total = widget.total;
   String? _code;
+  LoyaltyChoice _customer = (phone: null, redeem: false);
   bool _busy = false;
   String? _error;
 
-  Future<void> _useCode(String? code) async {
+  Map<String, Object> _extra(LoyaltyChoice c) => {
+    'phone': ?c.phone,
+    if (c.redeem) 'redeem': true,
+  };
+
+  /// Đổi mã hoặc đổi điểm: hỏi server số phải thu rồi mới nhận lựa chọn.
+  Future<void> _requote(String? code, LoyaltyChoice customer) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -43,11 +51,12 @@ class _PayTableDialogState extends State<PayTableDialog> {
     try {
       final data = await widget.api.post(
         '/pos/tables/${widget.tableId}/quote',
-        {'discount_code': ?code, 'items': ?widget.items},
+        {'discount_code': ?code, 'items': ?widget.items, ..._extra(customer)},
       );
       if (mounted) {
         setState(() {
           _code = code;
+          _customer = customer;
           _total = data['total'];
         });
       }
@@ -83,6 +92,7 @@ class _PayTableDialogState extends State<PayTableDialog> {
         'discount_code': ?_code,
         'items': ?widget.items,
         'request_id': ?widget.requestId,
+        ..._extra(_customer),
         ...debtor,
       });
       if (mounted) Navigator.pop(context, order as Map<String, dynamic>);
@@ -116,9 +126,15 @@ class _PayTableDialogState extends State<PayTableDialog> {
                       selected: _code == c,
                       onSelected: _busy
                           ? null
-                          : (on) => _useCode(on ? c : null),
+                          : (on) => _requote(on ? c : null, _customer),
                     ),
                 ],
+              ),
+            if (widget.menu.loyaltyEnabled)
+              LoyaltyButton(
+                api: widget.api,
+                value: _customer,
+                onChanged: _busy ? null : (c) => _requote(_code, c),
               ),
             Wrap(
               spacing: 8,
@@ -159,7 +175,7 @@ class _PayTableDialogState extends State<PayTableDialog> {
             ),
             TextButton(
               key: const Key('pay_debt'),
-              onPressed: _busy ? null : _debt,
+              onPressed: _busy || _customer.redeem ? null : _debt,
               child: const Text('Ghi nợ'),
             ),
             if (_error != null)

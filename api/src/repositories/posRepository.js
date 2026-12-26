@@ -1,19 +1,27 @@
 // Đọc ghi database cho bán tại quầy. SQL luôn dùng $1, không ghép chuỗi giá trị.
 const db = require('./db');
+const { applyCombos } = require('../services/comboService');
 
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 // Hết món chỉ tính trong ngày báo (giờ Việt Nam).
 const SOLD_OUT = `coalesce(sold_out_on = (now() ${VN})::date, false)`;
 // Suất còn lại hôm nay (NULL: không giới hạn). Đơn chưa hủy đều giữ suất, kể cả đơn online chờ lấy.
 const REMAINING = `CASE WHEN daily_limit IS NOT NULL THEN greatest(daily_limit - (
-    SELECT coalesce(sum(i.quantity), 0) FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id
-     WHERE i.product_id = products.id AND o.status <> 'cancelled' AND (i.added_at ${VN})::date = (now() ${VN})::date), 0)::int END`;
+    SELECT coalesce(sum(i.quantity * ((i.product_id = products.id)::int
+             + coalesce((SELECT sum((p->>'quantity')::int) FROM jsonb_array_elements(i.parts) p
+                          WHERE (p->>'product_id')::bigint = products.id), 0))), 0)
+      FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id
+     WHERE o.status <> 'cancelled' AND (i.added_at ${VN})::date = (now() ${VN})::date), 0)::int END`;
+
+// Thành phần của các combo, kèm tên món.
+const COMBO_ITEMS = `SELECT c.combo_id, c.product_id, c.quantity, p.name
+  FROM pos_combo_items c JOIN products p ON p.id = c.product_id`;
 
 async function menu() {
   const categories = await db.query('SELECT id, name FROM categories ORDER BY sort_order, id');
   const products = await db.query(
     `SELECT id, category_id, name, base_price AS price, image_url, is_hidden, ${SOLD_OUT} AS sold_out,
-            daily_limit, ${REMAINING} AS remaining
+            daily_limit, ${REMAINING} AS remaining, earns_point
        FROM products ORDER BY sort_order, id`,
   );
   const toppings = await db.query('SELECT id, name, price, is_hidden FROM toppings ORDER BY sort_order, id');
@@ -22,17 +30,21 @@ async function menu() {
     `SELECT code FROM pos_discounts
       WHERE is_active AND (now() ${VN})::date BETWEEN starts_on AND ends_on ORDER BY code`,
   );
-  return { categories: categories.rows, products: products.rows, toppings: toppings.rows, discounts: discounts.rows };
+  const combos = await db.query(`${COMBO_ITEMS} ORDER BY c.combo_id, p.sort_order, p.id`);
+  return {
+    categories: categories.rows, products: applyCombos(products.rows, combos.rows), toppings: toppings.rows, discounts: discounts.rows,
+  };
 }
 
+// Các món được gọi, kèm món bên trong nếu là combo.
 async function findProducts(client, ids) {
+  const combos = await client.query(`${COMBO_ITEMS} WHERE c.combo_id = ANY($1::bigint[])`, [ids]);
   const { rows } = await client.query(
-    // Món hết hôm nay cũng không bán được, như món đang ẩn.
-    `SELECT id, name, base_price AS price, is_hidden OR ${SOLD_OUT} AS is_hidden, ${REMAINING} AS remaining
+    `SELECT id, name, base_price AS price, is_hidden, ${SOLD_OUT} AS sold_out, ${REMAINING} AS remaining, earns_point
        FROM products WHERE id = ANY($1::bigint[])`,
-    [ids],
+    [[...ids, ...combos.rows.map((c) => c.product_id)]],
   );
-  return rows;
+  return applyCombos(rows, combos.rows);
 }
 
 async function findToppings(client, ids) {
@@ -57,26 +69,33 @@ async function nextOrderCode(client) {
 async function insertOrder(client, o, lines) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, created_by, status, payment_method, total, cash_received, note,
-                             discount_code, discount, customer_name, customer_phone)
-     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+                             discount_code, discount, customer_name, customer_phone, points_used)
+     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
     [o.orderCode, o.requestId, o.userId, o.paymentMethod, o.total, o.cashReceived, o.note, o.discountCode, o.discount,
-      o.debtor?.name ?? null, o.debtor?.phone ?? null],
+      o.debtor?.name ?? null, o.debtor?.phone ?? o.phone ?? null, o.pointsUsed ?? 0],
   );
+  await insertLines(client, rows[0].id, lines);
+}
+
+// Dùng chung cho đơn tại quầy, đơn bàn và đơn online.
+async function insertLines(client, orderId, lines, batchId = null) {
   for (const l of lines) {
     await client.query(
-      `INSERT INTO pos_order_items (order_id, product_id, product_name, toppings, note, unit_price, quantity, line_total)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [rows[0].id, l.product_id, l.product_name, JSON.stringify(l.toppings), l.note, l.unit_price, l.quantity, l.line_total],
+      `INSERT INTO pos_order_items (order_id, product_id, product_name, toppings, note, unit_price, quantity, line_total,
+                                    parts, points, batch_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [orderId, l.product_id, l.product_name, JSON.stringify(l.toppings), l.note, l.unit_price, l.quantity, l.line_total,
+        JSON.stringify(l.parts ?? []), l.points ?? 0, batchId],
     );
   }
 }
 
-const ORDER_SELECT = `SELECT o.order_code, o.request_id, o.status, o.payment_method, o.total, o.cash_received, o.note, o.discount_code, o.discount,
+const ORDER_SELECT = `SELECT o.order_code, o.request_id, o.status, o.payment_method, o.total, o.cash_received, o.note, o.discount_code, o.discount, o.points_used,
     o.created_at, o.cancel_reason, o.source, o.customer_name, o.customer_phone, o.pickup_at, o.progress, o.delivery_address, o.delivery_fee, o.delivery_zone,
     (SELECT t.name FROM pos_tables t WHERE t.id = o.table_id) AS table_name,
     (SELECT json_agg(json_build_object('id', i.id, 'served', i.served, 'product_id', i.product_id, 'product_name', i.product_name,
               'toppings', i.toppings, 'note', i.note, 'unit_price', i.unit_price,
-              'quantity', i.quantity, 'line_total', i.line_total) ORDER BY i.id)
+              'quantity', i.quantity, 'line_total', i.line_total, 'parts', i.parts, 'points', i.points) ORDER BY i.id)
        FROM pos_order_items i WHERE i.order_id = o.id) AS items
   FROM pos_orders o`;
 
@@ -188,10 +207,10 @@ async function deleteCategory(id) {
 
 async function insertProduct(p, client = db) {
   const { rows } = await client.query(
-    `INSERT INTO products (category_id, name, base_price, image_url, sort_order, daily_limit)
-     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM products), $5)
-     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden, daily_limit`,
-    [p.category_id, p.name, p.price, p.image_url ?? null, p.daily_limit ?? null],
+    `INSERT INTO products (category_id, name, base_price, image_url, sort_order, daily_limit, earns_point)
+     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM products), $5, $6)
+     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden, daily_limit, earns_point`,
+    [p.category_id, p.name, p.price, p.image_url ?? null, p.daily_limit ?? null, p.earns_point ?? false],
   );
   return rows[0];
 }
@@ -202,12 +221,12 @@ async function updateProduct(id, p, client = db) {
     `UPDATE products SET category_id = coalesce($2, category_id), name = coalesce($3, name),
             base_price = coalesce($4, base_price), image_url = coalesce($5, image_url),
             is_hidden = coalesce($6, is_hidden), daily_limit = CASE WHEN $7 THEN $8::int ELSE daily_limit END,
-            updated_at = now()
+            earns_point = coalesce($9, earns_point), updated_at = now()
       WHERE id = $1
-     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden, daily_limit`,
+     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden, daily_limit, earns_point`,
     // daily_limit: null là bỏ giới hạn, không gửi là giữ nguyên.
     [id, p.category_id ?? null, p.name ?? null, p.price ?? null, p.image_url ?? null, p.is_hidden ?? null,
-      p.daily_limit !== undefined, p.daily_limit ?? null],
+      p.daily_limit !== undefined, p.daily_limit ?? null, p.earns_point ?? null],
   );
   return rows[0];
 }
@@ -231,7 +250,7 @@ async function updateTopping(id, t, client = db) {
 
 // Bản ghi trước khi sửa, khóa tới hết giao dịch để ghi nhật ký đúng "từ → sang".
 async function lockProduct(client, id) {
-  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden, daily_limit FROM products WHERE id = $1 FOR UPDATE', [id]);
+  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden, daily_limit, earns_point FROM products WHERE id = $1 FOR UPDATE', [id]);
   return rows[0];
 }
 
@@ -261,6 +280,24 @@ async function reorderCategories(ids) {
     `UPDATE categories c SET sort_order = o.n FROM unnest($1::bigint[]) WITH ORDINALITY AS o(id, n) WHERE c.id = o.id`,
     [ids],
   );
+}
+
+// Thay toàn bộ thành phần của combo (mảng rỗng: thành món thường).
+// Combo không lồng nhau: trả false nếu món bên trong là combo, hoặc món này đang nằm trong combo khác.
+async function setComboItems(client, comboId, items) {
+  if (items.length > 0) {
+    const { rowCount } = await client.query(
+      'SELECT 1 FROM pos_combo_items WHERE combo_id = ANY($1::bigint[]) OR product_id = $2 LIMIT 1',
+      [items.map((i) => i.product_id), comboId],
+    );
+    if (rowCount > 0) return false;
+  }
+  await client.query('DELETE FROM pos_combo_items WHERE combo_id = $1', [comboId]);
+  for (const i of items) {
+    await client.query('INSERT INTO pos_combo_items (combo_id, product_id, quantity) VALUES ($1, $2, $3)',
+      [comboId, i.product_id, i.quantity]);
+  }
+  return true;
 }
 
 // Mã giảm giá tại quầy.
@@ -329,6 +366,6 @@ async function removeStaff(id, client = db) {
 
 module.exports = {
   setSoldOut, reorderProducts, reorderCategories, lockProduct, lockTopping, findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
-  menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
+  setComboItems, insertLines, menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
   search, listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
 };

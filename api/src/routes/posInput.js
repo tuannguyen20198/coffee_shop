@@ -36,6 +36,12 @@ function phone(value) {
 // Người mua nợ: bắt buộc tên và số điện thoại.
 const debtor = (body) => ({ name: text(body.customer_name, 'customer_name', 60), phone: phone(body.phone) });
 
+// Số điện thoại tích điểm (không bắt buộc) và có đổi điểm không.
+function reward(body) {
+  if (body.redeem !== undefined && typeof body.redeem !== 'boolean') fail('redeem', 'redeem phải là true hoặc false.');
+  return { phone: body.phone === undefined || body.phone === null || body.phone === '' ? null : phone(body.phone), redeem: body.redeem === true };
+}
+
 function day(value) {
   const v = value ?? new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
   const parsed = new Date(`${v}T00:00:00Z`);
@@ -51,4 +57,4 @@ function period(value) {
   return v;
 }
 
-module.exports = { fail, isInt, object, text, optionalText, money, id, phone, debtor, day, period };
+module.exports = { fail, isInt, object, text, optionalText, money, id, phone, debtor, day, period, reward };

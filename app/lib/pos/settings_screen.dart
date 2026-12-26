@@ -25,6 +25,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _fee = TextEditingController();
   final _freeFrom = TextEditingController();
   bool _delivery = false;
+  bool _loyalty = false;
   String _mode = 'auto';
   bool? _accepting; // null = chưa tải xong
   String? _error;
@@ -52,6 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _qr.text = s['qr_image_url'] ?? '';
     _mode = s['online_mode'];
     _delivery = s['delivery_enabled'] ?? false;
+    _loyalty = s['loyalty_enabled'] ?? false;
     _fee.text = '${s['delivery_fee'] ?? 0}';
     _freeFrom.text = '${s['free_delivery_from'] ?? ''}';
     _accepting = s['accepting_online'];
@@ -89,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'online_mode': _mode,
           'qr_image_url': _qr.text.trim(),
           'delivery_enabled': _delivery,
+          'loyalty_enabled': _loyalty,
           'delivery_fee': _money(_fee) ?? 0,
           'free_delivery_from': _money(_freeFrom),
         },
@@ -164,6 +167,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   ZonesSection(api: widget.api),
                 ],
+                const SizedBox(height: 24),
+                Text('Tích điểm', style: theme.textTheme.titleMedium),
+                SwitchListTile(
+                  key: const Key('settings_loyalty'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Đủ 10 phần cơm tặng một phần'),
+                  value: _loyalty,
+                  onChanged: (v) => setState(() => _loyalty = v),
+                ),
                 const SizedBox(height: 24),
                 Text('Chuyển khoản', style: theme.textTheme.titleMedium),
                 field(_qr, 'settings_qr', 'Địa chỉ ảnh QR (https://…)'),

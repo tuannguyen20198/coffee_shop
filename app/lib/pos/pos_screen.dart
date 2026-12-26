@@ -15,6 +15,7 @@ import 'dashboard_screen.dart';
 import 'debtor_dialog.dart';
 import 'debts_screen.dart';
 import 'kitchen_screen.dart';
+import 'loyalty_button.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
 import 'online_orders_screen.dart';
@@ -108,6 +109,16 @@ class _PosScreenState extends State<PosScreen> {
   /// Báo hết món trong ngày, hoặc bán lại món đã báo hết.
   Future<void> _toggleSoldOut(PosProduct p) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (p.soldOutPart != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${p.name} đang hết ${p.soldOutPart}. Bán lại món đó trước.',
+          ),
+        ),
+      );
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -436,6 +447,7 @@ class _PosScreenState extends State<PosScreen> {
       qrImageUrl: menu.qrImageUrl,
       api: widget.auth.api,
       onSold: _load, // để số suất còn lại cập nhật
+      loyalty: menu.loyaltyEnabled,
     );
 
     if (wide) {
@@ -490,7 +502,9 @@ class _CartPanel extends StatelessWidget {
     required this.discountCodes,
     required this.qrImageUrl,
     required this.onSold,
+    required this.loyalty,
   });
+  final bool loyalty; // quán có bật tích điểm
   final VoidCallback onSold;
   final String? qrImageUrl;
   final List<String> discountCodes;
@@ -529,12 +543,13 @@ class _CartPanel extends StatelessWidget {
   }) async {
     var total = cart.total;
     // Có mã giảm giá, chuyển khoản hay ghi nợ: hỏi server số tiền trước.
-    if (transfer || debt || cart.discountCode != null) {
+    if (transfer || debt || cart.discountCode != null || cart.redeem) {
       try {
         total = (await api.post('/pos/quote', cart.toJson()))['total'];
       } on ApiException catch (e) {
         if (!context.mounted) return;
         cart.discountCode = null;
+        cart.redeem = false;
         cart.changed();
         await showDialog<void>(
           context: context,
@@ -679,6 +694,18 @@ class _CartPanel extends StatelessWidget {
                   ),
                 if (cart.discountCode != null)
                   const Text('Số tiền giảm hiện khi bấm thu tiền.'),
+                if (loyalty)
+                  LoyaltyButton(
+                    api: api,
+                    value: (phone: cart.phone, redeem: cart.redeem),
+                    onChanged: (c) {
+                      cart.phone = c.phone;
+                      cart.redeem = c.redeem;
+                      cart.changed();
+                    },
+                  ),
+                if (cart.redeem)
+                  const Text('Số tiền giảm hiện khi bấm thu tiền.'),
                 const SizedBox(height: 8),
                 FilledButton(
                   key: const Key('pos_pay_cash'),
@@ -695,7 +722,7 @@ class _CartPanel extends StatelessWidget {
                 ),
                 TextButton(
                   key: const Key('pos_pay_debt'),
-                  onPressed: cart.lines.isEmpty
+                  onPressed: cart.lines.isEmpty || cart.redeem
                       ? null
                       : () => _pay(context, debt: true),
                   child: const Text('Ghi nợ'),

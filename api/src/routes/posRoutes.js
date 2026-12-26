@@ -9,14 +9,15 @@ const db = require('../repositories/db');
 const activityRepo = require('../repositories/activityRepository');
 const activity = require('../services/activityService');
 
-const { fail, isInt, object, text, optionalText, money, id, debtor, day, period } = require('./posInput');
+const { fail, isInt, object, text, optionalText, money, id, phone, debtor, day, period, reward } = require('./posInput');
+const loyalty = require('../services/loyaltyService');
 
 const router = express.Router();
 const ownerOnly = [requireUser, requireRole('owner')];
 
 function parseOrder(body) {
   object(body, ['request_id', 'items', 'cash_received', 'transfer_amount', 'note', 'payment_method', 'discount_code',
-    'customer_name', 'phone'], 'body');
+    'customer_name', 'phone', 'redeem'], 'body');
   const method = body.payment_method ?? 'cash';
   if (!['cash', 'vietqr', 'debt'].includes(method)) fail('payment_method', 'Thanh toán là cash, vietqr hoặc debt.');
   // vietqr: khách chuyển khoản, người bán tự kiểm tiền đã vào rồi mới ghi đơn (chưa nối ngân hàng).
@@ -28,6 +29,7 @@ function parseOrder(body) {
     items: parseItems(body.items),
     cashReceived: method === 'cash' ? money(body.cash_received, 'cash_received') : null,
     debtor: method === 'debt' ? debtor(body) : null,
+    ...reward(body),
     note: optionalText(body.note, 'note'),
     discountCode: optionalText(body.discount_code, 'discount_code'),
   };
@@ -83,7 +85,8 @@ function parseDiscount(body) {
 }
 
 router.get('/pos/menu', ...staffOnly, async (req, res) => {
-  res.json({ data: { ...(await repo.menu()), qr_image_url: (await settings.get()).qr_image_url } });
+  const s = await settings.get();
+  res.json({ data: { ...(await repo.menu()), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
 });
 
 router.post('/pos/orders', ...staffOnly, async (req, res) => {
@@ -93,8 +96,17 @@ router.post('/pos/orders', ...staffOnly, async (req, res) => {
 
 // Xem trước tổng tiền sau giảm, không tạo đơn.
 router.post('/pos/quote', ...staffOnly, async (req, res) => {
-  const body = object(req.body, ['items', 'discount_code'], 'body');
-  res.json({ data: await posService.quote({ items: parseItems(body.items), discountCode: optionalText(body.discount_code, 'discount_code') }) });
+  const body = object(req.body, ['items', 'discount_code', 'phone', 'redeem'], 'body');
+  res.json({
+    data: await posService.quote({
+      items: parseItems(body.items), discountCode: optionalText(body.discount_code, 'discount_code'), ...reward(body),
+    }),
+  });
+});
+
+// Xem điểm của khách. POST để số điện thoại không nằm trên địa chỉ.
+router.post('/pos/loyalty', ...staffOnly, async (req, res) => {
+  res.json({ data: await loyalty.lookup(phone(object(req.body, ['phone'], 'body').phone)) });
 });
 
 router.get('/pos/orders', ...staffOnly, async (req, res) => {
@@ -116,6 +128,32 @@ router.get('/pos/reports/day', ...ownerOnly, async (req, res) => {
   res.json({ data: await posService.dayReport(day(req.query.date), period(req.query.period)) });
 });
 
+// Thành phần combo: [{ product_id, quantity }].
+function comboItems(list) {
+  if (!Array.isArray(list) || list.length > 10) fail('combo_items', 'Combo có tối đa 10 món.');
+  const parsed = list.map((raw) => {
+    object(raw, ['product_id', 'quantity'], 'combo_items');
+    if (!isInt(raw.quantity, 1, 20)) fail('combo_items', 'Số lượng mỗi món từ 1 đến 20.');
+    return { product_id: id(raw.product_id, 'combo_items'), quantity: raw.quantity };
+  });
+  if (new Set(parsed.map((i) => i.product_id)).size !== parsed.length) fail('combo_items', 'Món trong combo bị lặp.');
+  return parsed;
+}
+
+// Ghi thành phần combo sau khi ghi món, trong cùng giao dịch.
+async function saveCombo(client, row, items) {
+  if (!row || items === undefined) return row;
+  const comboId = Number(row.id);
+  if (items.some((i) => i.product_id === comboId)) fail('combo_items', 'Combo không chứa chính nó.');
+  try {
+    if (!(await repo.setComboItems(client, comboId, items))) fail('combo_items', 'Combo không được chứa combo khác.');
+  } catch (err) {
+    if (err.code === '23503') fail('combo_items', 'Có món không tồn tại.');
+    throw err;
+  }
+  return { ...row, combo_items: items };
+}
+
 // Đọc các ô của món / topping; create = true thì bắt buộc tên và giá.
 function fields(body, allowed, create) {
   object(body, allowed, 'body');
@@ -135,6 +173,11 @@ function fields(body, allowed, create) {
     if (body.daily_limit !== null && !isInt(body.daily_limit, 0, 10_000)) fail('daily_limit', 'Số suất từ 0 đến 10000.');
     out.daily_limit = body.daily_limit;
   }
+  if (body.earns_point !== undefined) {
+    if (typeof body.earns_point !== 'boolean') fail('earns_point', 'earns_point phải là true hoặc false.');
+    out.earns_point = body.earns_point;
+  }
+  if (body.combo_items !== undefined) out.combo_items = comboItems(body.combo_items);
   return out;
 }
 
@@ -187,15 +230,21 @@ router.delete('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
   }
 });
 router.post('/pos/admin/products', ...ownerOnly, async (req, res) => {
-  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'daily_limit'], true);
+  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'daily_limit', 'earns_point', 'combo_items'], true);
   if (!input.category_id) fail('category_id', 'Chọn nhóm món.');
-  await save(res, 201, () => logged(req.user.id, (c) => repo.insertProduct(input, c), added('món')));
+  await save(res, 201, () => logged(req.user.id, async (c) => saveCombo(c, await repo.insertProduct(input, c), input.combo_items),
+    added('món')));
 });
 router.patch('/pos/admin/products/:id', ...ownerOnly, async (req, res) => {
-  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'is_hidden', 'daily_limit'], false);
+  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'is_hidden', 'daily_limit', 'earns_point', 'combo_items'], false);
   const productId = id(req.params.id, 'id');
-  await save(res, 200, () => logged(req.user.id, (c) => repo.updateProduct(productId, input, c),
-    (row, old) => activity.itemChanges('món', old, row), (c) => repo.lockProduct(c, productId)));
+  await save(res, 200, () => logged(req.user.id,
+    async (c) => saveCombo(c, await repo.updateProduct(productId, input, c), input.combo_items),
+    (row, old) => [
+      ...activity.itemChanges('món', old, row),
+      ...(row.combo_items ? [{ kind: 'menu', message: `Sửa thành phần combo ${row.name}` }] : []),
+    ],
+    (c) => repo.lockProduct(c, productId)));
 });
 router.post('/pos/admin/toppings', ...ownerOnly, async (req, res) => {
   const input = fields(req.body, ['name', 'price'], true);

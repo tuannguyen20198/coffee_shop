@@ -5,6 +5,7 @@ const repo = require('../repositories/posRepository');
 const tables = require('../repositories/tableRepository');
 const stock = require('../repositories/stockRepository');
 const posService = require('./posService');
+const loyalty = require('./loyaltyService');
 
 const notFound = (message) => new AppError(404, 'NOT_FOUND', message);
 const busy = () => new AppError(409, 'TABLE_BUSY', 'Bàn đó đang có khách.');
@@ -113,7 +114,7 @@ function pick(items, selection) {
 }
 
 // Tổng phải thu sau mã giảm giá, của cả bàn hoặc phần được chọn.
-async function bill(client, orderCode, discountCode, selection) {
+async function bill(client, orderCode, discountCode, selection, { phone, redeem } = {}) {
   const { items } = await repo.findByCode(orderCode, client);
   const lines = pick(items, selection).map((i) => ({ ...i, product_id: Number(i.product_id) }));
   const subtotal = lines.reduce((sum, l) => sum + l.line_total, 0);
@@ -124,19 +125,24 @@ async function bill(client, orderCode, discountCode, selection) {
     discount = posService.discountAmount(found, lines, subtotal);
     code = found.code;
   }
+  let pointsUsed = 0;
+  if (redeem) {
+    discount += await loyalty.reward(client, { phone, lines, remaining: subtotal - discount });
+    pointsUsed = loyalty.NEEDED;
+  }
   // Chọn đủ mọi món thì coi như trả cả bàn.
   const whole = lines.length === items.length
     && lines.every((l) => l.quantity === items.find((i) => i.id === l.id).quantity);
-  return { lines, whole, subtotal, discount, discountCode: code, total: subtotal - discount };
+  return { lines, whole, subtotal, discount, discountCode: code, pointsUsed, total: subtotal - discount };
 }
 
-async function quote(tableId, discountCode, selection) {
+async function quote(tableId, discountCode, selection, customer) {
   const order = await need(db, tableId);
-  const { subtotal, discount, total } = await bill(db, order.order_code, discountCode, selection);
+  const { subtotal, discount, total } = await bill(db, order.order_code, discountCode, selection, customer);
   return { subtotal, discount, total };
 }
 
-async function pay(userId, tableId, { method, expectedTotal, cashReceived, discountCode, selection, requestId, debtor }) {
+async function pay(userId, tableId, { method, expectedTotal, cashReceived, discountCode, selection, requestId, debtor, phone, redeem }) {
   const code = await locked(async (client) => {
     // Trả riêng mà bấm lại khi mạng chậm: trả đúng đơn đã thu, không thu hai lần.
     const splitId = selection ? `split:${requestId}` : null;
@@ -144,14 +150,14 @@ async function pay(userId, tableId, { method, expectedTotal, cashReceived, disco
     if (done) return done.order_code;
 
     const order = await need(client, tableId);
-    const b = await bill(client, order.order_code, discountCode, selection);
+    const b = await bill(client, order.order_code, discountCode, selection, { phone: debtor?.phone ?? phone, redeem });
     if (b.total !== expectedTotal) {
       throw new AppError(409, 'TOTAL_CHANGED', 'Bàn vừa đổi món. Xem lại số tiền rồi thu.', { total: b.total });
     }
     if (method === 'cash' && cashReceived < b.total) {
       throw new AppError(400, 'CASH_NOT_ENOUGH', 'Tiền khách đưa chưa đủ.', { total: b.total });
     }
-    const money = { ...b, method, debtor, cashReceived: method === 'cash' ? cashReceived : null };
+    const money = { ...b, method, debtor, phone, cashReceived: method === 'cash' ? cashReceived : null };
     let paidCode = order.order_code;
     if (b.whole) {
       await tables.pay(client, order.id, money);
@@ -163,6 +169,7 @@ async function pay(userId, tableId, { method, expectedTotal, cashReceived, disco
     }
     await stock.consume(client, paidCode, userId, b.lines);
     if (debtor) await posService.logDebt(client, userId, debtor, paidCode, b.total);
+    if (b.pointsUsed) await posService.logReward(client, userId, debtor?.phone ?? phone, paidCode);
     return paidCode;
   });
   return posService.format(await repo.findByCode(code));

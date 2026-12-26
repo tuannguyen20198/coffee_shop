@@ -82,6 +82,13 @@ class ProductTile extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (product.comboItems.isNotEmpty)
+                          Text(
+                            'Gồm: ${product.comboText}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall,
+                          ),
                         Text(
                           [
                             formatPrice(product.price),
@@ -139,6 +146,8 @@ class LineSheet extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       children: [
         Text(line.product.name, style: Theme.of(context).textTheme.titleLarge),
+        if (line.product.comboItems.isNotEmpty)
+          Text('Gồm: ${line.product.comboText}'),
         for (final t in toppings)
           if (!t.hidden)
             ListTile(

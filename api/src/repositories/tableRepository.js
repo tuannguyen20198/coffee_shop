@@ -1,5 +1,6 @@
 // Bàn và đơn đang mở của bàn.
 const db = require('./db');
+const { insertLines } = require('./posRepository');
 
 const TABLE_COLUMNS = 'id, name, is_hidden';
 
@@ -44,15 +45,7 @@ async function batchExists(client, batchId) {
   return (await client.query('SELECT 1 FROM pos_order_items WHERE batch_id = $1 LIMIT 1', [batchId])).rowCount > 0;
 }
 
-async function addItems(client, orderId, batchId, lines) {
-  for (const l of lines) {
-    await client.query(
-      `INSERT INTO pos_order_items (order_id, product_id, product_name, toppings, note, unit_price, quantity, line_total, batch_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [orderId, l.product_id, l.product_name, JSON.stringify(l.toppings), l.note, l.unit_price, l.quantity, l.line_total, batchId],
-    );
-  }
-}
+const addItems = (client, orderId, batchId, lines) => insertLines(client, orderId, lines, batchId);
 
 // Tổng của đơn đang mở = tổng các dòng.
 async function recount(client, orderId) {
@@ -86,12 +79,12 @@ async function move(client, orderId, tableId) {
   await client.query('UPDATE pos_orders SET table_id = $2 WHERE id = $1', [orderId, tableId]);
 }
 
-async function pay(client, orderId, { method, total, discount, discountCode, cashReceived, debtor }) {
+async function pay(client, orderId, { method, total, discount, discountCode, cashReceived, debtor, phone, pointsUsed }) {
   await client.query(
     `UPDATE pos_orders SET status = 'paid', payment_method = $2, total = $3, discount = $4, discount_code = $5, cash_received = $6,
-            customer_name = $7, customer_phone = $8
+            customer_name = $7, customer_phone = $8, points_used = $9
       WHERE id = $1`,
-    [orderId, method, total, discount, discountCode, cashReceived, debtor?.name ?? null, debtor?.phone ?? null],
+    [orderId, method, total, discount, discountCode, cashReceived, debtor?.name ?? null, debtor?.phone ?? phone ?? null, pointsUsed ?? 0],
   );
 }
 
@@ -99,10 +92,10 @@ async function pay(client, orderId, { method, total, discount, discountCode, cas
 async function createPaidSplit(client, o) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, created_by, status, payment_method, total, discount, discount_code,
-                             cash_received, source, table_id, customer_name, customer_phone)
-     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, 'table', $9, $10, $11) RETURNING id`,
+                             cash_received, source, table_id, customer_name, customer_phone, points_used)
+     VALUES ($1, $2, $3, 'paid', $4, $5, $6, $7, $8, 'table', $9, $10, $11, $12) RETURNING id`,
     [o.orderCode, o.requestId, o.userId, o.method, o.total, o.discount, o.discountCode, o.cashReceived, o.tableId,
-      o.debtor?.name ?? null, o.debtor?.phone ?? null],
+      o.debtor?.name ?? null, o.debtor?.phone ?? o.phone ?? null, o.pointsUsed ?? 0],
   );
   return rows[0].id;
 }
@@ -116,8 +109,8 @@ async function moveItem(client, fromId, toId, itemId, quantity) {
   if (rowCount > 0) return;
   await client.query(
     `INSERT INTO pos_order_items (order_id, product_id, product_name, toppings, note, unit_price, quantity, line_total,
-                                  batch_id, served, added_at)
-     SELECT $2, product_id, product_name, toppings, note, unit_price, $4::int, unit_price * $4::int, batch_id, served, added_at
+                                  batch_id, served, added_at, parts, points)
+     SELECT $2, product_id, product_name, toppings, note, unit_price, $4::int, unit_price * $4::int, batch_id, served, added_at, parts, points
        FROM pos_order_items WHERE id = $3 AND order_id = $1`,
     [fromId, toId, itemId, quantity],
   );

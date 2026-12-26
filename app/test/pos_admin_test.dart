@@ -181,7 +181,7 @@ void main() {
     expect(
       calls,
       contains(
-        'PATCH /pos/admin/products/5 {"name":"Cơm sườn","price":39000,"category_id":1}',
+        'PATCH /pos/admin/products/5 {"name":"Cơm sườn","price":39000,"category_id":1,"earns_point":false}',
       ),
     );
   });
@@ -412,7 +412,7 @@ void main() {
       calls,
       contains(
         'PATCH /pos/admin/products/5 '
-        '{"name":"Cơm sườn","price":35000,"category_id":1,"daily_limit":20}',
+        '{"name":"Cơm sườn","price":35000,"category_id":1,"daily_limit":20,"earns_point":false}',
       ),
     );
   });
@@ -486,7 +486,7 @@ void main() {
       contains(
         'PUT /pos/admin/settings {"open_time":"06:00","close_time":"14:00",'
         '"online_mode":"closed","qr_image_url":"",'
-        '"delivery_enabled":false,"delivery_fee":0,"free_delivery_from":null}',
+        '"delivery_enabled":false,"loyalty_enabled":false,"delivery_fee":0,"free_delivery_from":null}',
       ),
     );
   });

@@ -100,6 +100,11 @@ class _KitchenScreenState extends State<KitchenScreen> {
                 '${i['quantity']} × ${i['product_name']}',
                 style: theme.textTheme.headlineSmall,
               ),
+              for (final p in i['parts'] ?? [])
+                Text(
+                  '• ${p['name']} ×${p['quantity'] * i['quantity']}',
+                  style: theme.textTheme.titleMedium,
+                ),
               for (final x in i['toppings'])
                 Text(
                   '+ ${x['name']} ×${x['quantity']}',

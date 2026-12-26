@@ -148,6 +148,18 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
       price: p?.price,
       imageUrl: p?.imageUrl,
       dailyLimit: p?.dailyLimit,
+      earnsPoint: p?.earnsPoint ?? false,
+      combo: {for (final c in p?.comboItems ?? []) c.productId: c.quantity},
+      // Combo không lồng nhau, món đang nằm trong combo khác cũng không thành combo được.
+      parts:
+          _menu!.products.any(
+            (x) => x.comboItems.any((c) => c.productId == p?.id),
+          )
+          ? const []
+          : [
+              for (final x in _menu!.products)
+                if (x.id != p?.id && x.comboItems.isEmpty) x,
+            ],
       withImage: true,
       categories: _menu!.categories,
       categoryId: p?.categoryId ?? _menu!.categories.firstOrNull?.id,
@@ -265,6 +277,8 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                               title: Text(p.name),
                               subtitle: Text(
                                 '${formatPrice(p.price)}'
+                                '${p.comboItems.isEmpty ? '' : ' · combo: ${p.comboText}'}'
+                                '${p.earnsPoint ? ' · tích điểm' : ''}'
                                 '${p.hidden ? ' · đang ẩn' : ''}'
                                 '${p.soldOut ? ' · hết hôm nay' : ''}'
                                 '${p.dailyLimit == null ? '' : ' · còn ${p.remaining}/${p.dailyLimit} suất'}',
@@ -335,6 +349,9 @@ class _EditDialog extends StatefulWidget {
     this.price,
     this.imageUrl,
     this.dailyLimit,
+    this.earnsPoint = false,
+    this.combo = const {},
+    this.parts = const [],
     this.withPrice = true,
     this.withImage = false,
     this.categories = const [],
@@ -348,6 +365,9 @@ class _EditDialog extends StatefulWidget {
   final int? price;
   final String? imageUrl;
   final int? dailyLimit; // chỉ món mới có (cùng lúc với ô ảnh)
+  final bool earnsPoint;
+  final Map<int, int> combo; // mã món bên trong → số lượng
+  final List<PosProduct> parts; // món chọn được vào combo
   final bool withPrice;
   final bool withImage;
   final List<PosCategory> categories;
@@ -363,6 +383,18 @@ class _EditDialogState extends State<_EditDialog> {
   late final _image = TextEditingController(text: widget.imageUrl ?? '');
   late final _limit = TextEditingController(text: '${widget.dailyLimit ?? ''}');
   late int? _categoryId = widget.categoryId;
+  late bool _point = widget.earnsPoint;
+  late final Map<int, int> _combo = {...widget.combo};
+  bool _comboChanged = false;
+
+  void _setPart(int id, int quantity) => setState(() {
+    _comboChanged = true;
+    if (quantity <= 0) {
+      _combo.remove(id);
+    } else {
+      _combo[id] = quantity;
+    }
+  });
   String? _error;
   bool _busy = false;
 
@@ -404,6 +436,12 @@ class _EditDialogState extends State<_EditDialog> {
           // Sửa món mà xóa trống ô: gửi null để bỏ giới hạn.
           if (widget.withImage && (limit != null || widget.dailyLimit != null))
             'daily_limit': limit,
+          if (widget.withImage) 'earns_point': _point,
+          if (_comboChanged)
+            'combo_items': [
+              for (final e in _combo.entries)
+                {'product_id': e.key, 'quantity': e.value},
+            ],
         },
       );
       if (mounted) Navigator.pop(context, true);
@@ -467,6 +505,47 @@ class _EditDialogState extends State<_EditDialog> {
                 labelText: 'Địa chỉ ảnh (https://…)',
               ),
             ),
+            SwitchListTile(
+              key: const Key('edit_point'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Phần cơm: mua được 1 điểm'),
+              value: _point,
+              onChanged: (v) => setState(() => _point = v),
+            ),
+            if (widget.parts.isNotEmpty)
+              ExpansionTile(
+                key: const Key('edit_combo'),
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  _combo.isEmpty
+                      ? 'Combo: chọn món bên trong'
+                      : 'Combo gồm ${_combo.length} món',
+                ),
+                children: [
+                  for (final x in widget.parts)
+                    Row(
+                      children: [
+                        Expanded(child: Text(x.name)),
+                        IconButton(
+                          key: Key('part_less_${x.id}'),
+                          tooltip: 'Bớt',
+                          onPressed: _combo[x.id] == null
+                              ? null
+                              : () => _setPart(x.id, _combo[x.id]! - 1),
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
+                        Text('${_combo[x.id] ?? 0}'),
+                        IconButton(
+                          key: Key('part_more_${x.id}'),
+                          tooltip: 'Thêm',
+                          onPressed: () =>
+                              _setPart(x.id, (_combo[x.id] ?? 0) + 1),
+                          icon: const Icon(Icons.add_circle_outline),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
           ],
           if (_error != null)
             Text(

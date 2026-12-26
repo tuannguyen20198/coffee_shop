@@ -16,6 +16,88 @@ http.Response _json(Object data, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('tích điểm: xem điểm, đổi điểm, số tiền lấy từ server', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final orders = <Map<String, dynamic>>[];
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(
+            id: 1,
+            email: 'nv@example.com',
+            role: 'staff',
+          ),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/pos/menu')) {
+          return _json({
+            'categories': [],
+            'products': [
+              {
+                'id': '5',
+                'category_id': '1',
+                'name': 'Phần đầy đủ',
+                'price': 45000,
+                'combo_items': [
+                  {'product_id': 6, 'name': 'Cơm bì', 'quantity': 1},
+                  {'product_id': 7, 'name': 'Trà đá', 'quantity': 2},
+                ],
+              },
+            ],
+            'toppings': [],
+            'loyalty': {'enabled': true, 'needed': 10},
+          });
+        }
+        if (path.endsWith('/pos/loyalty')) {
+          return _json({'phone': '0901234567', 'points': 12, 'needed': 10});
+        }
+        if (path.endsWith('/pos/quote')) return _json({'total': 0});
+        if (request.method == 'GET') return _json([]);
+        orders.add(jsonDecode(request.body));
+        return _json({
+          'order_code': 'TTB-261226-001',
+          'total': 0,
+          'change': 0,
+          'payment_method': 'cash',
+        }, 201);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    expect(find.text('Gồm: Cơm bì, Trà đá ×2'), findsOneWidget);
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('pos_product_5');
+    await tap('pos_open_cart');
+    await tap('loyalty');
+    await tester.enterText(
+      find.byKey(const Key('loyalty_phone')),
+      '0901234567',
+    );
+    await tap('loyalty_check');
+    expect(find.textContaining('12 điểm'), findsOneWidget);
+    await tap('loyalty_redeem');
+    await tap('loyalty_done');
+    await tap('pos_pay_cash');
+    await tap('pos_cash_exact');
+
+    expect(orders.single['phone'], '0901234567');
+    expect(orders.single['redeem'], true);
+    expect(orders.single['cash_received'], 0);
+  });
+
   testWidgets('chuyển khoản: lấy số tiền từ server, xác nhận rồi mới tạo đơn', (
     tester,
   ) async {
