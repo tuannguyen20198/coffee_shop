@@ -2,9 +2,8 @@
 const express = require('express');
 const { staffOnly } = require('./identity');
 const online = require('../services/onlineService');
-const posService = require('../services/posService');
 const { parseItems } = require('./posRoutes');
-const { fail, object, text, optionalText } = require('./posInput');
+const { fail, object, text, optionalText, money } = require('./posInput');
 
 const router = express.Router();
 
@@ -25,13 +24,19 @@ router.get('/shop/menu', async (req, res) => res.json({ data: await online.shopM
 
 router.post('/shop/quote', async (req, res) => {
   online.limit('lookup', req.ip);
-  const b = object(req.body, ['items', 'discount_code'], 'body');
-  res.json({ data: await posService.quote({ items: items(b.items), discountCode: optionalText(b.discount_code, 'discount_code') }) });
+  const b = object(req.body, ['items', 'discount_code', 'delivery'], 'body');
+  if (b.delivery !== undefined && typeof b.delivery !== 'boolean') fail('delivery', 'delivery phải là true hoặc false.');
+  res.json({
+    data: await online.quote({
+      items: items(b.items), discountCode: optionalText(b.discount_code, 'discount_code'), delivery: b.delivery === true,
+    }),
+  });
 });
 
 router.post('/shop/orders', async (req, res) => {
   online.limit('order', req.ip);
-  const b = object(req.body, ['request_id', 'items', 'customer_name', 'phone', 'pickup_time', 'note', 'discount_code'], 'body');
+  const b = object(req.body, ['request_id', 'items', 'customer_name', 'phone', 'pickup_time', 'note', 'discount_code',
+    'delivery_address', 'expected_total'], 'body');
   if (typeof b.pickup_time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.pickup_time)) fail('pickup_time', 'Chọn giờ lấy.');
   const { order, created } = await online.place({
     // Tiền tố 'web:' để mã của khách không bao giờ trùng mã đơn tại quầy.
@@ -42,6 +47,9 @@ router.post('/shop/orders', async (req, res) => {
     pickupTime: b.pickup_time,
     note: optionalText(b.note, 'note'),
     discountCode: optionalText(b.discount_code, 'discount_code'),
+    // Có địa chỉ là đơn giao tận nơi.
+    address: b.delivery_address === undefined ? null : text(b.delivery_address, 'delivery_address', 300),
+    expectedTotal: b.expected_total === undefined ? null : money(b.expected_total, 'expected_total'),
   });
   res.status(created ? 201 : 200).json({ data: order });
 });
@@ -57,7 +65,7 @@ router.get('/pos/online-orders', ...staffOnly, async (req, res) => res.json({ da
 
 router.post('/pos/online-orders/:code/advance', ...staffOnly, async (req, res) => {
   const { progress } = object(req.body, ['progress'], 'body');
-  if (!['preparing', 'ready'].includes(progress)) fail('progress', 'Bước là preparing hoặc ready.');
+  if (!['preparing', 'ready', 'delivering'].includes(progress)) fail('progress', 'Bước là preparing, ready hoặc delivering.');
   res.json({ data: await online.advance(req.params.code, progress) });
 });
 

@@ -354,7 +354,8 @@ void main() {
       calls,
       contains(
         'PUT /pos/admin/settings {"open_time":"06:00","close_time":"14:00",'
-        '"online_mode":"closed","qr_image_url":""}',
+        '"online_mode":"closed","qr_image_url":"",'
+        '"delivery_enabled":false,"delivery_fee":0,"free_delivery_from":null}',
       ),
     );
   });

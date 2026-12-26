@@ -1,4 +1,5 @@
-// Giỏ hàng và đặt món: tên, số điện thoại, giờ lấy, mã giảm giá. Trả tiền khi đến lấy.
+// Giỏ hàng và đặt món: đến lấy hoặc giao tận nơi, tên, số điện thoại, giờ, mã
+// giảm giá. Trả tiền khi nhận món. Phí giao và tổng tiền do server tính.
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
@@ -16,12 +17,16 @@ class CheckoutScreen extends StatefulWidget {
     required this.cart,
     required this.toppings,
     required this.slots,
+    this.delivery,
   });
   final ApiClient api;
   final OrderStore store;
   final PosCart cart;
   final List<PosTopping> toppings;
   final List<String> slots;
+
+  /// Cài đặt giao hàng từ thực đơn: {enabled, fee, free_from}.
+  final Map<String, dynamic>? delivery;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -32,8 +37,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _phone = TextEditingController();
   final _note = TextEditingController();
   final _code = TextEditingController();
+  final _address = TextEditingController();
   late String? _time = widget.slots.firstOrNull;
-  String? _quote; // tiền sau giảm do server tính
+  bool _delivery = false;
+  Map<String, dynamic>? _quote; // tiền giảm, phí giao, tổng do server tính
+  int _quoteNo = 0; // bỏ câu trả lời của lần hỏi cũ
   String? _error;
   bool _busy = false;
 
@@ -51,10 +59,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _phone.dispose();
     _note.dispose();
     _code.dispose();
+    _address.dispose();
     super.dispose();
   }
 
-  void _cartChanged() => setState(() => _quote = null);
+  void _cartChanged() {
+    setState(() => _quote = null);
+    _quoteNo++;
+    // Giao tận nơi: phí đổi theo tiền món nên hỏi lại ngay.
+    if (_delivery && widget.cart.lines.isNotEmpty) _requote();
+  }
 
   void _applyCode() {
     final code = _code.text.trim().toUpperCase();
@@ -65,18 +79,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _check() async {
     _applyCode();
+    await _requote();
+  }
+
+  Future<void> _requote() async {
+    final no = ++_quoteNo;
     setState(() => _error = null);
     try {
-      final data = await widget.api.post('/shop/quote', widget.cart.toJson());
-      if (mounted) {
-        setState(
-          () => _quote =
-              'Giảm ${formatPrice(data['discount'])}, còn ${formatPrice(data['total'])}',
-        );
-      }
+      final data = await widget.api.post('/shop/quote', {
+        ...widget.cart.toJson(),
+        if (_delivery) 'delivery': true,
+      });
+      if (mounted && no == _quoteNo) setState(() => _quote = data);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted && no == _quoteNo) setState(() => _error = e.message);
     }
+  }
+
+  void _setDelivery(bool value) {
+    setState(() {
+      _delivery = value;
+      _quote = null;
+    });
+    _quoteNo++;
+    if (value) _requote();
   }
 
   Future<void> _place() async {
@@ -86,7 +112,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       setState(() => _error = 'Cần nhập tên và số điện thoại 10 số.');
       return;
     }
+    if (_delivery && _address.text.trim().isEmpty) {
+      setState(() => _error = 'Cần nhập địa chỉ giao.');
+      return;
+    }
     _applyCode();
+    // Đơn giao phải cho khách thấy tổng có phí trước rồi mới đặt.
+    if (_delivery && _quote == null) {
+      await _requote();
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -99,6 +134,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'phone': phone,
         'pickup_time': _time,
         if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
+        if (_delivery) 'delivery_address': _address.text.trim(),
+        if (_delivery) 'expected_total': _quote!['total'],
       });
       final String code = order['order_code'];
       await widget.store.add((code: code, phone: phone));
@@ -122,6 +159,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _busy = false;
           _error = e.message;
         });
+        // Phí hoặc giá vừa đổi: lấy tổng mới cho khách xem.
+        if (e.code == 'TOTAL_CHANGED') {
+          await _requote();
+          if (mounted) setState(() => _error = e.message);
+        }
       }
     }
   }
@@ -186,7 +228,46 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'Tạm tính: ${formatPrice(cart.total)}',
             style: theme.textTheme.titleLarge,
           ),
-          if (_quote != null) Text(_quote!, style: theme.textTheme.titleLarge),
+          if (_quote case final q?) ...[
+            if (q['discount'] != 0) Text('Giảm ${formatPrice(q['discount'])}'),
+            if (_delivery)
+              Text('Phí giao: ${formatPrice(q['delivery_fee'] ?? 0)}'),
+            Text(
+              'Tổng cộng: ${formatPrice(q['total'])}',
+              key: const Key('shop_total'),
+              style: theme.textTheme.titleLarge,
+            ),
+          ],
+          if (widget.delivery?['enabled'] == true) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('shop_pickup'),
+                  label: const Text('Đến lấy'),
+                  selected: !_delivery,
+                  onSelected: (_) => _setDelivery(false),
+                ),
+                ChoiceChip(
+                  key: const Key('shop_delivery'),
+                  label: const Text('Giao tận nơi'),
+                  selected: _delivery,
+                  onSelected: (_) => _setDelivery(true),
+                ),
+              ],
+            ),
+            if (_delivery) ...[
+              Text(
+                [
+                  'Phí giao ${formatPrice(widget.delivery!['fee'])}',
+                  if (widget.delivery!['free_from'] != null)
+                    'miễn phí cho đơn từ ${formatPrice(widget.delivery!['free_from'])}',
+                ].join(', '),
+              ),
+              field(_address, 'shop_address', 'Địa chỉ giao'),
+            ],
+          ],
           Row(
             children: [
               Expanded(child: field(_code, 'shop_code', 'Mã giảm giá')),
@@ -201,7 +282,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             type: TextInputType.phone,
           ),
           const SizedBox(height: 12),
-          Text('Giờ đến lấy', style: theme.textTheme.titleMedium),
+          Text(
+            _delivery ? 'Giờ muốn nhận' : 'Giờ đến lấy',
+            style: theme.textTheme.titleMedium,
+          ),
           if (widget.slots.isEmpty)
             const Text('Hôm nay quán không còn nhận đơn online.'),
           Wrap(
@@ -218,7 +302,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
           field(_note, 'shop_note', 'Ghi chú cho quán'),
           const SizedBox(height: 12),
-          const Text('Trả tiền khi đến lấy: tiền mặt hoặc chuyển khoản.'),
+          Text(
+            'Trả tiền khi ${_delivery ? 'nhận' : 'đến lấy'} món: '
+            'tiền mặt hoặc chuyển khoản.',
+          ),
           if (_error != null)
             Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
           const SizedBox(height: 8),

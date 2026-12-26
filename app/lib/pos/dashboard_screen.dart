@@ -157,6 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           stat('Số món đã bán', '${r['items_sold']}'),
           stat('Đã giảm giá', formatPrice(r['discount_total'] ?? 0)),
+          stat('Phí giao đã thu', formatPrice(r['delivery_total'] ?? 0)),
           stat('Giờ cao điểm 10:00–12:30', formatPrice(r['peak_revenue'])),
         ],
       ),

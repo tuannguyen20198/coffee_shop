@@ -6,7 +6,7 @@ const { acceptingOnline } = require('../services/settingsService');
 const db = require('../repositories/db');
 const activityRepo = require('../repositories/activityRepository');
 const { settingsChanges } = require('../services/activityService');
-const { fail, object, text } = require('./posInput');
+const { fail, object, text, money } = require('./posInput');
 
 const router = express.Router();
 const ownerOnly = [requireUser, requireRole('owner')];
@@ -15,7 +15,8 @@ const view = (s) => ({ ...s, accepting_online: acceptingOnline(s, new Date()) })
 router.get('/pos/admin/settings', ...ownerOnly, async (req, res) => res.json({ data: view(await repo.get()) }));
 
 router.put('/pos/admin/settings', ...ownerOnly, async (req, res) => {
-  const b = object(req.body, ['open_time', 'close_time', 'online_mode', 'qr_image_url'], 'body');
+  const b = object(req.body, ['open_time', 'close_time', 'online_mode', 'qr_image_url',
+    'delivery_enabled', 'delivery_fee', 'free_delivery_from'], 'body');
   const time = (v, field) => {
     if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail(field, 'Giờ phải có dạng HH:MM.');
     return v;
@@ -31,9 +32,19 @@ router.put('/pos/admin/settings', ...ownerOnly, async (req, res) => {
   if (input.qr_image_url && !input.qr_image_url.startsWith('https://')) {
     fail('qr_image_url', 'Địa chỉ ảnh QR phải bắt đầu bằng https://.');
   }
+  // Ô giao hàng không gửi thì giữ nguyên.
+  const delivery = {};
+  if (b.delivery_enabled !== undefined) {
+    if (typeof b.delivery_enabled !== 'boolean') fail('delivery_enabled', 'delivery_enabled phải là true hoặc false.');
+    delivery.delivery_enabled = b.delivery_enabled;
+  }
+  if (b.delivery_fee !== undefined) delivery.delivery_fee = money(b.delivery_fee, 'delivery_fee');
+  if (b.free_delivery_from !== undefined) {
+    delivery.free_delivery_from = b.free_delivery_from === null ? null : money(b.free_delivery_from, 'free_delivery_from');
+  }
   const saved = await db.withTransaction(async (client) => {
     const before = await repo.get(client);
-    const after = await repo.save(input, client);
+    const after = await repo.save({ ...before, ...delivery, ...input }, client);
     for (const message of settingsChanges(before, after)) await activityRepo.add(client, req.user.id, 'settings', message);
     return after;
   });

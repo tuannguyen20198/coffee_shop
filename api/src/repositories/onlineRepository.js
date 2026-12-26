@@ -16,10 +16,10 @@ async function countOpenByPhone(client, phone) {
 async function insert(client, o, lines) {
   const { rows } = await client.query(
     `INSERT INTO pos_orders (order_code, request_id, status, payment_method, total, note, discount_code, discount,
-                             source, customer_name, customer_phone, pickup_at, progress)
+                             source, customer_name, customer_phone, pickup_at, progress, delivery_address, delivery_fee)
      VALUES ($1, $2, 'pending', 'cash', $3, $4, $5, $6, 'online', $7, $8,
-             (((now() ${VN})::date + $9::time) ${VN}), 'new') RETURNING id`,
-    [o.orderCode, o.requestId, o.total, o.note, o.discountCode, o.discount, o.customerName, o.phone, o.pickupTime],
+             (((now() ${VN})::date + $9::time) ${VN}), 'new', $10, $11) RETURNING id`,
+    [o.orderCode, o.requestId, o.total, o.note, o.discountCode, o.discount, o.customerName, o.phone, o.pickupTime, o.address, o.deliveryFee],
   );
   for (const l of lines) {
     await client.query(
@@ -32,7 +32,8 @@ async function insert(client, o, lines) {
 
 async function advance(code, progress) {
   const { rowCount } = await db.query(
-    "UPDATE pos_orders SET progress = $2 WHERE order_code = $1 AND source = 'online' AND status = 'pending'",
+    "UPDATE pos_orders SET progress = $2 WHERE order_code = $1 AND source = 'online' AND status = 'pending'"
+      + " AND ($2::text <> 'delivering' OR delivery_address IS NOT NULL)",
     [code, progress],
   );
   return rowCount > 0;

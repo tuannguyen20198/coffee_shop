@@ -31,4 +31,9 @@ function pickupAllowed(settings, now, time) {
   return Boolean(range) && m >= vnMinutes(now) && m >= range[0] && m <= range[1];
 }
 
-module.exports = { acceptingOnline, pickupSlots, pickupAllowed };
+// Phí giao theo tiền món đã trừ giảm giá.
+function deliveryFee({ delivery_fee, free_delivery_from }, foodTotal) {
+  return free_delivery_from !== null && foodTotal >= free_delivery_from ? 0 : delivery_fee;
+}
+
+module.exports = { acceptingOnline, pickupSlots, pickupAllowed, deliveryFee };

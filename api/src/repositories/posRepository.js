@@ -61,7 +61,7 @@ async function insertOrder(client, o, lines) {
 }
 
 const ORDER_SELECT = `SELECT o.order_code, o.request_id, o.status, o.payment_method, o.total, o.cash_received, o.note, o.discount_code, o.discount,
-    o.created_at, o.cancel_reason, o.source, o.customer_name, o.customer_phone, o.pickup_at, o.progress,
+    o.created_at, o.cancel_reason, o.source, o.customer_name, o.customer_phone, o.pickup_at, o.progress, o.delivery_address, o.delivery_fee,
     (SELECT t.name FROM pos_tables t WHERE t.id = o.table_id) AS table_name,
     (SELECT json_agg(json_build_object('id', i.id, 'served', i.served, 'product_id', i.product_id, 'product_name', i.product_name,
               'toppings', i.toppings, 'note', i.note, 'unit_price', i.unit_price,
@@ -107,6 +107,7 @@ async function report(day, period = 'day') {
   const [summary] = await q(
     `SELECT coalesce(sum(total), 0)::int AS revenue, count(*)::int AS orders,
             coalesce(sum(discount), 0)::int AS discount_total,
+            coalesce(sum(delivery_fee), 0)::int AS delivery_total,
             coalesce(sum(total) FILTER (WHERE source = 'online'), 0)::int AS online_revenue,
             coalesce(sum(total) FILTER (WHERE payment_method = 'cash'), 0)::int AS cash_revenue,
             coalesce(sum(total) FILTER (WHERE payment_method = 'vietqr'), 0)::int AS transfer_revenue,

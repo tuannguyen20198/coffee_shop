@@ -74,6 +74,7 @@ class _ShopScreenState extends State<ShopScreen> {
           cart: _cart,
           toppings: _menu!.toppings,
           slots: [for (final s in _data!['pickup_slots']) '$s'],
+          delivery: _data!['delivery'],
         ),
       ),
     );

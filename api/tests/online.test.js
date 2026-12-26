@@ -2,7 +2,7 @@
 const { test, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID, randomInt } = require('node:crypto');
-const { pickupSlots, pickupAllowed } = require('../src/services/settingsService');
+const { pickupSlots, pickupAllowed, deliveryFee } = require('../src/services/settingsService');
 const { limiters } = require('../src/services/onlineService');
 const { startServer, dbSkip, closeDb, exclusiveSales, newCustomer, auth } = require('./helpers');
 
@@ -77,4 +77,63 @@ test('đặt online → tra đơn → quán làm và thu tiền; không đăng n
   const cancelled = await post(`/pos/online-orders/${codes[0]}/cancel`, { reason: 'gọi không được' }, staff);
   assert.equal(cancelled.body.data.status, 'cancelled', JSON.stringify(cancelled.body));
   assert.equal((await post('/shop/orders', order())).status, 201);
+});
+
+test('phí giao: miễn phí khi tiền món đạt mức', () => {
+  const s = { delivery_fee: 10000, free_delivery_from: 100000 };
+  assert.equal(deliveryFee(s, 99000), 10000);
+  assert.equal(deliveryFee(s, 100000), 0);
+  assert.equal(deliveryFee({ ...s, free_delivery_from: null }, 500000), 10000);
+});
+
+test('giao tận nơi: server tính phí, có bước đang giao', { skip: dbSkip }, async (t) => {
+  const call = await startServer(t);
+  await exclusiveSales(t);
+  const owner = auth(await newCustomer(0, 'owner'));
+  const staff = auth(await newCustomer(0, 'staff'));
+  const tag = randomUUID().slice(0, 8);
+  const post = (path, body, headers) => call('POST', path, { body, headers });
+  const settings = (delivery) => call('PUT', '/pos/admin/settings', {
+    body: { open_time: '00:00', close_time: '23:59', online_mode: 'open', ...delivery }, headers: owner,
+  });
+  const category = (await post('/pos/admin/categories', { name: `Giao ${tag}` }, owner)).body.data;
+  const product = (await post('/pos/admin/products', { category_id: Number(category.id), name: `Cơm giao ${tag}`, price: 30000 }, owner)).body.data;
+  const items = (quantity) => [{ product_id: Number(product.id), quantity }];
+  const phone = `09${String(randomInt(0, 1e8)).padStart(8, '0')}`;
+  const order = (extra) => ({
+    request_id: randomUUID(), customer_name: 'Lan', phone, pickup_time: '23:59', items: items(2), ...extra,
+  });
+  const address = '12 Lê Lợi';
+
+  await settings({ delivery_enabled: false });
+  assert.equal((await post('/shop/orders', order({ delivery_address: address }))).body.error.code, 'DELIVERY_UNAVAILABLE');
+  await settings({ delivery_enabled: true, delivery_fee: 10000, free_delivery_from: 90000 });
+  // Lưu cài đặt không kèm ô giao hàng thì giữ nguyên.
+  assert.equal((await settings()).body.data.delivery_fee, 10000);
+
+  const quote = async (quantity, delivery) => (await post('/shop/quote', { items: items(quantity), delivery })).body.data;
+  assert.deepEqual([(await quote(2, true)).delivery_fee, (await quote(2, true)).total], [10000, 70000]);
+  assert.equal((await quote(3, true)).delivery_fee, 0);
+  assert.equal((await quote(2, false)).total, 60000);
+
+  assert.equal((await post('/shop/orders', order({ delivery_address: address, expected_total: 60000 }))).body.error.code, 'TOTAL_CHANGED');
+  const made = await post('/shop/orders', order({ delivery_address: address, expected_total: 70000 }));
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.equal(made.body.data.total, 70000);
+  assert.equal(made.body.data.delivery_address, address);
+
+  const advance = (code, progress) => post(`/pos/online-orders/${code}/advance`, { progress }, staff);
+  const code = made.body.data.order_code;
+  assert.equal((await advance(code, 'delivering')).body.data.progress, 'delivering');
+  const pickup = (await post('/shop/orders', order())).body.data;
+  assert.equal(pickup.total, 60000);
+  assert.equal((await advance(pickup.order_code, 'delivering')).status, 409);
+
+  const report = async () => (await call('GET', '/pos/reports/day', { headers: owner })).body.data;
+  const before = await report();
+  await post(`/pos/online-orders/${code}/collect`, { payment_method: 'cash' }, staff);
+  const after_ = await report();
+  assert.equal(after_.revenue - before.revenue, 70000);
+  assert.equal(after_.delivery_total - before.delivery_total, 10000);
+  await settings({ delivery_enabled: false, delivery_fee: 0, free_delivery_from: null });
 });

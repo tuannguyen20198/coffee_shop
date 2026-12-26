@@ -35,6 +35,16 @@ function settingsChanges(before, after) {
   }
   // Ảnh QR là nơi tiền chuyển tới: đổi là phải thấy.
   if (before.qr_image_url !== after.qr_image_url) out.push('Đổi ảnh QR ngân hàng');
+  if (before.delivery_enabled !== after.delivery_enabled) {
+    out.push(after.delivery_enabled ? 'Bật giao tận nơi' : 'Tắt giao tận nơi');
+  }
+  if (before.delivery_fee !== after.delivery_fee) {
+    out.push(`Đổi phí giao: ${vnd(before.delivery_fee)} → ${vnd(after.delivery_fee)}`);
+  }
+  if (before.free_delivery_from !== after.free_delivery_from) {
+    out.push(after.free_delivery_from === null ? 'Bỏ mức miễn phí giao'
+      : `Miễn phí giao cho đơn từ ${vnd(after.free_delivery_from)}`);
+  }
   return out;
 }
 

@@ -131,10 +131,18 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
           children: [
             Text(
               // Giờ Việt Nam lấy thẳng từ chuỗi server trả (+07:00).
-              'Lấy lúc ${'${o['pickup_at']}'.substring(11, 16)} · ${formatPrice(o['total'])}',
+              '${o['delivery_address'] == null ? 'Lấy' : 'GIAO'} lúc '
+              '${'${o['pickup_at']}'.substring(11, 16)} · ${formatPrice(o['total'])}',
               style: theme.textTheme.titleLarge,
             ),
             Text('${o['customer_name']} · ${o['customer_phone']} · $code'),
+            if (o['delivery_address'] != null)
+              // Chọn được để chép sang ứng dụng bản đồ.
+              SelectableText(
+                '${o['delivery_address']} '
+                '(phí giao ${formatPrice(o['delivery_fee'])})',
+                style: theme.textTheme.titleMedium,
+              ),
             for (final i in o['items'])
               Text(
                 [
@@ -165,6 +173,15 @@ class _OnlineOrdersScreenState extends State<OnlineOrdersScreen> {
                         _post(code, 'advance', {'progress': 'ready'}),
                     child: const Text('Món đã xong'),
                   ),
+                if (o['progress'] == 'ready' && o['delivery_address'] != null)
+                  FilledButton(
+                    key: Key('deliver_$code'),
+                    onPressed: () =>
+                        _post(code, 'advance', {'progress': 'delivering'}),
+                    child: const Text('Đang giao'),
+                  ),
+                if (o['progress'] == 'delivering')
+                  const Chip(label: Text('Đang giao')),
                 if (o['progress'] != 'new') ...[
                   FilledButton.tonal(
                     key: Key('cash_$code'),

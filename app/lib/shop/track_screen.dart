@@ -6,15 +6,20 @@ import 'package:material_ui/material_ui.dart';
 import '../api_client.dart';
 import '../models.dart';
 
-String orderStatusText(Map<String, dynamic> o) => switch (o['status']) {
-  'cancelled' => 'Đơn đã hủy: ${o['cancel_reason']}',
-  'paid' => 'Đã lấy món. Cảm ơn bạn!',
-  _ => switch (o['progress']) {
-    'preparing' => 'Quán đang làm',
-    'ready' => 'Món đã xong, mời bạn đến lấy',
-    _ => 'Đã gửi đơn, chờ quán nhận',
-  },
-};
+String orderStatusText(Map<String, dynamic> o) {
+  final delivery = o['delivery_address'] != null;
+  return switch (o['status']) {
+    'cancelled' => 'Đơn đã hủy: ${o['cancel_reason']}',
+    'paid' => '${delivery ? 'Đã giao' : 'Đã lấy'} món. Cảm ơn bạn!',
+    _ => switch (o['progress']) {
+      'preparing' => 'Quán đang làm',
+      'ready' =>
+        delivery ? 'Món đã xong, chờ giao' : 'Món đã xong, mời bạn đến lấy',
+      'delivering' => 'Đang giao đến bạn',
+      _ => 'Đã gửi đơn, chờ quán nhận',
+    },
+  };
+}
 
 class TrackScreen extends StatefulWidget {
   const TrackScreen({
@@ -93,7 +98,14 @@ class _TrackScreenState extends State<TrackScreen> {
               key: const Key('shop_order_status'),
               style: theme.textTheme.headlineSmall,
             ),
-            Text('Giờ lấy: ${'${o['pickup_at']}'.substring(11, 16)}'),
+            Text(
+              '${o['delivery_address'] == null ? 'Giờ lấy' : 'Giờ nhận'}: '
+              '${'${o['pickup_at']}'.substring(11, 16)}',
+            ),
+            if (o['delivery_address'] != null) ...[
+              Text('Giao đến: ${o['delivery_address']}'),
+              Text('Phí giao: ${formatPrice(o['delivery_fee'])}'),
+            ],
             const Divider(),
             for (final i in o['items'])
               Text(

@@ -1,4 +1,4 @@
-// Cài đặt quán (chủ quán): giờ mở cửa, nhận đơn online, ảnh QR ngân hàng.
+// Cài đặt quán (chủ quán): giờ mở cửa, nhận đơn online, giao hàng, ảnh QR.
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
@@ -21,6 +21,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _open = TextEditingController();
   final _close = TextEditingController();
   final _qr = TextEditingController();
+  final _fee = TextEditingController();
+  final _freeFrom = TextEditingController();
+  bool _delivery = false;
   String _mode = 'auto';
   bool? _accepting; // null = chưa tải xong
   String? _error;
@@ -37,6 +40,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _open.dispose();
     _close.dispose();
     _qr.dispose();
+    _fee.dispose();
+    _freeFrom.dispose();
     super.dispose();
   }
 
@@ -45,6 +50,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _close.text = s['close_time'];
     _qr.text = s['qr_image_url'] ?? '';
     _mode = s['online_mode'];
+    _delivery = s['delivery_enabled'] ?? false;
+    _fee.text = '${s['delivery_fee'] ?? 0}';
+    _freeFrom.text = '${s['free_delivery_from'] ?? ''}';
     _accepting = s['accepting_online'];
   }
 
@@ -56,6 +64,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
+  }
+
+  /// Số tiền người dùng gõ ("15.000" cũng được). Trống là null, gõ sai là -1.
+  int? _money(TextEditingController c) {
+    final text = c.text.replaceAll(RegExp(r'[\s.]'), '');
+    return text.isEmpty ? null : int.tryParse(text) ?? -1;
   }
 
   Future<void> _save() async {
@@ -73,6 +87,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'close_time': _close.text.trim(),
           'online_mode': _mode,
           'qr_image_url': _qr.text.trim(),
+          'delivery_enabled': _delivery,
+          'delivery_fee': _money(_fee) ?? 0,
+          'free_delivery_from': _money(_freeFrom),
         },
       );
       if (!mounted) return;
@@ -115,10 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 field(_close, 'settings_close', 'Đóng cửa (HH:MM)'),
                 const SizedBox(height: 24),
                 Text('Đơn online', style: theme.textTheme.titleMedium),
-                Text(
-                  '${_accepting! ? 'Đang nhận đơn' : 'Đang đóng'} '
-                  '(trang khách đặt món chưa làm).',
-                ),
+                Text(_accepting! ? 'Đang nhận đơn' : 'Đang đóng'),
                 Wrap(
                   spacing: 8,
                   children: [
@@ -131,6 +145,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 24),
+                Text('Giao tận nơi', style: theme.textTheme.titleMedium),
+                SwitchListTile(
+                  key: const Key('settings_delivery'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Nhận đơn giao hàng'),
+                  value: _delivery,
+                  onChanged: (v) => setState(() => _delivery = v),
+                ),
+                if (_delivery) ...[
+                  field(_fee, 'settings_fee', 'Phí giao mỗi đơn (đồng)'),
+                  field(
+                    _freeFrom,
+                    'settings_free_from',
+                    'Miễn phí cho đơn từ (để trống: không)',
+                  ),
+                ],
                 const SizedBox(height: 24),
                 Text('Chuyển khoản', style: theme.textTheme.titleMedium),
                 field(_qr, 'settings_qr', 'Địa chỉ ảnh QR (https://…)'),

@@ -78,4 +78,52 @@ void main() {
       '/pos/online-orders/TTB-261226-001/collect {"payment_method":"cash"}',
     ]);
   });
+
+  testWidgets('đơn giao: hiện địa chỉ và bấm Đang giao', (tester) async {
+    final posts = <String>[];
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'x@x.vn', role: 'staff'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path.split('/api/v1').last;
+        if (request.method == 'POST') posts.add('$path ${request.body}');
+        final data = path == '/pos/menu'
+            ? {'categories': [], 'products': [], 'toppings': []}
+            : [
+                {
+                  'order_code': 'TTB-261226-002',
+                  'progress': 'ready',
+                  'total': 70000,
+                  'pickup_at': '2026-12-26T11:30:00+07:00',
+                  'customer_name': 'Lan',
+                  'customer_phone': '0901234567',
+                  'delivery_address': '12 Lê Lợi',
+                  'delivery_fee': 10000,
+                  'items': [],
+                },
+              ];
+        return http.Response(
+          jsonEncode({'data': data}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_online')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('12 Lê Lợi'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('deliver_TTB-261226-002')));
+    await tester.pumpAndSettle();
+    expect(posts, [
+      '/pos/online-orders/TTB-261226-002/advance {"progress":"delivering"}',
+    ]);
+  });
 }

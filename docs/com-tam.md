@@ -78,6 +78,16 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Giao tận nơi
+
+Bật ở ⋮ → **Cài đặt** → Giao tận nơi: phí đồng giá mỗi đơn, và mức tiền món (đã trừ giảm giá) được miễn phí. Mặc định tắt.
+
+Khách chọn **Giao tận nơi**, nhập địa chỉ, chọn giờ muốn nhận, trả tiền khi nhận. Server tính phí; tổng đổi giữa lúc xem và lúc đặt thì báo lại. Quán xử lý ở Đơn online: Nhận đơn → Món đã xong → **Đang giao** → Thu tiền mặt / chuyển khoản.
+
+Doanh thu gồm cả phí giao (có dòng **Phí giao đã thu**). Chưa có: phí theo khu vực, phân người giao, bản đồ.
+
+Database `tambong` đã tạo trước đó: chạy thêm `012_them_giao_hang.up.sql`.
+
 ## Nhật ký hoạt động (chủ quán)
 
 Nút ⋮ → **Nhật ký hoạt động**: theo ngày, ai làm gì lúc mấy giờ. Gồm hủy đơn (kèm lý do, đã thu tiền hay chưa), bỏ món khỏi bàn (đã bưng ra hay chưa), đổi giá / tên / ẩn món và topping, mã giảm giá, cấp và thu quyền nhân viên, đổi cài đặt (kể cả ảnh QR).
