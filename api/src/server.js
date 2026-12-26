@@ -17,6 +17,8 @@ const liveRoutes = require('./routes/liveRoutes');
 const posHub = require('./services/posHub');
 const shopContext = require('./routes/shopContext');
 const shopRoutes = require('./routes/shopRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const supportRoutes = require('./routes/supportRoutes');
 const pageRoutes = require('./routes/pageRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const posRoutes = require('./routes/posRoutes');
@@ -56,6 +58,8 @@ if (config.cafeRoutes) {
   api.use(pushRoutes);
 }
 api.use(shopRoutes);
+api.use(adminRoutes);
+api.use(supportRoutes);
 api.use(posRoutes);
 api.use(stockRoutes);
 api.use(settingsRoutes);

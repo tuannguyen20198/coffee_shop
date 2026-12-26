@@ -1465,6 +1465,204 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /admin/overview:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Số liệu nền tảng'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/shops:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Danh sách quán'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/users:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Danh sách tài khoản'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/plans:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Các gói'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/payments:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Tiền gói đã thu'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/support:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Yêu cầu hỗ trợ'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/announcements:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Thông báo'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Đăng thông báo'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/log:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Nhật ký quản trị'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/shops/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: 'Khóa hoặc mở quán'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/shops/{id}/subscription:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Đổi gói, gia hạn'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/users/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: 'Khóa hoặc mở tài khoản'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/plans/{code}:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Sửa gói'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/support/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: 'Trả lời hỗ trợ'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /admin/announcements/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      tags: [Bán tại quầy]
+      summary: 'Ẩn hiện thông báo'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /announcements:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Thông báo đang hiện'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /support:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Yêu cầu hỗ trợ của quán'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Gửi yêu cầu hỗ trợ'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/subscription:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Gói đang dùng'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/discounts:
     get:
       tags: [Bán tại quầy]

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
 import '../auth_controller.dart';
+import 'platform_screen.dart';
 
 const _fields = {
   'shop_name': 'Tên quán',
@@ -24,6 +25,24 @@ class _RegisterShopScreenState extends State<RegisterShopScreen> {
   String? _error;
   Map<String, String> _fieldErrors = const {};
   bool _busy = false;
+  bool _superAdmin = false; // quản lý nền tảng có thể không có quán riêng
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAdmin();
+  }
+
+  Future<void> _checkAdmin() async {
+    try {
+      final me = await widget.auth.api.get('/me');
+      if (mounted && me is Map && me['super_admin'] == true) {
+        setState(() => _superAdmin = true);
+      }
+    } on ApiException {
+      // Không hỏi được thì vẫn đăng ký quán như thường.
+    }
+  }
 
   @override
   void dispose() {
@@ -70,6 +89,18 @@ class _RegisterShopScreenState extends State<RegisterShopScreen> {
                 '${widget.auth.user?.email} chưa thuộc quán nào. Nếu bạn là '
                 'nhân viên, nhờ chủ quán thêm email này.',
               ),
+              if (_superAdmin)
+                OutlinedButton.icon(
+                  key: const Key('open_platform'),
+                  icon: const Icon(Icons.admin_panel_settings),
+                  label: const Text('Quản trị nền tảng'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => PlatformScreen(api: widget.auth.api),
+                    ),
+                  ),
+                ),
               for (final e in _fields.entries)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

@@ -10,7 +10,7 @@ const { startServer, dbSkip, closeDb, auth, newCustomer } = require('./helpers')
 after(closeDb);
 
 const ROUTE_FILES = ['posRoutes', 'stockRoutes', 'settingsRoutes', 'onlineRoutes', 'tableRoutes', 'shiftRoutes',
-  'activityRoutes', 'debtRoutes', 'shopRoutes', 'customerRoutes', 'supplierRoutes', 'attendanceRoutes', 'zoneRoutes', 'kitchenRoutes'];
+  'activityRoutes', 'debtRoutes', 'shopRoutes', 'supportRoutes', 'customerRoutes', 'supplierRoutes', 'attendanceRoutes', 'zoneRoutes', 'kitchenRoutes'];
 const allRoutes = () => ROUTE_FILES.flatMap((file) => require(`../src/routes/${file}`).stack
   .filter((layer) => layer.route)
   .flatMap((layer) => Object.keys(layer.route.methods).map((m) => `${m.toUpperCase()} ${layer.route.path}`)));
@@ -109,6 +109,10 @@ const ATTACKS = (a) => [
   ['GET /pos/admin/permissions', '/pos/admin/permissions'],
   ['GET /shop/menu', '/shop/menu'],
   ['GET /shop/info', '/shop/info'],
+  ['GET /announcements', '/announcements'],
+  ['GET /support', '/support'],
+  ['POST /support', '/support', { message: `Hỏi ${a.tag}` }, false, 'onlyA'],
+  ['GET /pos/admin/subscription', '/pos/admin/subscription'],
   ['GET /pos/admin/shop', '/pos/admin/shop'],
   ['PUT /pos/admin/shop', '/pos/admin/shop', { name: `Đổi ${a.tag}` }, false, 'onlyA'],
   ['POST /shops', '/shops', { shop_name: 'Thêm', owner_name: 'X', phone: '0900000000', address: 'x' }, true, 'conflict'],

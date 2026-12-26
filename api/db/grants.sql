@@ -14,3 +14,15 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ca
 REVOKE INSERT, UPDATE, DELETE ON shops FROM caphego_app;
 -- Quán chỉ sửa được hồ sơ của chính mình (cùng chính sách shop_self), không đổi đường dẫn, gói, trạng thái.
 GRANT UPDATE (name, address, phone, logo_url, color) ON shops TO caphego_app;
+-- Dữ liệu của nền tảng: server ở vai quán chỉ được đọc (hoặc không được đụng).
+DO $$ BEGIN
+  IF to_regclass('public.plans') IS NOT NULL THEN
+    REVOKE INSERT, UPDATE, DELETE ON plans, announcements, subscription_payments FROM caphego_app;
+    REVOKE DELETE ON support_requests FROM caphego_app;
+    REVOKE UPDATE ON support_requests FROM caphego_app;
+    REVOKE ALL ON platform_log FROM caphego_app;
+    -- Code phía quán không được tự phong Super Admin hay mở khóa tài khoản.
+    REVOKE INSERT, UPDATE ON users FROM caphego_app;
+    GRANT INSERT (email, role), UPDATE (email, role, deleted_at) ON users TO caphego_app;
+  END IF;
+END $$;

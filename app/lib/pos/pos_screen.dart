@@ -19,6 +19,8 @@ import 'kitchen_screen.dart';
 import 'loyalty_button.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
+import 'platform_screen.dart';
+import 'service_screen.dart';
 import 'online_orders_screen.dart';
 import 'pos_live.dart';
 import 'pos_models.dart';
@@ -259,6 +261,20 @@ class _PosScreenState extends State<PosScreen> {
         'Cài đặt',
         Icons.settings,
         () => _open(SettingsScreen(api: widget.auth.api)),
+      ),
+    if (_can('settings'))
+      _Action(
+        'pos_service',
+        'Gói và hỗ trợ',
+        Icons.support_agent,
+        () => _open(ServiceScreen(api: widget.auth.api)),
+      ),
+    if (_menu?.superAdmin == true)
+      _Action(
+        'pos_platform',
+        'Quản trị nền tảng',
+        Icons.admin_panel_settings,
+        () => _open(PlatformScreen(api: widget.auth.api)),
       ),
     _Action(
       'pos_chime',

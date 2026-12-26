@@ -3,7 +3,7 @@ const db = require('./db');
 
 // Tài khoản còn hoạt động (chưa xóa).
 async function findActiveById(id, client = db) {
-  const { rows } = await client.query('SELECT id, email, role FROM users WHERE id = $1 AND deleted_at IS NULL', [id]);
+  const { rows } = await client.query('SELECT id, email, role, is_super_admin FROM users WHERE id = $1 AND deleted_at IS NULL AND blocked_at IS NULL', [id]);
   return rows[0] || null;
 }
 
@@ -16,7 +16,7 @@ async function lockById(client, id) {
 
 async function findActiveByEmail(client, email) {
   const { rows } = await client.query(
-    'SELECT id, email, role FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL',
+    'SELECT id, email, role, blocked_at FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL',
     [email],
   );
   return rows[0] || null;

@@ -97,6 +97,9 @@ async function verifyOtp(email, code) {
     }
     await otpRepository.markUsed(client, otp.id);
     const user = (await userRepository.findActiveByEmail(client, email)) || (await userRepository.createCustomer(client, email));
+    if (user.blocked_at) {
+      return { failure: new AppError(403, 'ACCOUNT_BLOCKED', 'Tài khoản đang bị khóa. Liên hệ bên quản lý phần mềm.') };
+    }
     const pair = await issueTokens(client, user);
     return { data: { ...pair, user: { id: user.id, email: user.email } } };
   });

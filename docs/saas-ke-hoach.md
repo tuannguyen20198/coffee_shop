@@ -1,6 +1,6 @@
 # Kế hoạch chuyển sang SaaS nhiều quán
 
-Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0 đến 4 đã xong**, các giai đoạn sau chưa làm.
+Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0 đến 5 đã xong**, các giai đoạn sau chưa làm.
 
 ## 1. Hiện trạng
 
@@ -107,6 +107,21 @@ Còn lại: **chưa có màn hình** đăng ký và hồ sơ quán, chưa có t�
 - Trang khách gửi `X-Shop`, nhớ đơn riêng theo từng quán. Tự đăng ký chỉ được gói miễn phí.
 
 Còn lại: logo dán bằng địa chỉ ảnh (chưa tải từ máy); biểu tượng khi cài PWA dùng chung; màu riêng mới áp cho trang khách, chưa áp cho quầy.
+
+### Giai đoạn 5 đã làm gì
+
+- Migration `028_them_quan_tri_nen_tang`: cờ `users.is_super_admin`, khóa tài khoản, `shops.paid_until`, bảng `plans`, `subscription_payments`, `support_requests`, `announcements`, `platform_log`.
+- App: ⋮ → **Quản trị nền tảng** (chỉ Super Admin): tổng quan, quán (khóa, mở, gia hạn), tài khoản, giá gói, hỗ trợ, thông báo. ⋮ → **Gói và hỗ trợ** cho quán.
+- Khóa quán: quầy và trang đặt món của quán ngừng; vẫn gửi hỗ trợ được.
+- Giá gói PRO, BUSINESS để trống cho tới khi Super Admin đặt. Thu tiền bằng chuyển khoản, ghi nhận tay.
+
+Bật Super Admin (bằng tài khoản chủ database):
+
+```sql
+UPDATE users SET is_super_admin = true WHERE lower(email) = lower('email@...');
+```
+
+Còn lại: Super Admin **không** xem được dữ liệu bán hàng của quán (chưa làm quyền hỗ trợ tạm thời `support_grants`); thông báo chỉ hiện trong màn Gói và hỗ trợ; hết hạn gói chưa chặn gì (giai đoạn 6); nhật ký quản trị xem qua API `/admin/log`, chưa có trong màn hình.
 
 ## 4. Đã chốt (26/12/2026, theo đề xuất)
 

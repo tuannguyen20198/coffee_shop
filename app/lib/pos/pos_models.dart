@@ -88,10 +88,12 @@ class PosMenu {
         for (final p in j['permissions'] ?? _dailyWork) '$p',
       },
       loyaltyEnabled = j['loyalty']?['enabled'] == true,
-      shopName = j['shop']?['name'] ?? '';
+      shopName = j['shop']?['name'] ?? '',
+      superAdmin = j['super_admin'] == true;
   final String? qrImageUrl;
   final bool loyaltyEnabled;
   final String shopName;
+  final bool superAdmin;
 
   /// Việc người đang đăng nhập được làm (chỉ để ẩn nút; server mới là nơi chặn).
   final Set<String> permissions;

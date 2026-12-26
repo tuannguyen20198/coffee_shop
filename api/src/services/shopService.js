@@ -25,6 +25,13 @@ async function roleFor(userId) {
   return member?.role ?? 'customer';
 }
 
+const locked = () => new AppError(403, 'SHOP_LOCKED', 'Quán đang bị tạm khóa. Liên hệ bên quản lý phần mềm.');
+
+// Quán đang chọn bị khóa thì quầy và trang đặt món của quán đó ngừng.
+async function assertOpen() {
+  if ((await repo.statusOf(db.currentShop().shopId)) === 'locked') throw locked();
+}
+
 const withRole = async (user) => ({ ...user, role: await roleFor(user.id) });
 
-module.exports = { contextFor, roleFor, withRole, membershipsOf: repo.membershipsOf };
+module.exports = { assertOpen, contextFor, roleFor, withRole, membershipsOf: repo.membershipsOf };

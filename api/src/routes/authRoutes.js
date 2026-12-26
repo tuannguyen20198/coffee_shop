@@ -32,7 +32,7 @@ router.post('/auth/logout', async (req, res) => {
 
 // GET /api/v1/me
 router.get('/me', requireUser, (req, res) => {
-  res.json({ data: { id: req.user.id, email: req.user.email, role: req.user.role } });
+  res.json({ data: { id: req.user.id, email: req.user.email, role: req.user.role, ...(req.user.is_super_admin && { super_admin: true }) } });
 });
 
 // DELETE /api/v1/me — chỉ khách (UC02).

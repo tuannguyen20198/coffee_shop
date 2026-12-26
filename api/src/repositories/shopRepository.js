@@ -25,7 +25,11 @@ async function updateProfile(client, shopId, s) {
 
 // Phần công khai để dựng trang của quán.
 async function publicBySlug(slug) {
-  return (await db.system('SELECT name, slug, color FROM shops WHERE slug = $1', [slug])).rows[0] || null;
+  return (await db.system("SELECT name, slug, color FROM shops WHERE slug = $1 AND status = 'active'", [slug])).rows[0] || null;
 }
 
-module.exports = { publicBySlug, findBySlug, membershipsOf, profile, updateProfile };
+async function statusOf(shopId) {
+  return (await db.system('SELECT status FROM shops WHERE id = $1', [shopId])).rows[0]?.status;
+}
+
+module.exports = { statusOf, publicBySlug, findBySlug, membershipsOf, profile, updateProfile };

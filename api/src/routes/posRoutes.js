@@ -91,7 +91,7 @@ function parseDiscount(body) {
 router.get('/pos/menu', ...staffOnly, async (req, res) => {
   const s = await settings.get();
   const shop = await shops.profile(db.currentShop().shopId);
-  res.json({ data: { shop: { name: shop.name, slug: shop.slug }, ...(await repo.menu()), permissions: await permissions.permissionsOf(req.user), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
+  res.json({ data: { shop: { name: shop.name, slug: shop.slug }, super_admin: req.user.is_super_admin, ...(await repo.menu()), permissions: await permissions.permissionsOf(req.user), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
 });
 
 router.post('/pos/orders', ...can('sell'), async (req, res) => {

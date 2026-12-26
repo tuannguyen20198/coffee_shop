@@ -132,4 +132,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('http://quan.test/shop/com-co-ba'), findsOneWidget);
   });
+
+  testWidgets('Super Admin khóa quán; quán xem gói và gửi hỗ trợ', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final writes = <String>[];
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'a@x.vn', role: 'owner'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (request.method != 'GET') {
+          writes.add('${request.method} $path ${request.body}');
+          return _json({});
+        }
+        if (path.endsWith('/pos/menu')) {
+          return _json({..._menu, 'super_admin': true});
+        }
+        if (path.endsWith('/admin/overview')) {
+          return _json({'shops': 2, 'revenue_month': 0, 'revenue_total': 0});
+        }
+        if (path.endsWith('/admin/shops')) {
+          return _json([
+            {'id': 7, 'name': 'Quán B', 'slug': 'b', 'status': 'active'},
+          ]);
+        }
+        if (path.endsWith('/pos/admin/subscription')) {
+          return _json({'plan': 'free', 'plans': [], 'payments': []});
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const Key('pos_platform')));
+    await tap(find.text('Quán'));
+    await tap(find.byKey(const Key('shop_menu_7')));
+    await tap(find.text('Khóa quán'));
+    expect(writes.last, contains('/admin/shops/7 {"status":"locked"}'));
+
+    await tap(find.byType(BackButton));
+    await tap(find.byKey(const Key('pos_service')));
+    await tap(find.byKey(const Key('new_support')));
+    await tester.enterText(find.byKey(const Key('form_message')), 'Cần giúp');
+    await tap(find.byKey(const Key('form_save')));
+    expect(writes.last, contains('/support {"message":"Cần giúp"}'));
+  });
 }

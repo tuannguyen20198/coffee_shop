@@ -5,7 +5,7 @@ const db = require('../src/repositories/db');
 const { dbSkip, closeDb } = require('./helpers'); // helpers cho phép đọc ngoài request
 
 // Tài khoản dùng chung cho mọi quán; phần còn lại là của app cà phê, không chạy ở bản SaaS.
-const SHARED = ['shops', 'users', 'otp_codes', 'refresh_tokens',
+const SHARED = ['shops', 'plans', 'announcements', 'platform_log', 'users', 'otp_codes', 'refresh_tokens',
   'orders', 'order_items', 'vouchers', 'point_history', 'devices', 'notifications', 'push_tokens'];
 
 after(closeDb);

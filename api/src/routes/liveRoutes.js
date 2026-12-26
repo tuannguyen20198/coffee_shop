@@ -11,7 +11,7 @@ const liveHub = require('../services/liveHub');
 const posHub = require('../services/posHub');
 const db = require('../repositories/db');
 const config = require('../config');
-const { contextFor, roleFor } = require('../services/shopService');
+const { contextFor, roleFor, assertOpen } = require('../services/shopService');
 const { AppError, unauthenticated, notFound, internalError, toBody } = require('../errors');
 const { orderNotFound } = require('../services/orderLifecycleService');
 
@@ -106,6 +106,12 @@ function onPosConnection(ws, slug) {
       const shop = await contextFor(slug);
       const role = await db.runInShop(shop, () => roleFor(user.id));
       if (role === 'customer') return ws.close(CLOSE_FORBIDDEN, 'Khong duoc phep');
+      try {
+        await db.runInShop(shop, assertOpen);
+      } catch (err) {
+        if (err.code !== 'SHOP_LOCKED') throw err;
+        return ws.close(CLOSE_FORBIDDEN, 'Quan bi khoa');
+      }
       // Hết hạn vé thì đóng: nối lại bằng vé mới, quyền được kiểm lại.
       timer = setTimeout(() => ws.close(CLOSE_TOKEN_EXPIRED, 'Ve da het han'), token.expiresAt - Date.now());
       timer.unref();
