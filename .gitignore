@@ -31,3 +31,6 @@ backups/
 
 # Bản web đã dựng (scripts/build-web.sh)
 api/public/
+
+# Cấu hình sao lưu có mật khẩu database
+backup.env
