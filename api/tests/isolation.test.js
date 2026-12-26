@@ -10,7 +10,7 @@ const { startServer, dbSkip, closeDb, auth, newCustomer } = require('./helpers')
 after(closeDb);
 
 const ROUTE_FILES = ['posRoutes', 'stockRoutes', 'settingsRoutes', 'onlineRoutes', 'tableRoutes', 'shiftRoutes',
-  'activityRoutes', 'debtRoutes', 'customerRoutes', 'supplierRoutes', 'attendanceRoutes', 'zoneRoutes', 'kitchenRoutes'];
+  'activityRoutes', 'debtRoutes', 'shopRoutes', 'customerRoutes', 'supplierRoutes', 'attendanceRoutes', 'zoneRoutes', 'kitchenRoutes'];
 const allRoutes = () => ROUTE_FILES.flatMap((file) => require(`../src/routes/${file}`).stack
   .filter((layer) => layer.route)
   .flatMap((layer) => Object.keys(layer.route.methods).map((m) => `${m.toUpperCase()} ${layer.route.path}`)));
@@ -31,6 +31,7 @@ async function snapshot(shopId) {
   for (const { t } of tables) {
     out[t] = (await db.query(`SELECT to_jsonb(x)::text AS row FROM ${t} x WHERE shop_id = $1 ORDER BY 1`, [shopId])).rows.map((r) => r.row);
   }
+  out.shops = [JSON.stringify((await db.query('SELECT * FROM shops WHERE id = $1', [shopId])).rows)];
   return out;
 }
 
@@ -107,6 +108,10 @@ const ATTACKS = (a) => [
   ['GET /pos/admin/staff', '/pos/admin/staff'],
   ['GET /pos/admin/permissions', '/pos/admin/permissions'],
   ['GET /shop/menu', '/shop/menu'],
+  ['GET /shop/info', '/shop/info'],
+  ['GET /pos/admin/shop', '/pos/admin/shop'],
+  ['PUT /pos/admin/shop', '/pos/admin/shop', { name: `Đổi ${a.tag}` }, false, 'onlyA'],
+  ['POST /shops', '/shops', { shop_name: 'Thêm', owner_name: 'X', phone: '0900000000', address: 'x' }, true, 'conflict'],
   ['POST /pos/loyalty', '/pos/loyalty', { phone: a.phone }],
 
   // Đụng thẳng vào mã số của quán A.

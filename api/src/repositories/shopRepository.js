@@ -9,4 +9,18 @@ async function membershipsOf(userId) {
   return (await db.system('SELECT shop_id, role FROM shop_members WHERE user_id = $1', [userId])).rows;
 }
 
-module.exports = { findBySlug, membershipsOf };
+const PROFILE = 'name, slug, address, phone, logo_url, color';
+
+// Quán đang chọn.
+async function profile(shopId, client = db) {
+  return (await client.query(`SELECT ${PROFILE}, owner_name, plan FROM shops WHERE id = $1`, [shopId])).rows[0];
+}
+
+async function updateProfile(client, shopId, s) {
+  return (await client.query(
+    `UPDATE shops SET name = $2, address = $3, phone = $4, logo_url = $5, color = $6 WHERE id = $1
+     RETURNING ${PROFILE}, owner_name, plan`,
+    [shopId, s.name, s.address, s.phone, s.logo_url, s.color])).rows[0];
+}
+
+module.exports = { findBySlug, membershipsOf, profile, updateProfile };

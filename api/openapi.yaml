@@ -1430,6 +1430,41 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /shops:
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Đăng ký quán mới'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /shop/info:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Tên, logo, màu của quán'
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/admin/shop:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Xem hồ sơ quán'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Sửa hồ sơ quán'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/discounts:
     get:
       tags: [Bán tại quầy]

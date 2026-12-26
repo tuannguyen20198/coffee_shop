@@ -40,8 +40,14 @@ function query(text, params) {
 }
 
 // Chạy `work(client)` trong một giao dịch: xong hết thì COMMIT, lỗi ở bất kỳ bước nào thì ROLLBACK.
-async function withTransaction(work) {
-  const restricted = !isSystem();
+function withTransaction(work) {
+  return transaction(work, !isSystem());
+}
+
+// Giao dịch nhìn xuyên quán, chỉ dùng để tạo quán mới (lúc đó chưa có quán nào để chọn).
+const systemTransaction = (work) => transaction(work, false);
+
+async function transaction(work, restricted) {
   const shopId = context.getStore()?.shopId ?? '';
   const client = await getPool().connect();
   try {
@@ -66,4 +72,4 @@ async function close() {
   pool = undefined;
 }
 
-module.exports = { query, withTransaction, close, system, runInShop, currentShop, allowSystem };
+module.exports = { query, withTransaction, systemTransaction, close, system, runInShop, currentShop, allowSystem };

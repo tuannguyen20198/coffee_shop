@@ -1,6 +1,6 @@
 # Kế hoạch chuyển sang SaaS nhiều quán
 
-Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0, 1 và 2 đã xong**, các giai đoạn sau chưa làm.
+Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0 đến 3 đã xong**, các giai đoạn sau chưa làm.
 
 ## 1. Hiện trạng
 
@@ -91,6 +91,14 @@ ON CONFLICT (shop_id, user_id) DO UPDATE SET role = 'owner';
 ```
 
 Còn lại: app và web chưa gửi `X-Shop` (giai đoạn 4); người thuộc nhiều quán chưa chọn được quán; khóa quán chưa có tác dụng (giai đoạn 5); giới hạn số lần thử tính chung cho mọi quán.
+
+### Giai đoạn 3 đã làm gì
+
+- Migration `027_them_dang_ky_quan`: `shops` thêm tên chủ quán, gói (quán 1 là BUSINESS); RLS để quán chỉ sửa được hồ sơ của mình.
+- `POST /api/v1/shops` (đã đăng nhập bằng mã email): `shop_name`, `owner_name`, `phone`, `address`, `slug` và `plan` không bắt buộc. Tạo quán, chủ quán, menu mẫu (4 món, 3 topping) và 5 bàn trong một giao dịch.
+- `GET/PUT /api/v1/pos/admin/shop`: tên, địa chỉ, điện thoại, logo (địa chỉ https), màu. `GET /api/v1/shop/info`: phần công khai.
+
+Còn lại: **chưa có màn hình** đăng ký và hồ sơ quán, chưa có tải ảnh logo từ máy (giai đoạn 4). Mỗi tài khoản tạm thời một quán. Gói mới chỉ được ghi lại, chưa chặn tính năng (giai đoạn 6).
 
 ## 4. Đã chốt (26/12/2026, theo đề xuất)
 

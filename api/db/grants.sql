@@ -12,3 +12,5 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO caphego_app;
 -- Quán chỉ được đọc; thêm và khóa quán là việc của hệ thống.
 REVOKE INSERT, UPDATE, DELETE ON shops FROM caphego_app;
+-- Quán chỉ sửa được hồ sơ của chính mình (cùng chính sách shop_self), không đổi đường dẫn, gói, trạng thái.
+GRANT UPDATE (name, address, phone, logo_url, color) ON shops TO caphego_app;
