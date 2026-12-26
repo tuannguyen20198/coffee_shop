@@ -117,25 +117,86 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
   );
 }
 
-/// Giao diện quầy bán hàng quán cơm tấm TÁM TÁM BỒNG: nâu, trắng, vàng nhẹ; chữ và nút lớn.
+/// Giao diện quán cơm tấm TÁM TÁM BỒNG (quầy và trang khách): nâu, kem, trắng; chữ và nút lớn.
 ThemeData buildPosTheme() {
   const brown = Color(0xFF6D3B1F);
+  const cream = Color(0xFFFBF6EC);
+  const white = Color(0xFFFFFFFF);
+  const line = Color(0xFFEADFCB);
   final base = buildAppTheme();
   final scheme = ColorScheme.fromSeed(
     seedColor: brown,
     primary: brown,
-    onPrimary: const Color(0xFFFFFFFF),
-    secondaryContainer: const Color(0xFFFFE8A3),
-    surface: const Color(0xFFFFFCF5),
+    onPrimary: white,
+    primaryContainer: const Color(0xFFF6E3C5),
+    onPrimaryContainer: brown,
+    secondaryContainer: const Color(0xFFFFE3A0),
+    surface: cream,
   );
+  RoundedRectangleBorder round(double r) =>
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
   return base.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: scheme.surface,
+    scaffoldBackgroundColor: cream,
+    appBarTheme: AppBarTheme(
+      backgroundColor: brown,
+      foregroundColor: white,
+      centerTitle: false,
+      elevation: 0,
+      titleTextStyle: base.textTheme.titleLarge?.copyWith(
+        color: white,
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    tabBarTheme: const TabBarThemeData(
+      labelColor: white,
+      unselectedLabelColor: Color(0xCCFFFFFF),
+      indicatorColor: Color(0xFFFFE3A0),
+    ),
+    cardTheme: CardThemeData(
+      color: white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: line),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: white,
+      selectedColor: const Color(0xFFFFE3A0),
+      showCheckmark: false,
+      side: const BorderSide(color: line),
+      shape: const StadiumBorder(),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: white,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: line),
+      ),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 56),
         textStyle: base.textTheme.titleMedium,
+        shape: round(16),
       ),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 52),
+        shape: round(16),
+      ),
+    ),
+    dialogTheme: DialogThemeData(backgroundColor: white, shape: round(20)),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
   );
 }

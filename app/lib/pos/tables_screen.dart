@@ -138,7 +138,11 @@ class _TablesScreenState extends State<TablesScreen> {
         : (order['items'] as List).where((i) => i['served'] != true).length;
     return Card(
       margin: EdgeInsets.zero,
-      color: order != null ? colors.secondaryContainer : null,
+      color: order != null
+          ? colors.secondaryContainer
+          : hidden
+          ? colors.surfaceContainerHighest
+          : null,
       child: InkWell(
         key: Key('table_${t['id']}'),
         onTap: hidden ? null : () => _open(t),
@@ -146,7 +150,15 @@ class _TablesScreenState extends State<TablesScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('${t['name']}', style: Theme.of(context).textTheme.titleLarge),
+            Icon(
+              order == null ? Icons.table_restaurant_outlined : Icons.groups,
+              color: colors.primary,
+            ),
+            Text(
+              '${t['name']}',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
             Text(
               hidden
                   ? 'Đang ẩn'
@@ -200,7 +212,7 @@ class _TablesScreenState extends State<TablesScreen> {
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 180,
-                          mainAxisExtent: 110,
+                          mainAxisExtent: 128,
                           crossAxisSpacing: 8,
                           mainAxisSpacing: 8,
                         ),

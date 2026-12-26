@@ -12,7 +12,17 @@ class ProductTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const noImage = Center(child: Icon(Icons.rice_bowl, size: 48));
+    final colors = theme.colorScheme;
+    final noImage = ColoredBox(
+      color: colors.primaryContainer,
+      child: Center(
+        child: Icon(
+          Icons.rice_bowl,
+          size: 44,
+          color: colors.onPrimaryContainer,
+        ),
+      ),
+    );
     final url = product.imageUrl;
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -33,21 +43,38 @@ class ProductTile extends StatelessWidget {
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  Text(
-                    formatPrice(product.price),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.primary,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          formatPrice(product.price),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  // Chỉ để nhìn: chạm đâu trên ô cũng thêm món.
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: colors.primary,
+                    child: Icon(Icons.add, size: 20, color: colors.onPrimary),
                   ),
                 ],
               ),

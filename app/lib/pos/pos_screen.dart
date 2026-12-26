@@ -133,15 +133,18 @@ class _PosScreenState extends State<PosScreen> {
           IconButton(
             key: const Key('pos_tables'),
             tooltip: 'Bàn',
-            onPressed: _menu == null
-                ? null
-                : () => _open(
-                    TablesScreen(
-                      api: widget.auth.api,
-                      menu: _menu!,
-                      isOwner: _isOwner,
-                    ),
-                  ),
+            // Không khóa nút lúc đang tải thực đơn, để khỏi nhấp nháy mờ.
+            onPressed: () {
+              final menu = _menu;
+              if (menu == null) return;
+              _open(
+                TablesScreen(
+                  api: widget.auth.api,
+                  menu: menu,
+                  isOwner: _isOwner,
+                ),
+              );
+            },
             icon: const Icon(Icons.table_restaurant),
           ),
           IconButton(

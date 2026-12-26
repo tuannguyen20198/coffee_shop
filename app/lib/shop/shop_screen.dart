@@ -86,6 +86,9 @@ class _ShopScreenState extends State<ShopScreen> {
       actions: [
         TextButton.icon(
           key: const Key('shop_my_orders'),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.onPrimary,
+          ),
           onPressed: () => Navigator.push(
             context,
             MaterialPageRoute<void>(
@@ -125,15 +128,9 @@ class _ShopScreenState extends State<ShopScreen> {
     );
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(
-            'Mở cửa ${data['open_time']}–${data['close_time']} · '
-            '${open ? 'Đang nhận đơn, lấy tại quán' : 'Hiện không nhận đơn online'}',
-            key: const Key('shop_status'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+        _Header(
+          hours: '${data['open_time']}–${data['close_time']}',
+          open: open,
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -178,6 +175,55 @@ class _ShopScreenState extends State<ShopScreen> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.hours, required this.open});
+  final String hours;
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      decoration: BoxDecoration(
+        color: colors.primary,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Cơm tấm nóng, đặt trước, đến là lấy',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: colors.onPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: open
+                  ? colors.secondaryContainer
+                  : colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                'Mở cửa $hours · '
+                '${open ? 'Đang nhận đơn' : 'Hiện không nhận đơn online'}',
+                key: const Key('shop_status'),
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
