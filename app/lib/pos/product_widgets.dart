@@ -5,9 +5,12 @@ import '../models.dart';
 import 'pos_models.dart';
 
 class ProductTile extends StatelessWidget {
-  const ProductTile(this.product, this.onAdd, {super.key});
+  const ProductTile(this.product, this.onAdd, {super.key, this.onLongPress});
   final PosProduct product;
   final void Function(PosProduct) onAdd;
+
+  /// Ở quầy: nhấn giữ để báo hết món.
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -30,17 +33,36 @@ class ProductTile extends StatelessWidget {
       child: InkWell(
         key: Key('pos_product_${product.id}'),
         onTap: () => onAdd(product),
+        onLongPress: onLongPress,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: url == null
-                  ? noImage
-                  : Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => noImage,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  url == null
+                      ? noImage
+                      : Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => noImage,
+                        ),
+                  if (product.soldOut)
+                    ColoredBox(
+                      color: colors.scrim.withValues(alpha: 0.6),
+                      child: Center(
+                        child: Text(
+                          'Hết hôm nay',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: colors.surface,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),

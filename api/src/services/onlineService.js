@@ -28,7 +28,7 @@ async function shopMenu() {
   const slots = acceptingOnline(settings, now) ? pickupSlots(settings, now) : [];
   return {
     categories,
-    products: products.filter((p) => !p.is_hidden),
+    products: products.filter((p) => !p.is_hidden && !p.sold_out),
     toppings: toppings.filter((t) => !t.is_hidden),
     open_time: settings.open_time,
     close_time: settings.close_time,

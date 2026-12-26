@@ -196,6 +196,31 @@ router.patch('/pos/admin/toppings/:id', ...ownerOnly, async (req, res) => {
     (row, old) => activity.itemChanges('topping', old, row), (c) => repo.lockTopping(c, toppingId)));
 });
 
+// Báo hết món trong ngày: nhân viên đứng quầy cũng làm được.
+router.post('/pos/products/:id/sold-out', ...staffOnly, async (req, res) => {
+  const { sold_out: soldOut } = object(req.body, ['sold_out'], 'body');
+  if (typeof soldOut !== 'boolean') fail('sold_out', 'sold_out phải là true hoặc false.');
+  const productId = id(req.params.id, 'id');
+  await save(res, 200, () => logged(req.user.id, (c) => repo.setSoldOut(c, productId, soldOut),
+    (p) => [{ kind: 'menu', message: soldOut ? `Báo hết món ${p.name} (hôm nay)` : `Bán lại món ${p.name}` }]));
+});
+
+function idList(body) {
+  const { ids } = object(body, ['ids'], 'body');
+  if (!Array.isArray(ids) || !isInt(ids.length, 1, 500)) fail('ids', 'Cần danh sách mã.');
+  const parsed = ids.map((v) => id(v, 'ids'));
+  if (new Set(parsed).size !== parsed.length) fail('ids', 'Mã bị lặp.');
+  return parsed;
+}
+router.put('/pos/admin/products/order', ...ownerOnly, async (req, res) => {
+  await repo.reorderProducts(idList(req.body));
+  res.json({ data: { ok: true } });
+});
+router.put('/pos/admin/categories/order', ...ownerOnly, async (req, res) => {
+  await repo.reorderCategories(idList(req.body));
+  res.json({ data: { ok: true } });
+});
+
 router.get('/pos/admin/discounts', ...ownerOnly, async (req, res) => res.json({ data: await repo.listDiscounts() }));
 router.post('/pos/admin/discounts', ...ownerOnly, async (req, res) => {
   const input = parseDiscount(req.body);

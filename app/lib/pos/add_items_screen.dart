@@ -54,7 +54,9 @@ class _AddItemsScreenState extends State<AddItemsScreen> {
     final menu = widget.menu;
     final products = [
       for (final p in menu.products)
-        if (!p.hidden && (_categoryId == null || p.categoryId == _categoryId))
+        if (!p.hidden &&
+            !p.soldOut &&
+            (_categoryId == null || p.categoryId == _categoryId))
           p,
     ];
     Widget chip(int? id, String name) => Padding(

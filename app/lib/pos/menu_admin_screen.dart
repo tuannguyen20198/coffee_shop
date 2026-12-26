@@ -19,6 +19,7 @@ class MenuAdminScreen extends StatefulWidget {
 class _MenuAdminScreenState extends State<MenuAdminScreen> {
   PosMenu? _menu;
   String? _error;
+  bool _sorting = false; // đang đổi thứ tự: hiện mũi tên thay cho công tắc
 
   @override
   void initState() {
@@ -48,6 +49,46 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
+  }
+
+  /// Đổi chỗ hai mã trong danh sách rồi lưu cả thứ tự.
+  Future<void> _swap(String path, List<int> ids, int a, int b) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final i = ids.indexOf(a);
+    final j = ids.indexOf(b);
+    ids[i] = b;
+    ids[j] = a;
+    try {
+      await widget.api.send('PUT', path, body: {'ids': ids});
+      await _load();
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  /// Hai mũi tên lên / xuống cho phần tử [id] trong nhóm anh em [siblings].
+  List<Widget> _arrows(String kind, int id, List<int> siblings, List<int> all) {
+    final at = siblings.indexOf(id);
+    final path =
+        '/pos/admin/${kind == 'product' ? 'products' : 'categories'}/order';
+    return [
+      IconButton(
+        key: Key('up_${kind}_$id'),
+        tooltip: 'Đưa lên',
+        onPressed: at == 0
+            ? null
+            : () => _swap(path, [...all], id, siblings[at - 1]),
+        icon: const Icon(Icons.arrow_upward),
+      ),
+      IconButton(
+        key: Key('down_${kind}_$id'),
+        tooltip: 'Đưa xuống',
+        onPressed: at == siblings.length - 1
+            ? null
+            : () => _swap(path, [...all], id, siblings[at + 1]),
+        icon: const Icon(Icons.arrow_downward),
+      ),
+    ];
   }
 
   void _renameCategory(PosCategory c) => _edit(
@@ -170,6 +211,13 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                         ),
                         child: const Text('Thêm nhóm món'),
                       ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        key: const Key('sort_mode'),
+                        onPressed: () => setState(() => _sorting = !_sorting),
+                        icon: Icon(_sorting ? Icons.check : Icons.swap_vert),
+                        label: Text(_sorting ? 'Xong' : 'Sắp xếp thứ tự'),
+                      ),
                       for (final c in menu.categories) ...[
                         Padding(
                           padding: const EdgeInsets.only(top: 16),
@@ -183,6 +231,13 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                                       .titleMedium,
                                 ),
                               ),
+                              if (_sorting)
+                                ..._arrows(
+                                  'category',
+                                  c.id,
+                                  [for (final x in menu.categories) x.id],
+                                  [for (final x in menu.categories) x.id],
+                                ),
                               IconButton(
                                 key: Key('rename_category_${c.id}'),
                                 tooltip: 'Đổi tên nhóm',
@@ -208,14 +263,31 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                               key: Key('admin_product_${p.id}'),
                               title: Text(p.name),
                               subtitle: Text(
-                                '${formatPrice(p.price)}${p.hidden ? ' · đang ẩn' : ''}',
+                                '${formatPrice(p.price)}'
+                                '${p.hidden ? ' · đang ẩn' : ''}'
+                                '${p.soldOut ? ' · hết hôm nay' : ''}',
                               ),
                               onTap: () => _editProduct(p),
-                              trailing: Switch(
-                                value: !p.hidden,
-                                onChanged: (on) =>
-                                    _toggle('/pos/admin/products/${p.id}', !on),
-                              ),
+                              trailing: _sorting
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: _arrows(
+                                        'product',
+                                        p.id,
+                                        [
+                                          for (final x in menu.products)
+                                            if (x.categoryId == c.id) x.id,
+                                        ],
+                                        [for (final x in menu.products) x.id],
+                                      ),
+                                    )
+                                  : Switch(
+                                      value: !p.hidden,
+                                      onChanged: (on) => _toggle(
+                                        '/pos/admin/products/${p.id}',
+                                        !on,
+                                      ),
+                                    ),
                             ),
                       ],
                     ],

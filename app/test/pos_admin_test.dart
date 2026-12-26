@@ -286,6 +286,30 @@ void main() {
     expect(shiftPeriod(null, 'day', 1), isNull);
   });
 
+  testWidgets('nhấn giữ để báo hết món; chủ quán đổi thứ tự', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    await tester.pumpWidget(TamBongApp(api: _api('owner', calls)));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('pos_product_5')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sold_out_confirm')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('POST /pos/products/5/sold-out {"sold_out":true}'));
+
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_menu_admin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sort_mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('down_category_1')));
+    await tester.pumpAndSettle();
+    expect(calls, contains('PUT /pos/admin/categories/order {"ids":[2,1]}'));
+  });
+
   testWidgets('chủ quán xem nhật ký và lọc theo loại', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

@@ -78,6 +78,13 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Hết món và thứ tự món
+
+- **Báo hết:** ở màn Bán, nhấn giữ món → **Báo hết**. Quầy và trang khách ngừng bán tới hết ngày (giờ Việt Nam), hôm sau tự bán lại. Chạm vào món đang hết để bán lại sớm. Nhân viên làm được, có ghi vào Nhật ký. Ẩn hẳn món thì dùng công tắc ở Quản lý thực đơn.
+- **Thứ tự:** Quản lý thực đơn → **Sắp xếp thứ tự** → mũi tên lên / xuống cho nhóm và món. Trang khách theo cùng thứ tự.
+
+Database `tambong` đã tạo trước đó: chạy thêm `013_them_het_mon.up.sql`.
+
 ## Giao tận nơi
 
 Bật ở ⋮ → **Cài đặt** → Giao tận nơi: phí đồng giá mỗi đơn, và mức tiền món (đã trừ giảm giá) được miễn phí. Mặc định tắt.

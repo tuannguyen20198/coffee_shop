@@ -19,7 +19,9 @@ class PosProduct {
       name = j['name'],
       price = j['price'],
       imageUrl = j['image_url'],
-      hidden = j['is_hidden'] == true;
+      hidden = j['is_hidden'] == true,
+      soldOut = j['sold_out'] == true;
+  final bool soldOut; // hết trong hôm nay
   final int id;
   final int categoryId;
   final String name;

@@ -87,6 +87,42 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
+  /// Báo hết món trong ngày, hoặc bán lại món đã báo hết.
+  Future<void> _toggleSoldOut(PosProduct p) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(p.soldOut ? 'Bán lại ${p.name}?' : 'Hết ${p.name}?'),
+        content: Text(
+          p.soldOut
+              ? 'Món sẽ hiện lại ở quầy và trang khách.'
+              : 'Quầy và trang khách ngừng bán món này tới hết hôm nay.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Quay lại'),
+          ),
+          FilledButton(
+            key: const Key('sold_out_confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(p.soldOut ? 'Bán lại' : 'Báo hết'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.auth.api.post('/pos/products/${p.id}/sold-out', {
+        'sold_out': !p.soldOut,
+      });
+      await _load();
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   bool get _isOwner => widget.auth.user?.role == 'owner';
 
   Future<void> _open(Widget screen) async {
@@ -329,7 +365,12 @@ class _PosScreenState extends State<PosScreen> {
               mainAxisSpacing: 8,
             ),
             itemCount: products.length,
-            itemBuilder: (_, i) => ProductTile(products[i], _cart.add),
+            itemBuilder: (_, i) => ProductTile(
+              products[i],
+              // Món hết: chạm vào là hỏi bán lại, không thêm vào giỏ.
+              (p) => p.soldOut ? _toggleSoldOut(p) : _cart.add(p),
+              onLongPress: () => _toggleSoldOut(products[i]),
+            ),
           );
     final cart = _CartPanel(
       cart: _cart,

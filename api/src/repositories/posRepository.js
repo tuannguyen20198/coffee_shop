@@ -2,11 +2,14 @@
 const db = require('./db');
 
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
+// Hết món chỉ tính trong ngày báo (giờ Việt Nam).
+const SOLD_OUT = `coalesce(sold_out_on = (now() ${VN})::date, false)`;
 
 async function menu() {
   const categories = await db.query('SELECT id, name FROM categories ORDER BY sort_order, id');
   const products = await db.query(
-    'SELECT id, category_id, name, base_price AS price, image_url, is_hidden FROM products ORDER BY sort_order, id',
+    `SELECT id, category_id, name, base_price AS price, image_url, is_hidden, ${SOLD_OUT} AS sold_out
+       FROM products ORDER BY sort_order, id`,
   );
   const toppings = await db.query('SELECT id, name, price, is_hidden FROM toppings ORDER BY sort_order, id');
   // Mã đang bật và còn trong ngày áp dụng, để nhân viên chạm chọn (server vẫn kiểm lại khi bán).
@@ -19,7 +22,8 @@ async function menu() {
 
 async function findProducts(client, ids) {
   const { rows } = await client.query(
-    'SELECT id, name, base_price AS price, is_hidden FROM products WHERE id = ANY($1::bigint[])',
+    // Món hết hôm nay cũng không bán được, như món đang ẩn.
+    `SELECT id, name, base_price AS price, is_hidden OR ${SOLD_OUT} AS is_hidden FROM products WHERE id = ANY($1::bigint[])`,
     [ids],
   );
   return rows;
@@ -164,7 +168,8 @@ async function deleteCategory(id) {
 
 async function insertProduct(p, client = db) {
   const { rows } = await client.query(
-    `INSERT INTO products (category_id, name, base_price, image_url) VALUES ($1, $2, $3, $4)
+    `INSERT INTO products (category_id, name, base_price, image_url, sort_order)
+     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM products))
      RETURNING id, category_id, name, base_price AS price, image_url, is_hidden`,
     [p.category_id, p.name, p.price, p.image_url ?? null],
   );
@@ -210,6 +215,29 @@ async function lockProduct(client, id) {
 async function lockTopping(client, id) {
   const { rows } = await client.query('SELECT name, price, is_hidden FROM toppings WHERE id = $1 FOR UPDATE', [id]);
   return rows[0];
+}
+
+async function setSoldOut(client, id, soldOut) {
+  const { rows } = await client.query(
+    `UPDATE products SET sold_out_on = CASE WHEN $2 THEN (now() ${VN})::date END WHERE id = $1 RETURNING id, name`,
+    [id, soldOut],
+  );
+  return rows[0];
+}
+
+// Thứ tự hiện ở màn bán và trang khách = vị trí của mã trong danh sách.
+async function reorderProducts(ids) {
+  await db.query(
+    `UPDATE products p SET sort_order = o.n FROM unnest($1::bigint[]) WITH ORDINALITY AS o(id, n) WHERE p.id = o.id`,
+    [ids],
+  );
+}
+
+async function reorderCategories(ids) {
+  await db.query(
+    `UPDATE categories c SET sort_order = o.n FROM unnest($1::bigint[]) WITH ORDINALITY AS o(id, n) WHERE c.id = o.id`,
+    [ids],
+  );
 }
 
 // Mã giảm giá tại quầy.
@@ -277,7 +305,7 @@ async function removeStaff(id, client = db) {
 }
 
 module.exports = {
-  lockProduct, lockTopping, findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
+  setSoldOut, reorderProducts, reorderCategories, lockProduct, lockTopping, findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
   menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
   listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
 };

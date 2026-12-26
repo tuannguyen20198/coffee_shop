@@ -994,6 +994,38 @@ paths:
       responses:
         '200': { description: Thành công, dữ liệu nằm trong `data` }
 
+  /pos/products/{id}/sold-out:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Báo hết món trong ngày hoặc bán lại (nhân viên, chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/products/order:
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Đổi thứ tự món (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/categories/order:
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Đổi thứ tự nhóm món (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/activity:
     get:
       tags: [Bán tại quầy]
