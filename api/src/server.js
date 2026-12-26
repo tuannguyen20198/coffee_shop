@@ -20,6 +20,8 @@ const stockRoutes = require('./routes/stockRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const onlineRoutes = require('./routes/onlineRoutes');
 const tableRoutes = require('./routes/tableRoutes');
+const shiftRoutes = require('./routes/shiftRoutes');
+const kitchenRoutes = require('./routes/kitchenRoutes');
 const db = require('./repositories/db');
 const { createShutdown } = require('./shutdown');
 
@@ -43,6 +45,8 @@ api.use(stockRoutes);
 api.use(settingsRoutes);
 api.use(onlineRoutes);
 api.use(tableRoutes);
+api.use(shiftRoutes);
+api.use(kitchenRoutes);
 
 app.use('/api/v1', api);
 

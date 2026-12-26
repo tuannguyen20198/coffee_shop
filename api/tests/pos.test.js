@@ -3,7 +3,7 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { priceLines, discountAmount } = require('../src/services/posService');
-const { startServer, dbSkip, closeDb, newCustomer, auth } = require('./helpers');
+const { startServer, dbSkip, closeDb, exclusiveSales, newCustomer, auth } = require('./helpers');
 
 after(closeDb);
 
@@ -46,6 +46,7 @@ test('giảm giá: phần trăm, số tiền, theo món, khung giờ, hết lư�
 
 test('mã giảm giá áp vào đơn và hết lượt; cấp rồi thu quyền nhân viên', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const tag = randomUUID().slice(0, 8);
   const post = (path, body, headers = owner) => call('POST', path, { body, headers });
@@ -78,6 +79,7 @@ test('mã giảm giá áp vào đơn và hết lượt; cấp rồi thu quyền 
 
 test('bán món có định mức thì trừ kho, tính giá vốn; hủy đơn trả lại kho', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const tag = randomUUID().slice(0, 8);
@@ -113,6 +115,7 @@ test('bán món có định mức thì trừ kho, tính giá vốn; hủy đơn 
 
 test('bán một đơn từ đầu tới cuối, chỉ chủ quán sửa giá / hủy / xem báo cáo', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const guest = auth(await newCustomer());
@@ -171,6 +174,7 @@ test('bán một đơn từ đầu tới cuối, chỉ chủ quán sửa giá / 
 
 test('đổi tên nhóm, chỉ xóa được nhóm trống', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const tag = randomUUID().slice(0, 8);
@@ -189,6 +193,7 @@ test('đổi tên nhóm, chỉ xóa được nhóm trống', { skip: dbSkip }, a
 
 test('đơn chuyển khoản: số tiền phải khớp, tính riêng trong doanh thu', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const tag = randomUUID().slice(0, 8);

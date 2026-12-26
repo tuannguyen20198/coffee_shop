@@ -8,12 +8,14 @@ import '../api_client.dart';
 import '../auth_controller.dart';
 import '../models.dart';
 import 'dashboard_screen.dart';
+import 'kitchen_screen.dart';
 import 'menu_admin_screen.dart';
 import 'orders_screen.dart';
 import 'online_orders_screen.dart';
 import 'pos_models.dart';
 import 'product_widgets.dart';
 import 'settings_screen.dart';
+import 'shift_screen.dart';
 import 'stock_screen.dart';
 import 'tables_screen.dart';
 
@@ -93,6 +95,18 @@ class _PosScreenState extends State<PosScreen> {
   }
 
   List<_Action> get _menuActions => [
+    _Action(
+      'pos_kitchen',
+      'Màn hình bếp',
+      Icons.soup_kitchen,
+      () => _open(KitchenScreen(api: widget.auth.api)),
+    ),
+    _Action(
+      'pos_shift',
+      'Chốt ca',
+      Icons.point_of_sale,
+      () => _open(ShiftScreen(api: widget.auth.api, isOwner: _isOwner)),
+    ),
     if (_isOwner) ...[
       _Action(
         'pos_dashboard',

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { randomUUID, randomInt } = require('node:crypto');
 const { pickupSlots, pickupAllowed } = require('../src/services/settingsService');
 const { limiters } = require('../src/services/onlineService');
-const { startServer, dbSkip, closeDb, newCustomer, auth } = require('./helpers');
+const { startServer, dbSkip, closeDb, exclusiveSales, newCustomer, auth } = require('./helpers');
 
 after(closeDb);
 beforeEach(() => Object.values(limiters).forEach((l) => l.reset()));
@@ -25,6 +25,7 @@ test('giờ lấy: cách ít nhất 15 phút, chia 15 phút, trong giờ mở c�
 
 test('đặt online → tra đơn → quán làm và thu tiền; không đăng nhập', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const tag = randomUUID().slice(0, 8);

@@ -2,12 +2,13 @@
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { startServer, dbSkip, closeDb, newCustomer, auth } = require('./helpers');
+const { startServer, dbSkip, closeDb, exclusiveSales, newCustomer, auth } = require('./helpers');
 
 after(closeDb);
 
 test('một lượt khách ngồi bàn', { skip: dbSkip }, async (t) => {
   const call = await startServer(t);
+  await exclusiveSales(t);
   const owner = auth(await newCustomer(0, 'owner'));
   const staff = auth(await newCustomer(0, 'staff'));
   const tag = randomUUID().slice(0, 8);

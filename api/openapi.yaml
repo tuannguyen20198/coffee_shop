@@ -944,6 +944,56 @@ paths:
       responses:
         '200': { description: Thành công, dữ liệu nằm trong `data` }
 
+  /pos/shift:
+    get:
+      tags: [Ca và bếp]
+      summary: Ca đang mở (chủ quán thấy thêm số tiền phải có)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/shift/open:
+    post:
+      tags: [Ca và bếp]
+      summary: Mở ca với tiền đầu ca
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/shift/close:
+    post:
+      tags: [Ca và bếp]
+      summary: Chốt ca: tiền đếm được, tiền lấy ra
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/admin/shifts:
+    get:
+      tags: [Ca và bếp]
+      summary: 30 ca đã chốt gần nhất (chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/kitchen:
+    get:
+      tags: [Ca và bếp]
+      summary: Món cần làm
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/kitchen/{code}/done:
+    parameters:
+      - { name: code, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Ca và bếp]
+      summary: Đánh dấu đã làm xong
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
   /pos/admin/settings:
     get:
       tags: [Bán tại quầy]

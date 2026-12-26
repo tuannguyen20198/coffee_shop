@@ -1,5 +1,6 @@
 // Dùng chung cho test: mở server ở cổng tạm, gọi JSON, biết có database để chạy test thật không.
 const { randomUUID } = require('node:crypto');
+const { Client } = require('pg');
 
 // Khóa ký vé riêng cho test (chỉ đặt khi chưa có); phải đặt trước khi nạp server.
 process.env.AUTH_SECRET ||= 'khoa-ky-ve-chi-dung-cho-test-0123456789';
@@ -28,6 +29,15 @@ async function startServer(t) {
     });
     return { status: res.status, body: await res.json() };
   }
+}
+
+// Các bài đo doanh thu / tồn kho / tiền trong ca dùng chung bảng đơn, mà file test chạy song song.
+// Bài nào bán hàng thì giữ khóa này tới khi xong (khóa tự nhả khi đóng kết nối).
+async function exclusiveSales(t) {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  t.after(() => client.end());
+  await client.query("SELECT pg_advisory_lock(hashtext('test.sales'))");
 }
 
 // 08:00 sáng mai giờ Việt Nam: luôn trong giờ mở cửa và sau bây giờ.
@@ -67,4 +77,4 @@ const cart = (extra = {}) => ({
 // Header đăng nhập cho người dùng id (server lấy vai trò từ database, không từ vé).
 const auth = (id) => ({ authorization: `Bearer ${signAccessToken({ id, role: 'customer' }).token}` });
 
-module.exports = { startServer, dbSkip, closeDb: db.close, newCustomer, tomorrowAt8, cart, auth };
+module.exports = { exclusiveSales, startServer, dbSkip, closeDb: db.close, newCustomer, tomorrowAt8, cart, auth };

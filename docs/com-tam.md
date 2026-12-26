@@ -95,6 +95,12 @@ Biểu tượng bàn: sơ đồ bàn (có sẵn 10 bàn). Chạm bàn → Gọi 
 Chủ quán thêm bàn (+), giữ lâu để đổi tên / ẩn. Món đã ra chỉ chủ quán bỏ được; mọi món bị bỏ đều ghi lại người bỏ (bảng `pos_removed_items`, chưa có màn xem). Doanh thu và kho tính lúc thu tiền.
 Database `tambong` đã tạo trước đó: chạy thêm `009_them_ban_an_tai_cho.up.sql`.
 
+## Chốt ca và màn hình bếp (⋮ trên điện thoại)
+
+- **Chốt ca:** mở ca với tiền lẻ đầu ca; cuối ca nhập số đếm được và tiền đã lấy ra (kèm ghi chú). Phải có = đầu ca + bán tiền mặt − hoàn đơn thu từ ca trước − lấy ra. Nhân viên không thấy số phải có trước khi chốt; chủ quán xem 30 ca gần nhất. Không mở ca vẫn bán được.
+- **Bếp:** món của bàn, mang về và online chung một danh sách, cũ trước; bấm **Xong** (bàn: tính là đã ra; online: chuyển sang "Món đã xong").
+- Database `tambong` đã tạo trước đó: chạy thêm `010_them_ca_va_bep.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |
