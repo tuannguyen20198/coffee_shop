@@ -1,5 +1,6 @@
 // Màn bán tại quầy. Màn rộng (máy tính, máy tính bảng ngang): danh mục | món | giỏ.
-// Màn hẹp (điện thoại): danh mục ở trên, món ở giữa, nút mở giỏ ở dưới.
+// Màn hẹp (điện thoại): danh mục ở trên, món ở giữa, nút mở giỏ ở dưới; thanh
+// điều hướng dưới cùng chuyển giữa Bán, Bàn, Online, Bếp, Đơn hàng.
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +43,7 @@ class _PosScreenState extends State<PosScreen> {
   String? _error;
   int? _categoryId;
   int _newOnline = 0; // đơn online chưa ai nhận
+  int _tab = 0; // mục đang chọn ở thanh dưới (chỉ màn hẹp)
   Timer? _timer;
 
   @override
@@ -94,13 +96,13 @@ class _PosScreenState extends State<PosScreen> {
     if (mounted) await _load(); // giá / món có thể đã đổi
   }
 
+  Widget _kitchen() => KitchenScreen(api: widget.auth.api);
+  Widget _onlineOrders() => OnlineOrdersScreen(api: widget.auth.api);
+  Widget _orders() => OrdersScreen(api: widget.auth.api, canCancel: _isOwner);
+  Widget _tables(PosMenu menu) =>
+      TablesScreen(api: widget.auth.api, menu: menu, isOwner: _isOwner);
+
   List<_Action> get _menuActions => [
-    _Action(
-      'pos_kitchen',
-      'Màn hình bếp',
-      Icons.soup_kitchen,
-      () => _open(KitchenScreen(api: widget.auth.api)),
-    ),
     _Action(
       'pos_shift',
       'Chốt ca',
@@ -137,60 +139,122 @@ class _PosScreenState extends State<PosScreen> {
     _Action('pos_logout', 'Đăng xuất', Icons.logout, widget.auth.logout),
   ];
 
+  void _selectTab(int tab) {
+    setState(() => _tab = tab);
+    _checkOnline();
+    if (tab == 0) _load(); // món có thể vừa hết, mã giảm giá vừa hết lượt
+  }
+
+  Widget get _onlineIcon => Badge(
+    isLabelVisible: _newOnline > 0,
+    label: Text('$_newOnline'),
+    child: const Icon(Icons.delivery_dining),
+  );
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    if (wide) return _sellScreen(wide);
+
+    final menu = _menu;
+    // Chỉ dựng mục đang chọn, để các màn khác không hỏi server ngầm.
+    final body = switch (_tab) {
+      1 when menu != null => _tables(menu),
+      2 => _onlineOrders(),
+      3 => _kitchen(),
+      4 => _orders(),
+      _ => _sellScreen(wide),
+    };
+    return PopScope(
+      canPop: _tab == 0,
+      // Nút quay lại của Android: về mục Bán thay vì thoát app.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _selectTab(0);
+      },
+      child: Scaffold(
+        body: body,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: _selectTab,
+          destinations: [
+            const NavigationDestination(
+              key: Key('pos_sell'),
+              icon: Icon(Icons.storefront),
+              label: 'Bán',
+            ),
+            const NavigationDestination(
+              key: Key('pos_tables'),
+              icon: Icon(Icons.table_restaurant),
+              label: 'Bàn',
+            ),
+            NavigationDestination(
+              key: const Key('pos_online'),
+              icon: _onlineIcon,
+              label: 'Online',
+            ),
+            const NavigationDestination(
+              key: Key('pos_kitchen'),
+              icon: Icon(Icons.soup_kitchen),
+              label: 'Bếp',
+            ),
+            const NavigationDestination(
+              key: Key('pos_orders'),
+              icon: Icon(Icons.receipt_long),
+              label: 'Đơn hàng',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sellScreen(bool wide) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('TÁM TÁM BỒNG'),
         actions: [
-          IconButton(
-            key: const Key('pos_tables'),
-            tooltip: 'Bàn',
-            // Không khóa nút lúc đang tải thực đơn, để khỏi nhấp nháy mờ.
-            onPressed: () {
-              final menu = _menu;
-              if (menu == null) return;
-              _open(
-                TablesScreen(
-                  api: widget.auth.api,
-                  menu: menu,
-                  isOwner: _isOwner,
-                ),
-              );
-            },
-            icon: const Icon(Icons.table_restaurant),
-          ),
-          IconButton(
-            key: const Key('pos_online'),
-            tooltip: 'Đơn online',
-            onPressed: () async {
-              await _open(OnlineOrdersScreen(api: widget.auth.api));
-              await _checkOnline();
-            },
-            icon: Badge(
-              isLabelVisible: _newOnline > 0,
-              label: Text('$_newOnline'),
-              child: const Icon(Icons.delivery_dining),
+          // Màn rộng: đủ chỗ nên để hết lên thanh tiêu đề. Màn hẹp: các màn hay
+          // dùng nằm ở thanh dưới, phần còn lại gom vào nút ⋮.
+          if (wide) ...[
+            IconButton(
+              key: const Key('pos_tables'),
+              tooltip: 'Bàn',
+              // Không khóa nút lúc đang tải thực đơn, để khỏi nhấp nháy mờ.
+              onPressed: () {
+                final menu = _menu;
+                if (menu != null) _open(_tables(menu));
+              },
+              icon: const Icon(Icons.table_restaurant),
             ),
-          ),
-          IconButton(
-            key: const Key('pos_orders'),
-            tooltip: 'Đơn hàng',
-            onPressed: () =>
-                _open(OrdersScreen(api: widget.auth.api, canCancel: _isOwner)),
-            icon: const Icon(Icons.receipt_long),
-          ),
-          // Màn hẹp: gom vào một nút ⋮ để tên quán còn chỗ hiện.
-          if (wide)
+            IconButton(
+              key: const Key('pos_online'),
+              tooltip: 'Đơn online',
+              onPressed: () async {
+                await _open(_onlineOrders());
+                await _checkOnline();
+              },
+              icon: _onlineIcon,
+            ),
+            IconButton(
+              key: const Key('pos_orders'),
+              tooltip: 'Đơn hàng',
+              onPressed: () => _open(_orders()),
+              icon: const Icon(Icons.receipt_long),
+            ),
+            IconButton(
+              key: const Key('pos_kitchen'),
+              tooltip: 'Màn hình bếp',
+              onPressed: () => _open(_kitchen()),
+              icon: const Icon(Icons.soup_kitchen),
+            ),
             for (final a in _menuActions)
               IconButton(
                 key: Key(a.key),
                 tooltip: a.label,
                 onPressed: a.run,
                 icon: Icon(a.icon),
-              )
-          else
+              ),
+          ] else
             PopupMenuButton<_Action>(
               key: const Key('pos_more'),
               tooltip: 'Thêm',

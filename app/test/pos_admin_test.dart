@@ -41,6 +41,11 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
         'toppings': [],
       });
     }
+    if (path == '/pos/tables' ||
+        path == '/pos/kitchen' ||
+        path == '/pos/online-orders') {
+      return _json([]);
+    }
     if (path == '/pos/reports/day') {
       return _json({
         'revenue': 70000,
@@ -273,6 +278,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('TÁM TÁM BỒNG'), findsOneWidget);
     expect(find.byKey(const Key('pos_dashboard')), findsNothing);
+
+    // Thanh dưới: chuyển mục không cần nút quay lại, nút Back về mục Bán.
+    for (final key in [
+      'pos_tables',
+      'pos_online',
+      'pos_kitchen',
+      'pos_orders',
+    ]) {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+      expect(find.byKey(const Key('pos_more')), findsNothing);
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('TÁM TÁM BỒNG'), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('pos_more')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pos_dashboard')));

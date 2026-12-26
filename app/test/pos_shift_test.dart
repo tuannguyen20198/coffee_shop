@@ -116,7 +116,8 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await openFromMenu('pos_kitchen');
+    await tester.tap(find.byKey(const Key('pos_kitchen'))); // ở thanh dưới
+    await tester.pumpAndSettle();
     expect(find.text('2 × Cơm sườn'), findsOneWidget);
     await tester.tap(find.byKey(const Key('done_TTB-261226-004')));
     await tester.pumpAndSettle();

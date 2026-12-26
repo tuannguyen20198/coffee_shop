@@ -44,6 +44,7 @@ Server phục vụ luôn app nên app gọi API cùng địa chỉ. **Đăng nh�
 ## Đã có (giai đoạn 1)
 
 - Bán hàng: danh mục, lưới món, giỏ; chạm món là thêm; bố cục cho màn rộng và điện thoại.
+- Điện thoại (màn hẹp hơn 900): thanh dưới chuyển giữa Bán, Bàn, Online, Bếp, Đơn hàng; các mục còn lại ở nút ⋮. Màn rộng để biểu tượng trên thanh tiêu đề.
 - Topping chọn nhiều, có số lượng, miễn phí hoặc tính phí; ghi chú nhanh.
 - Tiền mặt: chạm một nút mệnh giá là tạo đơn, hiện tiền thừa; bấm lại không tạo đơn đôi.
 - Chuyển khoản: app hiện số phải thu, khách quét QR của quán, người bán thấy tiền vào rồi bấm **Đã nhận tiền**. App **không** tự kiểm với ngân hàng.
