@@ -24,6 +24,7 @@ import 'pos_live.dart';
 import 'pos_models.dart';
 import 'product_widgets.dart';
 import 'settings_screen.dart';
+import 'shop_profile_screen.dart';
 import 'shift_screen.dart';
 import 'stock_screen.dart';
 import 'suppliers_screen.dart';
@@ -247,6 +248,13 @@ class _PosScreenState extends State<PosScreen> {
       ),
     if (_can('settings'))
       _Action(
+        'pos_shop_profile',
+        'Hồ sơ quán',
+        Icons.storefront,
+        () => _open(ShopProfileScreen(api: widget.auth.api)),
+      ),
+    if (_can('settings'))
+      _Action(
         'pos_settings',
         'Cài đặt',
         Icons.settings,
@@ -351,7 +359,7 @@ class _PosScreenState extends State<PosScreen> {
   Widget _sellScreen(bool wide) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TÁM TÁM BỒNG'),
+        title: Text(_menu?.shopName ?? ''),
         actions: [
           // Màn rộng: đủ chỗ nên để hết lên thanh tiêu đề. Màn hẹp: các màn hay
           // dùng nằm ở thanh dưới, phần còn lại gom vào nút ⋮.

@@ -1,4 +1,4 @@
-// Ứng dụng quầy bán hàng quán cơm tấm TÁM TÁM BỒNG (nhân viên, chủ quán).
+// Ứng dụng quầy bán hàng và quản lý quán cơm (chủ quán, nhân viên).
 // Chạy: flutter run -t lib/main_pos.dart. Bản web (PWA): scripts/build-web.sh.
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +7,7 @@ import 'api_client.dart';
 import 'auth_controller.dart';
 import 'pos/pos_live.dart';
 import 'pos/pos_screen.dart';
+import 'pos/register_shop_screen.dart';
 import 'screens/login_screen.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -48,7 +49,7 @@ class _TamBongAppState extends State<TamBongApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'TÁM TÁM BỒNG',
+    title: 'Quán cơm',
     navigatorKey: _navigator,
     theme: buildPosTheme(),
     home: ListenableBuilder(
@@ -62,21 +63,7 @@ class _TamBongAppState extends State<TamBongApp> {
           auth: _auth,
           live: widget.live,
         ),
-        AuthStatus.signedIn => Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Tài khoản này không phải nhân viên của quán.'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _auth.logout,
-                  child: const Text('Đăng xuất'),
-                ),
-              ],
-            ),
-          ),
-        ),
+        AuthStatus.signedIn => RegisterShopScreen(auth: _auth),
       },
     ),
   );

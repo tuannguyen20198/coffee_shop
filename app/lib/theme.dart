@@ -117,17 +117,30 @@ ThemeData buildAppTheme([Brightness brightness = Brightness.light]) {
   );
 }
 
-/// Giao diện quán cơm tấm TÁM TÁM BỒNG (quầy và trang khách): nâu, kem, trắng; chữ và nút lớn.
-ThemeData buildPosTheme() {
-  const brown = Color(0xFF6D3B1F);
+/// "#RRGGBB" → màu; sai dạng thì null.
+Color? parseHexColor(Object? value) {
+  if (value is! String || !RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) {
+    return null;
+  }
+  return Color(0xFF000000 | int.parse(value.substring(1), radix: 16));
+}
+
+/// Giao diện quán cơm (quầy và trang khách): nâu, kem, trắng; chữ và nút lớn.
+/// [brand] là màu riêng của quán.
+ThemeData buildPosTheme([Color? brand]) {
+  final brown = brand ?? const Color(0xFF6D3B1F);
   const cream = Color(0xFFFBF6EC);
   const white = Color(0xFFFFFFFF);
+  // Quán chọn màu sáng thì chữ trên đó phải là màu đậm mới đọc được.
+  final onBrand = ThemeData.estimateBrightnessForColor(brown) == Brightness.dark
+      ? white
+      : const Color(0xFF2B1B10);
   const line = Color(0xFFEADFCB);
   final base = buildAppTheme();
   final scheme = ColorScheme.fromSeed(
     seedColor: brown,
     primary: brown,
-    onPrimary: white,
+    onPrimary: onBrand,
     primaryContainer: const Color(0xFFF6E3C5),
     onPrimaryContainer: brown,
     secondaryContainer: const Color(0xFFFFE3A0),
@@ -140,18 +153,18 @@ ThemeData buildPosTheme() {
     scaffoldBackgroundColor: cream,
     appBarTheme: AppBarTheme(
       backgroundColor: brown,
-      foregroundColor: white,
+      foregroundColor: onBrand,
       centerTitle: false,
       elevation: 0,
       titleTextStyle: base.textTheme.titleLarge?.copyWith(
-        color: white,
+        color: onBrand,
         fontWeight: FontWeight.w800,
       ),
     ),
-    tabBarTheme: const TabBarThemeData(
-      labelColor: white,
-      unselectedLabelColor: Color(0xCCFFFFFF),
-      indicatorColor: Color(0xFFFFE3A0),
+    tabBarTheme: TabBarThemeData(
+      labelColor: onBrand,
+      unselectedLabelColor: onBrand.withValues(alpha: 0.8),
+      indicatorColor: const Color(0xFFFFE3A0),
     ),
     cardTheme: CardThemeData(
       color: white,

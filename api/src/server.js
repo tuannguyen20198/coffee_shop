@@ -17,6 +17,7 @@ const liveRoutes = require('./routes/liveRoutes');
 const posHub = require('./services/posHub');
 const shopContext = require('./routes/shopContext');
 const shopRoutes = require('./routes/shopRoutes');
+const pageRoutes = require('./routes/pageRoutes');
 const pushRoutes = require('./routes/pushRoutes');
 const posRoutes = require('./routes/posRoutes');
 const stockRoutes = require('./routes/stockRoutes');
@@ -85,6 +86,8 @@ app.use(
     swaggerOptions: { url: '/docs/openapi.yaml', persistAuthorization: true },
   }),
 );
+
+app.use(pageRoutes.router); // đặt trước thư mục public để / là trang giới thiệu
 
 // Bản web (PWA) của quầy, dựng bằng scripts/build-web.sh. Chưa dựng thì thư mục không có và bước này bỏ qua.
 app.use(express.static(path.join(__dirname, '..', 'public')));

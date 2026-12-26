@@ -10,9 +10,17 @@ import 'my_orders_screen.dart';
 import 'order_store.dart';
 
 class ShopScreen extends StatefulWidget {
-  const ShopScreen({super.key, required this.api, required this.store});
+  const ShopScreen({
+    super.key,
+    required this.api,
+    required this.store,
+    this.name = '',
+    this.logoUrl,
+  });
   final ApiClient api;
   final OrderStore store;
+  final String name;
+  final String? logoUrl;
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
@@ -83,7 +91,22 @@ class _ShopScreenState extends State<ShopScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('TÁM TÁM BỒNG'),
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.logoUrl != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Image.network(
+                widget.logoUrl!,
+                width: 32,
+                height: 32,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          Flexible(child: Text(widget.name)),
+        ],
+      ),
       actions: [
         TextButton.icon(
           key: const Key('shop_my_orders'),

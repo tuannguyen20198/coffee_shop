@@ -6,6 +6,7 @@ const permissionRepo = require('../repositories/permissionRepository');
 const { alerts } = require('../repositories/alertRepository');
 const { AppError } = require('../errors');
 const repo = require('../repositories/posRepository');
+const shops = require('../repositories/shopRepository');
 const posService = require('../services/posService');
 const settings = require('../repositories/settingsRepository');
 const db = require('../repositories/db');
@@ -89,7 +90,8 @@ function parseDiscount(body) {
 
 router.get('/pos/menu', ...staffOnly, async (req, res) => {
   const s = await settings.get();
-  res.json({ data: { ...(await repo.menu()), permissions: await permissions.permissionsOf(req.user), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
+  const shop = await shops.profile(db.currentShop().shopId);
+  res.json({ data: { shop: { name: shop.name, slug: shop.slug }, ...(await repo.menu()), permissions: await permissions.permissionsOf(req.user), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
 });
 
 router.post('/pos/orders', ...can('sell'), async (req, res) => {

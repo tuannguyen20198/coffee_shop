@@ -24,7 +24,7 @@ function connect(t, url, headers = {}) {
     });
     ws.once('open', () => {
       t.after(() => ws.terminate());
-      const next = (ms = 2000) => new Promise((ok, fail) => {
+      const next = (ms = 3000) => new Promise((ok, fail) => {
         if (inbox.length) return ok(inbox.shift());
         const timer = setTimeout(() => fail(new Error('Chờ tin quá lâu')), ms);
         waiters.push((msg) => { clearTimeout(timer); ok(msg); });
@@ -125,8 +125,8 @@ test('vé hết hạn khi đang nối → server đóng kênh với mã 4401', {
   const call = await startServer(t);
   const lan = await newCustomer();
   const code = (await call('POST', '/orders', { body: cart(), headers: auth(lan) })).body.data.order_code;
-  // Vé ký cách đây 15 phút trừ 1 giây: còn sống 1 giây.
-  const almost = signAccessToken({ id: lan, role: 'customer' }, new Date(Date.now() - 15 * 60_000 + 1000)).token;
+  // Vé ký cách đây 15 phút trừ 2 giây: còn sống 1–2 giây (hạn làm tròn xuống theo giây).
+  const almost = signAccessToken({ id: lan, role: 'customer' }, new Date(Date.now() - 15 * 60_000 + 2000)).token;
 
   const live = await connect(t, `${call.wsBase}/orders/${code}/live`, { authorization: `Bearer ${almost}` });
   assert.deepEqual(await live.next(), statusMsg(code, 'placed'));

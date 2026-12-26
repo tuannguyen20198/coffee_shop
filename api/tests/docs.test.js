@@ -26,7 +26,8 @@ function documentedRoutes() {
 // Lấy route khai báo trong code: router.get('/x', …) ở src/routes, api.get('/x', …) ở server.js.
 function codeRoutes() {
   const files = [path.join(__dirname, '..', 'src', 'server.js'),
-    ...fs.readdirSync(path.join(__dirname, '..', 'src', 'routes')).map((f) => path.join(__dirname, '..', 'src', 'routes', f))];
+    // pageRoutes là trang web, không phải API.
+    ...fs.readdirSync(path.join(__dirname, '..', 'src', 'routes')).filter((f) => f !== 'pageRoutes.js').map((f) => path.join(__dirname, '..', 'src', 'routes', f))];
   const routes = [];
   for (const file of files) {
     for (const m of fs.readFileSync(file, 'utf8').matchAll(/\b(?:router|api)\.(get|post|put|patch|delete)\(\s*'([^']+)'/g)) {

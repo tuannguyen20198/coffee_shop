@@ -60,6 +60,7 @@ class ApiClient {
     DateTime Function()? now,
     this.baseUrl = apiBaseUrl,
     this.liveConnector,
+    this.shop,
   }) : _http = httpClient,
        _now = now ?? DateTime.now;
 
@@ -69,6 +70,9 @@ class ApiClient {
   final SessionStore store;
   final DateTime Function() _now;
   final String baseUrl;
+
+  /// Đường dẫn của quán đang xem (header X-Shop). Trống: server tự biết theo tài khoản.
+  final String? shop;
 
   /// Nối kênh báo tin trực tiếp (WebSocket). Bỏ trống: không có kênh (test, bản web) — màn chỉ Tải lại bằng tay.
   final LiveConnector? liveConnector;
@@ -198,6 +202,7 @@ class ApiClient {
   ) async {
     final request = http.Request(method, Uri.parse('$baseUrl$path'))
       ..headers['accept'] = 'application/json';
+    if (shop != null) request.headers['x-shop'] = shop!;
     if (accessToken != null) {
       request.headers['authorization'] = 'Bearer $accessToken';
     }

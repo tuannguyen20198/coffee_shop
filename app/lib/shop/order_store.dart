@@ -19,7 +19,12 @@ class MemoryOrderStore implements OrderStore {
 }
 
 class DeviceOrderStore implements OrderStore {
-  static const _key = 'tambong.orders';
+  DeviceOrderStore({String? shop})
+    // Quán đầu tiên giữ khóa cũ để khách không mất đơn đã nhớ.
+    : _key = shop == null || shop == 'tam-tam-bong'
+          ? 'tambong.orders'
+          : 'tambong.orders.$shop';
+  final String _key;
   final _storage = const FlutterSecureStorage();
 
   @override

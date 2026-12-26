@@ -17,7 +17,8 @@ router.post('/shops', requireUser, async (req, res) => {
     fail('slug', 'Đường dẫn chỉ gồm chữ thường không dấu, số và dấu gạch, tối đa 40 ký tự.');
   }
   const plan = b.plan ?? 'free';
-  if (!['free', 'pro', 'business'].includes(plan)) fail('plan', 'Gói là free, pro hoặc business.');
+  // Tự đăng ký chỉ được gói miễn phí; gói trả phí do bên quản lý nền tảng bật sau khi thu tiền.
+  if (plan !== 'free') fail('plan', 'Đăng ký mới dùng gói miễn phí. Gói trả phí sẽ mở sau.');
   res.status(201).json({
     data: await signup.register(req.user.id, {
       shopName: text(b.shop_name, 'shop_name', 80),

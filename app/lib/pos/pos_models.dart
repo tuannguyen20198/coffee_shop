@@ -87,9 +87,11 @@ class PosMenu {
         // Server cũ chưa gửi quyền: coi như nhân viên với các việc hằng ngày.
         for (final p in j['permissions'] ?? _dailyWork) '$p',
       },
-      loyaltyEnabled = j['loyalty']?['enabled'] == true;
+      loyaltyEnabled = j['loyalty']?['enabled'] == true,
+      shopName = j['shop']?['name'] ?? '';
   final String? qrImageUrl;
   final bool loyaltyEnabled;
+  final String shopName;
 
   /// Việc người đang đăng nhập được làm (chỉ để ẩn nút; server mới là nơi chặn).
   final Set<String> permissions;

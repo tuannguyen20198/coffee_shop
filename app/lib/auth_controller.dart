@@ -53,6 +53,22 @@ class AuthController extends ChangeNotifier {
     unawaited(push?.start());
   }
 
+  /// Hỏi lại server mình là ai (vai trò đổi sau khi mở quán).
+  Future<void> reloadUser() async {
+    final user = SessionUser.fromJson(await api.get('/me'));
+    final session = api.session;
+    if (user == null || session == null) return;
+    await api.setSession(
+      Session(
+        accessToken: session.accessToken,
+        accessExpiresAt: session.accessExpiresAt,
+        refreshToken: session.refreshToken,
+        user: user,
+      ),
+    );
+    notifyListeners();
+  }
+
   /// Việc 4: đăng xuất. Thu hồi vé dài ở server nếu gọi được; dù mất mạng vẫn xóa vé trên máy.
   Future<void> logout() async {
     // Xóa mã điện thoại trước (việc 26), lúc vé còn dùng được; lỗi thì vẫn đăng xuất.

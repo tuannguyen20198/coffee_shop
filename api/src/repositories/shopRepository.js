@@ -23,4 +23,9 @@ async function updateProfile(client, shopId, s) {
     [shopId, s.name, s.address, s.phone, s.logo_url, s.color])).rows[0];
 }
 
-module.exports = { findBySlug, membershipsOf, profile, updateProfile };
+// Phần công khai để dựng trang của quán.
+async function publicBySlug(slug) {
+  return (await db.system('SELECT name, slug, color FROM shops WHERE slug = $1', [slug])).rows[0] || null;
+}
+
+module.exports = { publicBySlug, findBySlug, membershipsOf, profile, updateProfile };

@@ -1,11 +1,11 @@
 {
-    "name": "Cơm tấm TÁM TÁM BỒNG",
-    "short_name": "Tám Tám Bồng",
+    "name": "Quản lý quán cơm",
+    "short_name": "Quán cơm",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFCF5",
     "theme_color": "#6D3B1F",
-    "description": "Cơm tấm TÁM TÁM BỒNG",
+    "description": "Quản lý quán cơm",
     "prefer_related_applications": false,
     "icons": [
         {

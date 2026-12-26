@@ -32,6 +32,7 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
     calls.add('${request.method} $target ${request.body}'.trim());
     if (path == '/pos/menu') {
       return _json({
+        'shop': {'name': 'TÁM TÁM BỒNG'},
         'categories': [
           {'id': '1', 'name': 'Cơm sườn'},
           {'id': '2', 'name': 'Nhóm trống'},

@@ -24,6 +24,7 @@ test('đăng ký quán: có menu mẫu, bán được ngay, đường dẫn riê
   assert.equal((await register(owner, { phone: 'abc' })).status, 400);
   assert.equal((await register(owner, { slug: 'Có Dấu' })).status, 400);
   assert.equal((await register(owner, { slug: 'admin' })).status, 409);
+  assert.equal((await register(owner, { plan: 'business' })).status, 400);
 
   const made = await register(owner);
   assert.equal(made.status, 201);

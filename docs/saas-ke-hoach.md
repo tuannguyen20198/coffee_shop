@@ -1,6 +1,6 @@
 # Kế hoạch chuyển sang SaaS nhiều quán
 
-Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0 đến 3 đã xong**, các giai đoạn sau chưa làm.
+Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0 đến 4 đã xong**, các giai đoạn sau chưa làm.
 
 ## 1. Hiện trạng
 
@@ -99,6 +99,14 @@ Còn lại: app và web chưa gửi `X-Shop` (giai đoạn 4); người thuộc 
 - `GET/PUT /api/v1/pos/admin/shop`: tên, địa chỉ, điện thoại, logo (địa chỉ https), màu. `GET /api/v1/shop/info`: phần công khai.
 
 Còn lại: **chưa có màn hình** đăng ký và hồ sơ quán, chưa có tải ảnh logo từ máy (giai đoạn 4). Mỗi tài khoản tạm thời một quán. Gói mới chỉ được ghi lại, chưa chặn tính năng (giai đoạn 6).
+
+### Giai đoạn 4 đã làm gì
+
+- `/` là trang giới thiệu (`api/src/pages/home.html`); `/shop/<slug>` là trang đặt món mang tên, màu, manifest PWA của quán; `/quan/` là quầy và quản trị.
+- App quầy: đăng nhập mà chưa thuộc quán nào thì vào màn **Mở quán**; ⋮ → **Hồ sơ quán** có đường dẫn gửi khách, tên, địa chỉ, logo, màu.
+- Trang khách gửi `X-Shop`, nhớ đơn riêng theo từng quán. Tự đăng ký chỉ được gói miễn phí.
+
+Còn lại: logo dán bằng địa chỉ ảnh (chưa tải từ máy); biểu tượng khi cài PWA dùng chung; màu riêng mới áp cho trang khách, chưa áp cho quầy.
 
 ## 4. Đã chốt (26/12/2026, theo đề xuất)
 
