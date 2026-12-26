@@ -9,6 +9,9 @@ const orderRepository = require('../repositories/orderRepository');
 const { readAccessToken } = require('../services/tokens');
 const liveHub = require('../services/liveHub');
 const posHub = require('../services/posHub');
+const db = require('../repositories/db');
+const config = require('../config');
+const { contextFor, roleFor } = require('../services/shopService');
 const { AppError, unauthenticated, notFound, internalError, toBody } = require('../errors');
 const { orderNotFound } = require('../services/orderLifecycleService');
 
@@ -41,20 +44,20 @@ function reject(socket, err) {
 // Kiểm theo cùng thứ tự với các việc khác: vé → vai trò → đơn của ai. Trả { orderCode, expiresAt } hoặc ném AppError.
 async function authorize(req) {
   const orderCode = LIVE_PATH.exec(new URL(req.url, 'http://localhost').pathname)?.[1];
-  if (!orderCode) throw notFound();
+  if (!orderCode || !config.cafeRoutes) throw notFound();
 
   const match = /^Bearer ([A-Za-z0-9._~+/=-]+)$/.exec(req.headers.authorization || '');
   const token = match && readAccessToken(match[1]);
   if (!token) throw unauthenticated();
   const user = await userRepository.findActiveById(token.userId);
   if (!user) throw unauthenticated();
-  if (user.role !== 'customer') throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn không làm được việc này.');
+  if ((await roleFor(user.id)) !== 'customer') throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn không làm được việc này.');
 
   // Mã sai dạng hay đơn người khác: 404 như đơn không có (giống việc 11).
   if (!isOrderCode(orderCode)) throw orderNotFound();
   const order = await orderRepository.findByCode(orderCode);
   if (!order || order.user_id !== user.id) throw orderNotFound();
-  return { orderCode, expiresAt: token.expiresAt };
+  return { orderCode, expiresAt: token.expiresAt, shopId: db.currentShop().shopId };
 }
 
 async function onConnection(ws, { orderCode, expiresAt }) {
@@ -84,7 +87,7 @@ async function onConnection(ws, { orderCode, expiresAt }) {
 
 // Kênh của quầy. Trình duyệt không gửi được header khi mở WebSocket nên vé là tin nhắn đầu tiên
 // (không đưa vé lên địa chỉ, vì địa chỉ hay bị ghi log).
-function onPosConnection(ws) {
+function onPosConnection(ws, slug) {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('error', () => ws.terminate());
@@ -100,11 +103,13 @@ function onPosConnection(ws) {
       const token = readAccessToken(String(data));
       const user = token && (await userRepository.findActiveById(token.userId));
       if (!user) return ws.close(CLOSE_TOKEN_EXPIRED, 'Ve khong dung');
-      if (!['staff', 'owner'].includes(user.role)) return ws.close(CLOSE_FORBIDDEN, 'Khong duoc phep');
+      const shop = await contextFor(slug);
+      const role = await db.runInShop(shop, () => roleFor(user.id));
+      if (role === 'customer') return ws.close(CLOSE_FORBIDDEN, 'Khong duoc phep');
       // Hết hạn vé thì đóng: nối lại bằng vé mới, quyền được kiểm lại.
       timer = setTimeout(() => ws.close(CLOSE_TOKEN_EXPIRED, 'Ve da het han'), token.expiresAt - Date.now());
       timer.unref();
-      posHub.join(ws);
+      posHub.join(ws, shop.shopId);
     } catch (err) {
       console.error(err);
       ws.close(1011, 'Loi may chu');
@@ -118,11 +123,13 @@ function attachLive(server) {
 
   server.on('upgrade', (req, socket, head) => {
     socket.on('error', () => socket.destroy());
-    if (new URL(req.url, 'http://localhost').pathname === POS_PATH) {
-      return wss.handleUpgrade(req, socket, head, onPosConnection);
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === POS_PATH) {
+      // Trình duyệt không gửi được header ở đây nên quán nằm ở ?shop=<slug>.
+      return wss.handleUpgrade(req, socket, head, (ws) => onPosConnection(ws, url.searchParams.get('shop')));
     }
-    authorize(req).then(
-      (ctx) => wss.handleUpgrade(req, socket, head, (ws) => onConnection(ws, ctx)),
+    contextFor(req.headers['x-shop']).then((shop) => db.runInShop(shop, () => authorize(req))).then(
+      (ctx) => wss.handleUpgrade(req, socket, head, (ws) => db.runInShop({ shopId: ctx.shopId, chosen: true }, () => onConnection(ws, ctx))),
       (err) => {
         if (!(err instanceof AppError)) {
           console.error(err);

@@ -4,6 +4,7 @@ const userRepository = require('../repositories/userRepository');
 const { verifyAccessToken } = require('../services/tokens');
 const { AppError, unauthenticated } = require('../errors');
 const { allowed } = require('../services/permissions');
+const { withRole } = require('../services/shopService');
 
 async function requireUser(req, res, next) {
   const match = /^Bearer ([A-Za-z0-9._~+/=-]+)$/.exec(req.get('authorization') || '');
@@ -12,7 +13,7 @@ async function requireUser(req, res, next) {
   if (!userId) return next(unauthenticated());
   const user = await userRepository.findActiveById(userId);
   if (!user) return next(unauthenticated());
-  req.user = user; // vai trò lấy từ database, không tin vai trò ghi trong vé
+  req.user = await withRole(user); // vai trò ở quán này, lấy từ database, không tin vai trò ghi trong vé
   next();
 }
 

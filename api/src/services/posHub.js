@@ -3,24 +3,24 @@
 // Giữ trong bộ nhớ của một tiến trình (như liveHub).
 const { send } = require('./liveHub');
 
-const sockets = new Set();
+const sockets = new Map(); // kết nối → quán của người nối
 const CHANGED = JSON.stringify({ type: 'pos_changed' });
 
-function join(socket) {
-  sockets.add(socket);
+function join(socket, shopId) {
+  sockets.set(socket, shopId);
   send(socket, CHANGED); // vừa nối (hay nối lại): tải lại để không sót việc lúc đứt
 }
 
 const leave = (socket) => sockets.delete(socket);
 
-function publish() {
-  for (const socket of sockets) send(socket, CHANGED);
+function publish(shopId) {
+  for (const [socket, shop] of sockets) if (shop === shopId) send(socket, CHANGED);
 }
 
 // Đặt trước các route: việc ghi nào của quầy hay của khách đặt online mà thành công thì báo quầy.
 function notifyAfterWrite(req, res, next) {
   const writes = req.method !== 'GET' && /^\/(pos\/|shop\/orders)/.test(req.path) && !/\/(quote|lookup)$/.test(req.path);
-  if (writes) res.on('finish', () => { if (res.statusCode < 400) publish(); });
+  if (writes) res.on('finish', () => { if (res.statusCode < 400) publish(req.shop.shopId); });
   next();
 }
 

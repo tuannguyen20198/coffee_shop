@@ -15,6 +15,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const authRoutes = require('./routes/authRoutes');
 const liveRoutes = require('./routes/liveRoutes');
 const posHub = require('./services/posHub');
+const shopContext = require('./routes/shopContext');
 const pushRoutes = require('./routes/pushRoutes');
 const posRoutes = require('./routes/posRoutes');
 const stockRoutes = require('./routes/stockRoutes');
@@ -42,12 +43,16 @@ api.get('/health', (req, res) => {
   res.json({ data: { status: 'ok' } });
 });
 
+api.use(shopContext); // từ đây trở đi mọi câu SQL chỉ thấy dữ liệu của một quán
 api.use(authRoutes);
 api.use(posHub.notifyAfterWrite); // việc ghi thành công thì báo quầy (kênh /pos/live)
-api.use(menuRoutes);
-api.use(orderRoutes);
-api.use(liveRoutes.router);
-api.use(pushRoutes);
+// Đơn đặt trước của app cà phê chưa tách theo quán nên bản nhiều quán tắt, trừ khi đặt CAFE_ROUTES=on.
+if (config.cafeRoutes) {
+  api.use(menuRoutes);
+  api.use(orderRoutes);
+  api.use(liveRoutes.router);
+  api.use(pushRoutes);
+}
 api.use(posRoutes);
 api.use(stockRoutes);
 api.use(settingsRoutes);

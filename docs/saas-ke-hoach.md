@@ -1,6 +1,6 @@
 # Kế hoạch chuyển sang SaaS nhiều quán
 
-Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0 và 1 đã xong**, các giai đoạn sau chưa làm.
+Ngày 26/12/2026. Làm trên nhánh `saas`. **Giai đoạn 0, 1 và 2 đã xong**, các giai đoạn sau chưa làm.
 
 ## 1. Hiện trạng
 
@@ -72,6 +72,25 @@ Giai đoạn 1–6 làm và thử được trên máy. Giai đoạn 7 cần ti�
 - `api/tests/shops.test.js`: bảng mới quên `shop_id` thì test đỏ.
 
 Database `tambong` đang có thì chạy thêm `025_them_quan.up.sql` (thử trên bản sao trước).
+
+### Giai đoạn 2 đã làm gì
+
+- Migration `026_tach_du_lieu_quan`: bảng `shop_members` (chủ quán, nhân viên theo từng quán; chuyển từ `users.role`, cột này không còn quyết định quyền), khóa ngoại ghép `(shop_id, id)`, Row Level Security.
+- Mỗi request đổi sang vai database `caphego_app` và đặt `app.shop_id`. Không dùng `FORCE`: tài khoản chủ bảng vẫn thấy hết để chạy migration và sao lưu; server luôn đổi vai trước khi đọc ghi.
+- Chọn quán bằng header `X-Shop: <slug>` (kênh quầy: `?shop=<slug>`). Không nêu: nhân viên chỉ thuộc một quán thì là quán đó, còn lại là quán 1.
+- Route của app cà phê tắt, bật lại bằng `CAFE_ROUTES=on`.
+- `api/tests/isolation.test.js`: hai quán gọi chéo mọi route của quầy. **Thêm route mới thì thêm vào bảng trong file này.**
+- `scripts/restore.sh` cấp lại quyền cho `caphego_app` (`api/db/grants.sql`).
+
+Đặt chủ quán cho một quán (chạy bằng tài khoản chủ database):
+
+```sql
+INSERT INTO shop_members (shop_id, user_id, role)
+SELECT 1, id, 'owner' FROM users WHERE lower(email) = lower('email-chu-quan@...')
+ON CONFLICT (shop_id, user_id) DO UPDATE SET role = 'owner';
+```
+
+Còn lại: app và web chưa gửi `X-Shop` (giai đoạn 4); người thuộc nhiều quán chưa chọn được quán; khóa quán chưa có tác dụng (giai đoạn 5); giới hạn số lần thử tính chung cho mọi quán.
 
 ## 4. Đã chốt (26/12/2026, theo đề xuất)
 

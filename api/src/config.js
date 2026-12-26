@@ -31,6 +31,8 @@ module.exports = {
   openTime: readTime('OPEN_TIME', '06:30'),
   closeTime: readTime('CLOSE_TIME', '21:00'),
   timeZone: 'Asia/Ho_Chi_Minh',
+  // Đơn đặt trước của app cà phê (một quán). Bản nhiều quán để trống.
+  get cafeRoutes() { return process.env.CAFE_ROUTES === 'on'; },
 
   // Đăng nhập (ADR 0003). Khóa ký vé đọc lúc dùng, để server vẫn bật được (xem thực đơn) khi chưa đặt.
   get authSecret() {

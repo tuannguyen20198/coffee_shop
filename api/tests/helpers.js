@@ -4,11 +4,14 @@ const { Client } = require('pg');
 
 // Khóa ký vé riêng cho test (chỉ đặt khi chưa có); phải đặt trước khi nạp server.
 process.env.AUTH_SECRET ||= 'khoa-ky-ve-chi-dung-cho-test-0123456789';
+process.env.CAFE_ROUTES = 'on'; // test vẫn giữ các việc của app cà phê
 
 const app = require('../src/server');
 const { signAccessToken } = require('../src/services/tokens');
 const db = require('../src/repositories/db');
 const { attachLive } = require('../src/routes/liveRoutes');
+
+db.allowSystem(); // test chuẩn bị và kiểm dữ liệu ngoài request
 
 // Test cần database chỉ chạy khi có DATABASE_URL (trỏ vào database thử đã nạp dữ liệu mẫu).
 const dbSkip = process.env.DATABASE_URL ? false : 'cần DATABASE_URL trỏ vào database thử';
@@ -53,9 +56,10 @@ async function newCustomer(points = 0, role = 'customer') {
     role,
   ]);
   const id = rows[0].id;
+  if (role !== 'customer') await db.query('INSERT INTO shop_members (user_id, role) VALUES ($1, $2)', [id, role]);
   // Nhân viên thử có đủ quyền như nhân viên cũ sau migration 020.
   if (role === 'staff') {
-    await db.query("INSERT INTO pos_permissions SELECT $1, unnest(ARRAY['sell','tables','online','kitchen','shift','debt_sell','debt_collect'])", [id]);
+    await db.query("INSERT INTO pos_permissions (user_id, permission) SELECT $1, unnest(ARRAY['sell','tables','online','kitchen','shift','debt_sell','debt_collect'])", [id]);
   }
   if (points > 0) {
     await db.query(

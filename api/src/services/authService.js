@@ -1,4 +1,5 @@
 // Đăng nhập bằng mã email (việc 1–5) và xóa tài khoản (việc 6), theo ADR 0003.
+const { roleFor, membershipsOf } = require('./shopService');
 const config = require('../config');
 const { AppError } = require('../errors');
 const db = require('../repositories/db');
@@ -97,9 +98,11 @@ async function verifyOtp(email, code) {
     await otpRepository.markUsed(client, otp.id);
     const user = (await userRepository.findActiveByEmail(client, email)) || (await userRepository.createCustomer(client, email));
     const pair = await issueTokens(client, user);
-    return { data: { ...pair, user: { id: user.id, email: user.email, role: user.role } } };
+    return { data: { ...pair, user: { id: user.id, email: user.email } } };
   });
   if (result.failure) throw result.failure;
+  // Hỏi vai trò sau giao dịch: câu này cần thêm một kết nối, không giữ hai cái cùng lúc.
+  result.data.user.role = await roleFor(result.data.user.id);
   return result.data;
 }
 
@@ -139,6 +142,8 @@ async function logout(refreshToken) {
 // [ĐOÁN, chờ chủ quán chốt] tạm cho xóa cả khi còn đơn chưa xong (chưa dùng ACCOUNT_HAS_OPEN_ORDERS);
 // điểm và đơn cũ giữ nguyên trong sổ.
 async function deleteAccount(userId) {
+  // Chủ hay nhân viên của bất kỳ quán nào đều không tự xóa được, kể cả khi đang đứng ở quán khác.
+  if ((await membershipsOf(userId)).length > 0) throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn không làm được việc này.');
   await db.withTransaction(async (client) => {
     await userRepository.lockById(client, userId);
     await refreshTokenRepository.revokeAllForUser(client, userId);

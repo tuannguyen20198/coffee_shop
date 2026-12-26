@@ -2,7 +2,7 @@
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../src/repositories/db');
-const { dbSkip, closeDb } = require('./helpers');
+const { dbSkip, closeDb } = require('./helpers'); // helpers cho phép đọc ngoài request
 
 // Tài khoản dùng chung cho mọi quán; phần còn lại là của app cà phê, không chạy ở bản SaaS.
 const SHARED = ['shops', 'users', 'otp_codes', 'refresh_tokens',
@@ -29,4 +29,13 @@ test('tên trùng được ở hai quán, không được trong cùng một quá
     assert.deepEqual(tables.rows.map((r) => r.shop_id), [1, rows[0].id]);
     await add(); // trùng trong cùng quán → lỗi, cả giao dịch bị hủy
   }), { code: '23505' });
+});
+
+test('bảng nào có shop_id cũng bật Row Level Security', { skip: dbSkip }, async () => {
+  const { rows } = await db.query(
+    `SELECT c.table_name AS name FROM information_schema.columns c
+      WHERE c.table_schema = 'public' AND c.column_name = 'shop_id'
+        AND NOT EXISTS (SELECT 1 FROM pg_policies p JOIN pg_class k ON k.relname = p.tablename
+                         WHERE p.schemaname = 'public' AND p.tablename = c.table_name AND k.relrowsecurity)`);
+  assert.deepEqual(rows, []);
 });

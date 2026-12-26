@@ -354,35 +354,43 @@ async function setDiscountActive(id, active, client = db) {
   return rows[0];
 }
 
-// Nhân viên quán.
+// Nhân viên quán (bảng shop_members; Row Level Security giới hạn trong quán đang chọn).
 async function listStaff() {
-  return (await db.query("SELECT id, email, role FROM users WHERE role IN ('staff','owner') AND deleted_at IS NULL ORDER BY role, email")).rows;
+  return (await db.query(
+    `SELECT u.id, u.email, m.role FROM shop_members m JOIN users u ON u.id = m.user_id
+      WHERE u.deleted_at IS NULL ORDER BY m.role, u.email`)).rows;
 }
 
+// Vai trò ở quán này của một email: chưa có tài khoản thì undefined.
 async function roleOf(client, email) {
-  return (await client.query('SELECT role FROM users WHERE lower(email) = lower($1) FOR UPDATE', [email])).rows[0]?.role;
+  return (await client.query(
+    `SELECT coalesce((SELECT role FROM shop_members m WHERE m.user_id = u.id), 'customer') AS role
+       FROM users u WHERE lower(u.email) = lower($1) FOR UPDATE`, [email])).rows[0]?.role;
 }
 
 async function lockStaff(client, id) {
-  return (await client.query("SELECT id, email, role FROM users WHERE id = $1 AND role = 'staff' FOR UPDATE", [id])).rows[0];
+  return (await client.query(
+    `SELECT u.id, u.email, m.role FROM shop_members m JOIN users u ON u.id = m.user_id
+      WHERE m.user_id = $1 AND m.role = 'staff' FOR UPDATE`, [id])).rows[0];
 }
 
-// Email chưa có thì tạo; đã là khách thì nâng thành nhân viên; chủ quán thì không đổi (trả undefined).
-async function addStaff(email, client = db) {
-  const { rows } = await client.query(
-    `INSERT INTO users (email, role) VALUES ($1, 'staff')
-     ON CONFLICT (lower(email)) DO UPDATE SET role = 'staff' WHERE users.role <> 'owner'
-     RETURNING id, email, role`,
-    [email],
-  );
-  return rows[0];
+// Email chưa có thì tạo tài khoản, rồi nhận vào quán; chủ quán thì không đổi (trả undefined).
+async function addStaff(email, client) {
+  const user = (await client.query(
+    `INSERT INTO users (email, role) VALUES ($1, 'customer')
+     ON CONFLICT (lower(email)) DO UPDATE SET email = users.email
+     RETURNING id, email`, [email])).rows[0];
+  const member = (await client.query(
+    `INSERT INTO shop_members (user_id, role) VALUES ($1, 'staff')
+     ON CONFLICT (shop_id, user_id) DO UPDATE SET role = 'staff' WHERE shop_members.role <> 'owner'
+     RETURNING role`, [user.id])).rows[0];
+  return member && { ...user, role: member.role };
 }
 
-async function removeStaff(id, client = db) {
+async function removeStaff(id, client) {
   const { rows } = await client.query(
-    "UPDATE users SET role = 'customer' WHERE id = $1 AND role = 'staff' RETURNING id, email, role",
-    [id],
-  );
+    `DELETE FROM shop_members m USING users u
+      WHERE u.id = m.user_id AND m.user_id = $1 AND m.role = 'staff' RETURNING u.id, u.email, 'customer' AS role`, [id]);
   return rows[0];
 }
 

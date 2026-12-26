@@ -52,6 +52,13 @@ INSERT INTO users (email, role, created_at) VALUES
   ('lan@example.com',       'customer', pg_temp.vn(-10, '19:20')),  -- Lan: có 5 đơn
   ('bao@example.com',       'customer', pg_temp.vn(-1,  '21:10'));  -- Bảo: chưa có đơn nào
 
+-- Chủ quán và nhân viên thuộc quán đầu tiên (database đã chạy migration 026).
+DO $$ BEGIN
+  IF to_regclass('public.shop_members') IS NOT NULL THEN
+    INSERT INTO shop_members (shop_id, user_id, role) SELECT 1, id, role FROM users WHERE role IN ('owner','staff');
+  END IF;
+END $$;
+
 -- ── Nhóm món ────────────────────────────────────────────────────────────────
 INSERT INTO categories (name, sort_order) VALUES
   ('Cà phê', 1), ('Trà', 2), ('Đá xay', 3), ('Bánh', 4);
