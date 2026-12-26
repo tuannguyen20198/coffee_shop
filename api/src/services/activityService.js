@@ -1,0 +1,62 @@
+// Nhật ký hoạt động: soạn câu tiếng Việt cho từng việc và gộp ba nguồn theo thời gian.
+const repo = require('../repositories/activityRepository');
+
+const vnd = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
+
+// Sửa món / topping: ghi đúng những gì đã đổi. Không đổi gì thì trả mảng rỗng.
+function itemChanges(label, before, after) {
+  const out = [];
+  if (before.price !== after.price) {
+    out.push({ kind: 'price', message: `Đổi giá ${label} ${after.name}: ${vnd(before.price)} → ${vnd(after.price)}` });
+  }
+  if (before.name !== after.name) out.push({ kind: 'menu', message: `Đổi tên ${label} "${before.name}" → "${after.name}"` });
+  if (before.is_hidden !== after.is_hidden) {
+    out.push({ kind: 'menu', message: `${after.is_hidden ? 'Ẩn' : 'Bán lại'} ${label} ${after.name}` });
+  }
+  return out;
+}
+
+const itemAdded = (label, row) => `Thêm ${label} ${row.name}, giá ${vnd(row.price)}`;
+
+function discountAdded(d) {
+  const value = d.discount_type === 'percent' ? `${d.discount_value}%` : vnd(d.discount_value);
+  return `Tạo mã giảm giá ${d.code} (giảm ${value})`;
+}
+
+const MODES = { auto: 'theo giờ mở cửa', open: 'luôn nhận', closed: 'tạm đóng' };
+
+function settingsChanges(before, after) {
+  const out = [];
+  if (before.open_time !== after.open_time || before.close_time !== after.close_time) {
+    out.push(`Đổi giờ mở cửa: ${before.open_time}–${before.close_time} → ${after.open_time}–${after.close_time}`);
+  }
+  if (before.online_mode !== after.online_mode) {
+    out.push(`Đơn online: ${MODES[before.online_mode]} → ${MODES[after.online_mode]}`);
+  }
+  // Ảnh QR là nơi tiền chuyển tới: đổi là phải thấy.
+  if (before.qr_image_url !== after.qr_image_url) out.push('Đổi ảnh QR ngân hàng');
+  return out;
+}
+
+async function list(day) {
+  const [cancelled, removed, changes] = await Promise.all([repo.cancelled(day), repo.removedItems(day), repo.changes(day)]);
+  const entries = [
+    ...cancelled.map((c) => ({
+      ...c,
+      kind: 'cancel',
+      message: `Hủy đơn ${c.order_code} (${vnd(c.total)}${c.was_paid ? ', đã thu tiền' : ''}). Lý do: ${c.cancel_reason}`,
+    })),
+    ...removed.map((r) => ({
+      ...r,
+      kind: 'remove',
+      message: `Bỏ ${r.quantity} × ${r.product_name} (${vnd(r.line_total)}) khỏi ${r.table_name ?? r.order_code}`
+        + (r.served ? ', món đã bưng ra' : ''),
+    })),
+    ...changes,
+  ];
+  return entries
+    .sort((a, b) => b.at - a.at)
+    .map(({ time, actor, kind, message }) => ({ time, actor: actor ?? 'Không rõ', kind, message }));
+}
+
+module.exports = { vnd, itemChanges, itemAdded, discountAdded, settingsChanges, list };

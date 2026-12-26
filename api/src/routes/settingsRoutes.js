@@ -3,6 +3,9 @@ const express = require('express');
 const { requireUser, requireRole } = require('./identity');
 const repo = require('../repositories/settingsRepository');
 const { acceptingOnline } = require('../services/settingsService');
+const db = require('../repositories/db');
+const activityRepo = require('../repositories/activityRepository');
+const { settingsChanges } = require('../services/activityService');
 const { fail, object, text } = require('./posInput');
 
 const router = express.Router();
@@ -28,7 +31,13 @@ router.put('/pos/admin/settings', ...ownerOnly, async (req, res) => {
   if (input.qr_image_url && !input.qr_image_url.startsWith('https://')) {
     fail('qr_image_url', 'Địa chỉ ảnh QR phải bắt đầu bằng https://.');
   }
-  res.json({ data: view(await repo.save(input)) });
+  const saved = await db.withTransaction(async (client) => {
+    const before = await repo.get(client);
+    const after = await repo.save(input, client);
+    for (const message of settingsChanges(before, after)) await activityRepo.add(client, req.user.id, 'settings', message);
+    return after;
+  });
+  res.json({ data: view(saved) });
 });
 
 module.exports = router;

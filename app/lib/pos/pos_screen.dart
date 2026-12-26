@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api_client.dart';
 import '../auth_controller.dart';
 import '../models.dart';
+import 'activity_screen.dart';
 import 'dashboard_screen.dart';
 import 'kitchen_screen.dart';
 import 'menu_admin_screen.dart';
@@ -127,6 +128,12 @@ class _PosScreenState extends State<PosScreen> {
         'Quản lý thực đơn',
         Icons.restaurant_menu,
         () => _open(MenuAdminScreen(api: widget.auth.api)),
+      ),
+      _Action(
+        'pos_activity',
+        'Nhật ký hoạt động',
+        Icons.history,
+        () => _open(ActivityScreen(api: widget.auth.api)),
       ),
       _Action(
         'pos_settings',

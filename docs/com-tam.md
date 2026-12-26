@@ -78,6 +78,12 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Nhóm món**: đổi tên (biểu tượng bút); xóa nhóm trống (biểu tượng thùng rác, chỉ hiện khi nhóm chưa có món). Nhóm đã có món, kể cả món đang ẩn, thì chuyển món sang nhóm khác trước.
 - **Ngày cũ**: Đơn hàng lùi theo ngày; Doanh thu và Lợi nhuận lùi theo ngày, tuần, tháng, năm bằng hai nút ‹ ›.
 
+## Nhật ký hoạt động (chủ quán)
+
+Nút ⋮ → **Nhật ký hoạt động**: theo ngày, ai làm gì lúc mấy giờ. Gồm hủy đơn (kèm lý do, đã thu tiền hay chưa), bỏ món khỏi bàn (đã bưng ra hay chưa), đổi giá / tên / ẩn món và topping, mã giảm giá, cấp và thu quyền nhân viên, đổi cài đặt (kể cả ảnh QR).
+
+Hủy đơn và bỏ món xem được cả ngày cũ. Các việc còn lại chỉ ghi từ khi chạy `011_them_nhat_ky.up.sql`. Kho có lịch sử riêng ở màn Kho.
+
 ## Cài đặt (chủ quán)
 
 Giờ mở cửa (mặc định 05:00–14:00), nhận đơn online theo giờ / luôn nhận / tạm đóng, và địa chỉ ảnh QR (https) hiện khi bấm Chuyển khoản. Bán tại quầy không bị chặn theo giờ.

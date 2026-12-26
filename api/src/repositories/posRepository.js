@@ -161,8 +161,8 @@ async function deleteCategory(id) {
   return rows[0];
 }
 
-async function insertProduct(p) {
-  const { rows } = await db.query(
+async function insertProduct(p, client = db) {
+  const { rows } = await client.query(
     `INSERT INTO products (category_id, name, base_price, image_url) VALUES ($1, $2, $3, $4)
      RETURNING id, category_id, name, base_price AS price, image_url, is_hidden`,
     [p.category_id, p.name, p.price, p.image_url ?? null],
@@ -171,8 +171,8 @@ async function insertProduct(p) {
 }
 
 // Ô không gửi (null) thì giữ nguyên.
-async function updateProduct(id, p) {
-  const { rows } = await db.query(
+async function updateProduct(id, p, client = db) {
+  const { rows } = await client.query(
     `UPDATE products SET category_id = coalesce($2, category_id), name = coalesce($3, name),
             base_price = coalesce($4, base_price), image_url = coalesce($5, image_url),
             is_hidden = coalesce($6, is_hidden), updated_at = now()
@@ -183,20 +183,31 @@ async function updateProduct(id, p) {
   return rows[0];
 }
 
-async function insertTopping(t) {
-  const { rows } = await db.query(
+async function insertTopping(t, client = db) {
+  const { rows } = await client.query(
     'INSERT INTO toppings (name, price) VALUES ($1, $2) RETURNING id, name, price, is_hidden',
     [t.name, t.price],
   );
   return rows[0];
 }
 
-async function updateTopping(id, t) {
-  const { rows } = await db.query(
+async function updateTopping(id, t, client = db) {
+  const { rows } = await client.query(
     `UPDATE toppings SET name = coalesce($2, name), price = coalesce($3, price), is_hidden = coalesce($4, is_hidden)
       WHERE id = $1 RETURNING id, name, price, is_hidden`,
     [id, t.name ?? null, t.price ?? null, t.is_hidden ?? null],
   );
+  return rows[0];
+}
+
+// Bản ghi trước khi sửa, khóa tới hết giao dịch để ghi nhật ký đúng "từ → sang".
+async function lockProduct(client, id) {
+  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden FROM products WHERE id = $1 FOR UPDATE', [id]);
+  return rows[0];
+}
+
+async function lockTopping(client, id) {
+  const { rows } = await client.query('SELECT name, price, is_hidden FROM toppings WHERE id = $1 FOR UPDATE', [id]);
   return rows[0];
 }
 
@@ -221,8 +232,8 @@ async function listDiscounts() {
   return (await db.query(`SELECT ${DISCOUNT_COLUMNS} FROM pos_discounts ORDER BY id DESC`)).rows;
 }
 
-async function insertDiscount(d) {
-  const { rows } = await db.query(
+async function insertDiscount(d, client = db) {
+  const { rows } = await client.query(
     `INSERT INTO pos_discounts (code, discount_type, discount_value, product_id, min_total, starts_on, ends_on,
                                 from_time, to_time, max_uses)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${DISCOUNT_COLUMNS}`,
@@ -232,8 +243,8 @@ async function insertDiscount(d) {
   return rows[0];
 }
 
-async function setDiscountActive(id, active) {
-  const { rows } = await db.query(
+async function setDiscountActive(id, active, client = db) {
+  const { rows } = await client.query(
     `UPDATE pos_discounts SET is_active = $2 WHERE id = $1 RETURNING ${DISCOUNT_COLUMNS}`,
     [id, active],
   );
@@ -246,8 +257,8 @@ async function listStaff() {
 }
 
 // Email chưa có thì tạo; đã là khách thì nâng thành nhân viên; chủ quán thì không đổi (trả undefined).
-async function addStaff(email) {
-  const { rows } = await db.query(
+async function addStaff(email, client = db) {
+  const { rows } = await client.query(
     `INSERT INTO users (email, role) VALUES ($1, 'staff')
      ON CONFLICT (lower(email)) DO UPDATE SET role = 'staff' WHERE users.role <> 'owner'
      RETURNING id, email, role`,
@@ -256,8 +267,8 @@ async function addStaff(email) {
   return rows[0];
 }
 
-async function removeStaff(id) {
-  const { rows } = await db.query(
+async function removeStaff(id, client = db) {
+  const { rows } = await client.query(
     "UPDATE users SET role = 'customer' WHERE id = $1 AND role = 'staff' RETURNING id, email, role",
     [id],
   );
@@ -265,7 +276,7 @@ async function removeStaff(id) {
 }
 
 module.exports = {
-  findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
+  lockProduct, lockTopping, findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
   menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
   listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,
 };

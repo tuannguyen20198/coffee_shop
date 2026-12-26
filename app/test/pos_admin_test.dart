@@ -46,6 +46,22 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
         path == '/pos/online-orders') {
       return _json([]);
     }
+    if (path == '/pos/admin/activity') {
+      return _json([
+        {
+          'time': '11:20',
+          'actor': 'nv@example.com',
+          'kind': 'cancel',
+          'message': 'Hủy đơn TTB-261226-001',
+        },
+        {
+          'time': '09:05',
+          'actor': 'x@example.com',
+          'kind': 'price',
+          'message': 'Đổi giá món Cơm sườn',
+        },
+      ]);
+    }
     if (path == '/pos/reports/day') {
       return _json({
         'revenue': 70000,
@@ -270,6 +286,24 @@ void main() {
     expect(shiftPeriod(null, 'day', 1), isNull);
   });
 
+  testWidgets('chủ quán xem nhật ký và lọc theo loại', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(TamBongApp(api: _api('owner', [])));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_activity')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hủy đơn TTB-261226-001'), findsOneWidget);
+    expect(find.text('09:05 · x@example.com'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('filter_price')));
+    await tester.pumpAndSettle();
+    expect(find.text('Hủy đơn TTB-261226-001'), findsNothing);
+    expect(find.text('Đổi giá món Cơm sườn'), findsOneWidget);
+  });
+
   testWidgets('điện thoại: mục quản lý nằm trong nút ⋮', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -333,5 +367,6 @@ void main() {
     expect(find.byKey(const Key('pos_orders')), findsOneWidget);
     expect(find.byKey(const Key('pos_dashboard')), findsNothing);
     expect(find.byKey(const Key('pos_menu_admin')), findsNothing);
+    expect(find.byKey(const Key('pos_activity')), findsNothing);
   });
 }
