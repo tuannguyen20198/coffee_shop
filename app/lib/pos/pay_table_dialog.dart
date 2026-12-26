@@ -173,11 +173,12 @@ class _PayTableDialogState extends State<PayTableDialog> {
               'Chỉ bấm khi app ngân hàng báo tiền đã vào.',
               textAlign: TextAlign.center,
             ),
-            TextButton(
-              key: const Key('pay_debt'),
-              onPressed: _busy || _customer.redeem ? null : _debt,
-              child: const Text('Ghi nợ'),
-            ),
+            if (widget.menu.permissions.contains('debt_sell'))
+              TextButton(
+                key: const Key('pay_debt'),
+                onPressed: _busy || _customer.redeem ? null : _debt,
+                child: const Text('Ghi nợ'),
+              ),
             if (_error != null)
               Text(
                 _error!,

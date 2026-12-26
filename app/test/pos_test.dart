@@ -16,6 +16,125 @@ http.Response _json(Object data, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('chủ quán đổi quyền nhân viên và xem trước sau', (tester) async {
+    tester.view.physicalSize = const Size(1280, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Map<String, dynamic>? saved;
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'c@example.com', role: 'owner'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/pos/menu')) {
+          return _json({'categories': [], 'products': [], 'toppings': []});
+        }
+        if (path.endsWith('/pos/admin/permissions')) {
+          return _json([
+            {'key': 'sell', 'label': 'Bán hàng'},
+            {'key': 'reports', 'label': 'Xem doanh thu'},
+          ]);
+        }
+        if (path.endsWith('/permissions')) {
+          saved = jsonDecode(request.body);
+          return _json({'id': 7});
+        }
+        if (path.endsWith('/pos/admin/staff')) {
+          return _json([
+            {
+              'id': 7,
+              'email': 'nv@example.com',
+              'role': 'staff',
+              'permissions': ['sell'],
+            },
+          ]);
+        }
+        if (path.endsWith('/pos/admin/activity')) {
+          return _json([
+            {
+              'time': '09:30',
+              'actor': 'c@example.com',
+              'kind': 'price',
+              'message': 'Đổi giá món Cơm bì',
+              'changes': [
+                {'label': 'Giá', 'before': '22.000 đ', 'after': '25.000 đ'},
+              ],
+            },
+          ]);
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(const Key('pos_menu_admin')));
+    await tap(find.text('Nhân viên'));
+    await tap(find.byKey(const Key('staff_7')));
+    await tap(find.byKey(const Key('perm_reports')));
+    await tap(find.byKey(const Key('perm_save')));
+    expect(saved?['permissions'], ['sell', 'reports']);
+
+    await tap(find.byType(BackButton));
+    await tap(find.byKey(const Key('pos_activity')));
+    await tap(find.text('Đổi giá món Cơm bì'));
+    expect(find.text('Trước: 22.000 đ'), findsOneWidget);
+    expect(find.text('Sau: 25.000 đ'), findsOneWidget);
+  });
+
+  testWidgets('nhân viên chỉ thấy mục được cấp quyền', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(
+            id: 1,
+            email: 'nv@example.com',
+            role: 'staff',
+          ),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/pos/menu')) {
+          return _json({
+            'categories': [],
+            'products': [],
+            'toppings': [],
+            'permissions': ['sell', 'reports'],
+          });
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pos_sell')), findsOneWidget);
+    expect(find.byKey(const Key('pos_orders')), findsOneWidget);
+    expect(find.byKey(const Key('pos_tables')), findsNothing);
+    expect(find.byKey(const Key('pos_kitchen')), findsNothing);
+    await tester.tap(find.byKey(const Key('pos_more')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('pos_dashboard')), findsOneWidget);
+    expect(find.byKey(const Key('pos_shift')), findsNothing);
+    expect(find.byKey(const Key('pos_debts')), findsNothing);
+    expect(find.byKey(const Key('pos_activity')), findsNothing);
+  });
+
   testWidgets('chủ quán xem khách hàng và đơn đã mua', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;

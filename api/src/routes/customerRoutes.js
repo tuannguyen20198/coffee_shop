@@ -1,13 +1,13 @@
-// Danh sách khách hàng (chỉ chủ quán: có số điện thoại và tiền mua của khách).
+// Danh sách khách hàng (cần quyền: có số điện thoại và tiền mua của khách).
 const express = require('express');
-const { requireUser, requireRole } = require('./identity');
+const { can } = require('./identity');
 const repo = require('../repositories/customerRepository');
 const loyalty = require('../repositories/loyaltyRepository');
 const { fail, text } = require('./posInput');
 
 const router = express.Router();
 
-router.get('/pos/admin/customers', requireUser, requireRole('owner'), async (req, res) => {
+router.get('/pos/admin/customers', ...can('customers'), async (req, res) => {
   const q = req.query.q === undefined || req.query.q === '' ? '' : text(req.query.q, 'q', 60);
   const sort = req.query.sort ?? 'recent';
   if (!['recent', 'spent', 'debt'].includes(sort)) fail('sort', 'Sắp xếp theo recent, spent hoặc debt.');

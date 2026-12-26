@@ -47,9 +47,11 @@ router.patch('/pos/admin/attendance/:id', ...ownerOnly, async (req, res) => {
   if (timeOut <= timeIn) fail('time_out', 'Giờ ra phải sau giờ vào.');
   const entryId = id(req.params.id, 'id');
   await db.withTransaction(async (client) => {
+    const old = await repo.times(client, entryId);
     const fixed = await repo.fix(client, entryId, timeIn, timeOut);
     if (!fixed) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy.');
-    await activityRepo.add(client, req.user.id, 'staff', `Sửa giờ công ngày ${fixed.day} của ${fixed.email}: ${timeIn}–${timeOut}`);
+    await activityRepo.add(client, req.user.id, 'staff', `Sửa giờ công ngày ${fixed.day} của ${fixed.email}: ${timeIn}–${timeOut}`,
+      { entity: 'attendance', entityId: entryId, before: old, after: { time_in: timeIn, time_out: timeOut } });
   });
   res.json({ data: { ok: true } });
 });

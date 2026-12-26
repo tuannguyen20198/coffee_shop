@@ -14,6 +14,7 @@ class StaffTab extends StatefulWidget {
 class _StaffTabState extends State<StaffTab> {
   final _email = TextEditingController();
   List<dynamic> _people = [];
+  Map<String, String> _labels = {}; // mã quyền → tên tiếng Việt
   String? _error;
 
   @override
@@ -36,6 +37,10 @@ class _StaffTabState extends State<StaffTab> {
       error = e.fieldErrors['email'] ?? e.message;
     }
     try {
+      if (_labels.isEmpty) {
+        final list = await widget.api.get('/pos/admin/permissions') as List;
+        _labels = {for (final p in list) '${p['key']}': '${p['label']}'};
+      }
       final data = await widget.api.get('/pos/admin/staff');
       if (mounted) {
         setState(() {
@@ -46,6 +51,55 @@ class _StaffTabState extends State<StaffTab> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
+  }
+
+  Future<void> _editRights(Map<String, dynamic> person) async {
+    final chosen = <String>{for (final p in person['permissions'] ?? []) '$p'};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: Text('Quyền của ${person['email']}'),
+          content: SizedBox(
+            width: 420,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final e in _labels.entries)
+                  CheckboxListTile(
+                    key: Key('perm_${e.key}'),
+                    title: Text(e.value),
+                    value: chosen.contains(e.key),
+                    onChanged: (on) => setDialog(
+                      () =>
+                          on == true ? chosen.add(e.key) : chosen.remove(e.key),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Đóng'),
+            ),
+            FilledButton(
+              key: const Key('perm_save'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _run(
+      () => widget.api.send(
+        'PUT',
+        '/pos/admin/staff/${person['id']}/permissions',
+        body: {'permissions': chosen.toList()},
+      ),
+    );
   }
 
   @override
@@ -75,7 +129,14 @@ class _StaffTabState extends State<StaffTab> {
       for (final p in _people)
         ListTile(
           title: Text(p['email']),
-          subtitle: Text(p['role'] == 'owner' ? 'Chủ quán' : 'Nhân viên'),
+          key: Key('staff_${p['id']}'),
+          subtitle: Text(
+            p['role'] == 'owner'
+                ? 'Chủ quán · đủ quyền'
+                : [for (final k in p['permissions'] ?? []) _labels['$k'] ?? k]
+                      .join(', '),
+          ),
+          onTap: p['role'] == 'owner' ? null : () => _editRights(p),
           trailing: p['role'] == 'owner'
               ? null
               : TextButton(

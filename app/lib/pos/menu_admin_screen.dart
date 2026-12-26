@@ -9,8 +9,9 @@ import 'pos_models.dart';
 import 'staff_tab.dart';
 
 class MenuAdminScreen extends StatefulWidget {
-  const MenuAdminScreen({super.key, required this.api});
+  const MenuAdminScreen({super.key, required this.api, required this.isOwner});
   final ApiClient api;
+  final bool isOwner; // chỉ chủ quán quản lý nhân viên
 
   @override
   State<MenuAdminScreen> createState() => _MenuAdminScreenState();
@@ -181,16 +182,16 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
   Widget build(BuildContext context) {
     final menu = _menu;
     return DefaultTabController(
-      length: 4,
+      length: widget.isOwner ? 4 : 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Quản lý thực đơn'),
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Món'),
-              Tab(text: 'Topping'),
-              Tab(text: 'Giảm giá'),
-              Tab(text: 'Nhân viên'),
+              const Tab(text: 'Món'),
+              const Tab(text: 'Topping'),
+              const Tab(text: 'Giảm giá'),
+              if (widget.isOwner) const Tab(text: 'Nhân viên'),
             ],
           ),
         ),
@@ -331,7 +332,7 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                     ],
                   ),
                   DiscountsTab(api: widget.api, products: menu.products),
-                  StaffTab(api: widget.api),
+                  if (widget.isOwner) StaffTab(api: widget.api),
                 ],
               ),
       ),

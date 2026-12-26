@@ -1,6 +1,6 @@
 // /shop/*: khách đặt món, không cần đăng nhập. /pos/online-orders/*: quán xử lý đơn online.
 const express = require('express');
-const { staffOnly } = require('./identity');
+const { can } = require('./identity');
 const online = require('../services/onlineService');
 const { parseItems } = require('./posRoutes');
 const { fail, object, text, optionalText, money, id, phone } = require('./posInput');
@@ -57,21 +57,21 @@ router.post('/shop/orders/lookup', async (req, res) => {
   res.json({ data: await online.lookup(text(b.order_code, 'order_code', 30).toUpperCase(), phone(b.phone)) });
 });
 
-router.get('/pos/online-orders', ...staffOnly, async (req, res) => res.json({ data: await online.listOpen() }));
+router.get('/pos/online-orders', ...can('online'), async (req, res) => res.json({ data: await online.listOpen() }));
 
-router.post('/pos/online-orders/:code/advance', ...staffOnly, async (req, res) => {
+router.post('/pos/online-orders/:code/advance', ...can('online'), async (req, res) => {
   const { progress } = object(req.body, ['progress'], 'body');
   if (!['preparing', 'ready', 'delivering'].includes(progress)) fail('progress', 'Bước là preparing, ready hoặc delivering.');
   res.json({ data: await online.advance(req.params.code, progress) });
 });
 
-router.post('/pos/online-orders/:code/collect', ...staffOnly, async (req, res) => {
+router.post('/pos/online-orders/:code/collect', ...can('online'), async (req, res) => {
   const { payment_method: method } = object(req.body, ['payment_method'], 'body');
   if (!['cash', 'vietqr'].includes(method)) fail('payment_method', 'Thanh toán là cash hoặc vietqr.');
   res.json({ data: await online.collect(req.user.id, req.params.code, method) });
 });
 
-router.post('/pos/online-orders/:code/cancel', ...staffOnly, async (req, res) => {
+router.post('/pos/online-orders/:code/cancel', ...can('online'), async (req, res) => {
   const reason = text(object(req.body, ['reason'], 'body').reason, 'reason');
   res.json({ data: await online.cancel(req.user.id, req.params.code, reason) });
 });

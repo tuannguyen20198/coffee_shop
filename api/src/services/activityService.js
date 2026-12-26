@@ -1,5 +1,6 @@
 // Nhật ký hoạt động: soạn câu tiếng Việt cho từng việc và gộp ba nguồn theo thời gian.
 const repo = require('../repositories/activityRepository');
+const { changes: diff } = require('./auditDiff');
 
 const vnd = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
 
@@ -74,7 +75,9 @@ async function list(day) {
   ];
   return entries
     .sort((a, b) => b.at - a.at)
-    .map(({ time, actor, kind, message }) => ({ time, actor: actor ?? 'Không rõ', kind, message }));
+    .map(({ time, actor, kind, message, before, after }) => ({
+      time, actor: actor ?? 'Không rõ', kind, message, changes: diff(before, after),
+    }));
 }
 
 module.exports = { vnd, itemChanges, itemAdded, discountAdded, settingsChanges, list };

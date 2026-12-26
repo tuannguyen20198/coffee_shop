@@ -1304,6 +1304,28 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /pos/admin/permissions:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Danh sách quyền cấp cho nhân viên (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/staff/{id}/permissions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      tags: [Bán tại quầy]
+      summary: 'Đổi quyền của một nhân viên (chủ quán)'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/discounts:
     get:
       tags: [Bán tại quầy]

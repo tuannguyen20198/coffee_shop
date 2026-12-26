@@ -1,6 +1,6 @@
 // Cài đặt quán cơm (chỉ chủ quán): giờ mở cửa, nhận đơn online, ảnh QR ngân hàng.
 const express = require('express');
-const { requireUser, requireRole } = require('./identity');
+const { can } = require('./identity');
 const repo = require('../repositories/settingsRepository');
 const { acceptingOnline } = require('../services/settingsService');
 const db = require('../repositories/db');
@@ -9,12 +9,12 @@ const { settingsChanges } = require('../services/activityService');
 const { fail, object, text, money } = require('./posInput');
 
 const router = express.Router();
-const ownerOnly = [requireUser, requireRole('owner')];
+const manage = can('settings');
 const view = (s) => ({ ...s, accepting_online: acceptingOnline(s, new Date()) });
 
-router.get('/pos/admin/settings', ...ownerOnly, async (req, res) => res.json({ data: view(await repo.get()) }));
+router.get('/pos/admin/settings', ...manage, async (req, res) => res.json({ data: view(await repo.get()) }));
 
-router.put('/pos/admin/settings', ...ownerOnly, async (req, res) => {
+router.put('/pos/admin/settings', ...manage, async (req, res) => {
   const b = object(req.body, ['open_time', 'close_time', 'online_mode', 'qr_image_url',
     'delivery_enabled', 'delivery_fee', 'free_delivery_from', 'loyalty_enabled'], 'body');
   const time = (v, field) => {
@@ -49,7 +49,9 @@ router.put('/pos/admin/settings', ...ownerOnly, async (req, res) => {
   const saved = await db.withTransaction(async (client) => {
     const before = await repo.get(client);
     const after = await repo.save({ ...before, ...delivery, ...input }, client);
-    for (const message of settingsChanges(before, after)) await activityRepo.add(client, req.user.id, 'settings', message);
+    for (const [i, message] of settingsChanges(before, after).entries()) {
+      await activityRepo.add(client, req.user.id, 'settings', message, i === 0 ? { entity: 'settings', before, after } : {});
+    }
     return after;
   });
   res.json({ data: view(saved) });

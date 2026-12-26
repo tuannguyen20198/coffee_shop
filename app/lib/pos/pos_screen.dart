@@ -155,6 +155,13 @@ class _PosScreenState extends State<PosScreen> {
 
   bool get _isOwner => widget.auth.user?.role == 'owner';
 
+  /// Ẩn nút theo quyền; server mới là nơi chặn. Chưa tải xong thì chưa hiện.
+  bool _can(String permission) =>
+      _isOwner || (_menu?.permissions.contains(permission) ?? false);
+
+  /// Mục ở thanh dưới: chờ tải xong mới bỏ bớt, để thanh không nhảy.
+  bool _tabAllowed(String permission) => _menu == null || _can(permission);
+
   Future<void> _open(Widget screen) async {
     await Navigator.push(
       context,
@@ -165,9 +172,14 @@ class _PosScreenState extends State<PosScreen> {
 
   Widget _kitchen() => KitchenScreen(api: widget.auth.api);
   Widget _onlineOrders() => OnlineOrdersScreen(api: widget.auth.api);
-  Widget _orders() => OrdersScreen(api: widget.auth.api, canCancel: _isOwner);
-  Widget _tables(PosMenu menu) =>
-      TablesScreen(api: widget.auth.api, menu: menu, isOwner: _isOwner);
+  Widget _orders() =>
+      OrdersScreen(api: widget.auth.api, canCancel: _can('cancel_order'));
+  Widget _tables(PosMenu menu) => TablesScreen(
+    api: widget.auth.api,
+    menu: menu,
+    isOwner: _can('settings'), // thêm, đổi tên, ẩn bàn
+    canRemoveServed: _can('remove_served'),
+  );
 
   List<_Action> get _menuActions => [
     _Action(
@@ -176,56 +188,62 @@ class _PosScreenState extends State<PosScreen> {
       Icons.schedule,
       () => _open(AttendanceScreen(api: widget.auth.api, isOwner: _isOwner)),
     ),
-    _Action(
-      'pos_debts',
-      'Sổ nợ',
-      Icons.menu_book,
-      () => _open(DebtsScreen(api: widget.auth.api)),
-    ),
-    _Action(
-      'pos_shift',
-      'Chốt ca',
-      Icons.point_of_sale,
-      () => _open(ShiftScreen(api: widget.auth.api, isOwner: _isOwner)),
-    ),
-    if (_isOwner) ...[
+    if (_can('debt_collect'))
+      _Action(
+        'pos_debts',
+        'Sổ nợ',
+        Icons.menu_book,
+        () => _open(DebtsScreen(api: widget.auth.api)),
+      ),
+    if (_can('shift'))
+      _Action(
+        'pos_shift',
+        'Chốt ca',
+        Icons.point_of_sale,
+        () => _open(ShiftScreen(api: widget.auth.api, isOwner: _isOwner)),
+      ),
+    if (_can('reports'))
       _Action(
         'pos_dashboard',
         'Doanh thu',
         Icons.bar_chart,
         () => _open(DashboardScreen(api: widget.auth.api)),
       ),
+    if (_can('customers'))
       _Action(
         'pos_customers',
         'Khách hàng',
         Icons.people,
         () => _open(CustomersScreen(api: widget.auth.api)),
       ),
+    if (_can('stock'))
       _Action(
         'pos_stock',
         'Kho và lợi nhuận',
         Icons.inventory_2,
         () => _open(StockScreen(api: widget.auth.api)),
       ),
+    if (_can('menu'))
       _Action(
         'pos_menu_admin',
         'Quản lý thực đơn',
         Icons.restaurant_menu,
-        () => _open(MenuAdminScreen(api: widget.auth.api)),
+        () => _open(MenuAdminScreen(api: widget.auth.api, isOwner: _isOwner)),
       ),
+    if (_isOwner)
       _Action(
         'pos_activity',
         'Nhật ký hoạt động',
         Icons.history,
         () => _open(ActivityScreen(api: widget.auth.api)),
       ),
+    if (_can('settings'))
       _Action(
         'pos_settings',
         'Cài đặt',
         Icons.settings,
         () => _open(SettingsScreen(api: widget.auth.api)),
       ),
-    ],
     _Action(
       'pos_chime',
       chimeOn ? 'Tắt chuông báo' : 'Bật chuông báo',
@@ -268,6 +286,14 @@ class _PosScreenState extends State<PosScreen> {
       4 => _orders(),
       _ => _sellScreen(wide),
     };
+    // Mã mục (như `_tab`) của những mục được phép.
+    final tabs = [
+      0,
+      if (_tabAllowed('tables')) 1,
+      if (_tabAllowed('online')) 2,
+      if (_tabAllowed('kitchen')) 3,
+      4,
+    ];
     return PopScope(
       canPop: _tab == 0,
       // Nút quay lại của Android: về mục Bán thay vì thoát app.
@@ -277,34 +303,37 @@ class _PosScreenState extends State<PosScreen> {
       child: Scaffold(
         body: body,
         bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: _selectTab,
+          selectedIndex: tabs.contains(_tab) ? tabs.indexOf(_tab) : 0,
+          onDestinationSelected: (i) => _selectTab(tabs[i]),
           destinations: [
-            const NavigationDestination(
-              key: Key('pos_sell'),
-              icon: Icon(Icons.storefront),
-              label: 'Bán',
-            ),
-            const NavigationDestination(
-              key: Key('pos_tables'),
-              icon: Icon(Icons.table_restaurant),
-              label: 'Bàn',
-            ),
-            NavigationDestination(
-              key: const Key('pos_online'),
-              icon: _onlineIcon,
-              label: 'Online',
-            ),
-            const NavigationDestination(
-              key: Key('pos_kitchen'),
-              icon: Icon(Icons.soup_kitchen),
-              label: 'Bếp',
-            ),
-            const NavigationDestination(
-              key: Key('pos_orders'),
-              icon: Icon(Icons.receipt_long),
-              label: 'Đơn hàng',
-            ),
+            for (final tab in tabs)
+              switch (tab) {
+                0 => const NavigationDestination(
+                  key: Key('pos_sell'),
+                  icon: Icon(Icons.storefront),
+                  label: 'Bán',
+                ),
+                1 => const NavigationDestination(
+                  key: Key('pos_tables'),
+                  icon: Icon(Icons.table_restaurant),
+                  label: 'Bàn',
+                ),
+                2 => NavigationDestination(
+                  key: const Key('pos_online'),
+                  icon: _onlineIcon,
+                  label: 'Online',
+                ),
+                3 => const NavigationDestination(
+                  key: Key('pos_kitchen'),
+                  icon: Icon(Icons.soup_kitchen),
+                  label: 'Bếp',
+                ),
+                _ => const NavigationDestination(
+                  key: Key('pos_orders'),
+                  icon: Icon(Icons.receipt_long),
+                  label: 'Đơn hàng',
+                ),
+              },
           ],
         ),
       ),
@@ -319,37 +348,40 @@ class _PosScreenState extends State<PosScreen> {
           // Màn rộng: đủ chỗ nên để hết lên thanh tiêu đề. Màn hẹp: các màn hay
           // dùng nằm ở thanh dưới, phần còn lại gom vào nút ⋮.
           if (wide) ...[
-            IconButton(
-              key: const Key('pos_tables'),
-              tooltip: 'Bàn',
-              // Không khóa nút lúc đang tải thực đơn, để khỏi nhấp nháy mờ.
-              onPressed: () {
-                final menu = _menu;
-                if (menu != null) _open(_tables(menu));
-              },
-              icon: const Icon(Icons.table_restaurant),
-            ),
-            IconButton(
-              key: const Key('pos_online'),
-              tooltip: 'Đơn online',
-              onPressed: () async {
-                await _open(_onlineOrders());
-                await _checkOnline();
-              },
-              icon: _onlineIcon,
-            ),
+            if (_tabAllowed('tables'))
+              IconButton(
+                key: const Key('pos_tables'),
+                tooltip: 'Bàn',
+                // Không khóa nút lúc đang tải thực đơn, để khỏi nhấp nháy mờ.
+                onPressed: () {
+                  final menu = _menu;
+                  if (menu != null) _open(_tables(menu));
+                },
+                icon: const Icon(Icons.table_restaurant),
+              ),
+            if (_tabAllowed('online'))
+              IconButton(
+                key: const Key('pos_online'),
+                tooltip: 'Đơn online',
+                onPressed: () async {
+                  await _open(_onlineOrders());
+                  await _checkOnline();
+                },
+                icon: _onlineIcon,
+              ),
             IconButton(
               key: const Key('pos_orders'),
               tooltip: 'Đơn hàng',
               onPressed: () => _open(_orders()),
               icon: const Icon(Icons.receipt_long),
             ),
-            IconButton(
-              key: const Key('pos_kitchen'),
-              tooltip: 'Màn hình bếp',
-              onPressed: () => _open(_kitchen()),
-              icon: const Icon(Icons.soup_kitchen),
-            ),
+            if (_tabAllowed('kitchen'))
+              IconButton(
+                key: const Key('pos_kitchen'),
+                tooltip: 'Màn hình bếp',
+                onPressed: () => _open(_kitchen()),
+                icon: const Icon(Icons.soup_kitchen),
+              ),
             for (final a in _menuActions)
               IconButton(
                 key: Key(a.key),
@@ -429,7 +461,11 @@ class _PosScreenState extends State<PosScreen> {
               products[i],
               // Món hết: chạm vào là hỏi bán lại, không thêm vào giỏ.
               (p) {
-                if (p.soldOut) {
+                if (!_can('sell')) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Bạn không được bán hàng.')),
+                  );
+                } else if (p.soldOut) {
                   _toggleSoldOut(p);
                 } else if (p.remaining == 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -444,7 +480,9 @@ class _PosScreenState extends State<PosScreen> {
                   _cart.add(p);
                 }
               },
-              onLongPress: () => _toggleSoldOut(products[i]),
+              onLongPress: _can('sell')
+                  ? () => _toggleSoldOut(products[i])
+                  : null,
             ),
           );
     final cart = _CartPanel(
@@ -455,6 +493,7 @@ class _PosScreenState extends State<PosScreen> {
       api: widget.auth.api,
       onSold: _load, // để số suất còn lại cập nhật
       loyalty: menu.loyaltyEnabled,
+      canDebt: _can('debt_sell'),
     );
 
     if (wide) {
@@ -510,8 +549,10 @@ class _CartPanel extends StatelessWidget {
     required this.qrImageUrl,
     required this.onSold,
     required this.loyalty,
+    required this.canDebt,
   });
   final bool loyalty; // quán có bật tích điểm
+  final bool canDebt;
   final VoidCallback onSold;
   final String? qrImageUrl;
   final List<String> discountCodes;
@@ -727,13 +768,14 @@ class _CartPanel extends StatelessWidget {
                       : () => _pay(context, transfer: true),
                   child: const Text('Chuyển khoản'),
                 ),
-                TextButton(
-                  key: const Key('pos_pay_debt'),
-                  onPressed: cart.lines.isEmpty || cart.redeem
-                      ? null
-                      : () => _pay(context, debt: true),
-                  child: const Text('Ghi nợ'),
-                ),
+                if (canDebt)
+                  TextButton(
+                    key: const Key('pos_pay_debt'),
+                    onPressed: cart.lines.isEmpty || cart.redeem
+                        ? null
+                        : () => _pay(context, debt: true),
+                    child: const Text('Ghi nợ'),
+                  ),
               ],
             ),
           ),

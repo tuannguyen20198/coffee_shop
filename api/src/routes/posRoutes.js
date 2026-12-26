@@ -1,6 +1,8 @@
 // API bán tại quầy (/pos/*). Bán hàng: nhân viên và chủ quán. Sửa giá, hủy đơn, báo cáo: chỉ chủ quán.
 const express = require('express');
-const { requireUser, requireRole, staffOnly } = require('./identity');
+const { requireUser, requireRole, staffOnly, can, forbidden } = require('./identity');
+const permissions = require('../services/permissions');
+const permissionRepo = require('../repositories/permissionRepository');
 const { AppError } = require('../errors');
 const repo = require('../repositories/posRepository');
 const posService = require('../services/posService');
@@ -86,16 +88,18 @@ function parseDiscount(body) {
 
 router.get('/pos/menu', ...staffOnly, async (req, res) => {
   const s = await settings.get();
-  res.json({ data: { ...(await repo.menu()), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
+  res.json({ data: { ...(await repo.menu()), permissions: await permissions.permissionsOf(req.user), qr_image_url: s.qr_image_url, loyalty: { enabled: s.loyalty_enabled, needed: loyalty.NEEDED } } });
 });
 
-router.post('/pos/orders', ...staffOnly, async (req, res) => {
-  const { order, created } = await posService.createOrder(req.user.id, parseOrder(req.body));
+router.post('/pos/orders', ...can('sell'), async (req, res) => {
+  const input = parseOrder(req.body);
+  if (input.paymentMethod === 'debt' && !(await permissions.allowed(req.user, 'debt_sell'))) throw forbidden();
+  const { order, created } = await posService.createOrder(req.user.id, input);
   res.status(created ? 201 : 200).json({ data: order });
 });
 
 // Xem trước tổng tiền sau giảm, không tạo đơn.
-router.post('/pos/quote', ...staffOnly, async (req, res) => {
+router.post('/pos/quote', ...can('sell'), async (req, res) => {
   const body = object(req.body, ['items', 'discount_code', 'phone', 'redeem'], 'body');
   res.json({
     data: await posService.quote({
@@ -119,12 +123,12 @@ router.get('/pos/orders/search', ...staffOnly, async (req, res) => {
   res.json({ data: await posService.searchOrders(q) });
 });
 
-router.post('/pos/orders/:code/cancel', ...ownerOnly, async (req, res) => {
+router.post('/pos/orders/:code/cancel', ...can('cancel_order'), async (req, res) => {
   const reason = text(object(req.body, ['reason'], 'body').reason, 'reason');
   res.json({ data: await posService.cancelOrder(req.user.id, req.params.code, reason) });
 });
 
-router.get('/pos/reports/day', ...ownerOnly, async (req, res) => {
+router.get('/pos/reports/day', ...can('reports'), async (req, res) => {
   res.json({ data: await posService.dayReport(day(req.query.date), period(req.query.period)) });
 });
 
@@ -187,11 +191,16 @@ const logged = (userId, work, describe, before) => db.withTransaction(async (cli
   const old = before ? await before(client) : undefined;
   const row = await work(client);
   if (row) {
-    for (const e of describe(row, old)) await activityRepo.add(client, userId, e.kind, e.message);
+    for (const e of describe(row, old)) await activityRepo.add(client, userId, e.kind, e.message, e);
   }
   return row;
 });
-const added = (label) => (row) => [{ kind: 'menu', message: activity.itemAdded(label, row) }];
+const added = (label, entity) => (row) => [
+  { kind: 'menu', message: activity.itemAdded(label, row), entity, entityId: row.id, after: row },
+];
+// Gắn dữ liệu trước / sau vào dòng đầu; các dòng sau cùng một lần sửa không lặp lại.
+const audited = (entries, detail) => entries.map((e, i) => (i === 0 ? { ...e, ...detail } : e));
+const menuCan = can('menu');
 
 // Lỗi trùng tên / nhóm không có từ database → câu tiếng Việt.
 async function save(res, status, action) {
@@ -206,19 +215,25 @@ async function save(res, status, action) {
   }
 }
 
-router.post('/pos/admin/categories', ...ownerOnly, async (req, res) => {
+const categoryLog = (message, detail) => ({ kind: 'menu', message, entity: 'category', ...detail });
+router.post('/pos/admin/categories', ...menuCan, async (req, res) => {
   const name = text(object(req.body, ['name'], 'body').name, 'name', 60);
-  await save(res, 201, () => repo.insertCategory(name));
+  await save(res, 201, () => logged(req.user.id, (c) => repo.insertCategory(name, c),
+    (row) => [categoryLog(`Thêm nhóm món ${row.name}`, { entityId: row.id, after: row })]));
 });
-router.patch('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
+router.patch('/pos/admin/categories/:id', ...menuCan, async (req, res) => {
   const name = text(object(req.body, ['name'], 'body').name, 'name', 60);
-  await save(res, 200, () => repo.renameCategory(id(req.params.id, 'id'), name));
+  const categoryId = id(req.params.id, 'id');
+  await save(res, 200, () => logged(req.user.id, (c) => repo.renameCategory(categoryId, name, c),
+    (row, old) => [categoryLog(`Đổi tên nhóm "${old.name}" → "${row.name}"`, { entityId: row.id, before: old, after: row })],
+    (c) => repo.lockCategory(c, categoryId)));
 });
 // Chỉ xóa được nhóm trống: món không xóa hẳn (đơn cũ còn trỏ tới) nên nhóm có món phải giữ.
-router.delete('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
+router.delete('/pos/admin/categories/:id', ...menuCan, async (req, res) => {
   const categoryId = id(req.params.id, 'id');
   try {
-    const row = await repo.deleteCategory(categoryId);
+    const row = await logged(req.user.id, (c) => repo.deleteCategory(categoryId, c),
+      (deleted) => [categoryLog(`Xóa nhóm món ${deleted.name}`, { entityId: deleted.id, before: deleted })]);
     if (!row) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy.');
     res.json({ data: row });
   } catch (err) {
@@ -229,41 +244,51 @@ router.delete('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
     throw err;
   }
 });
-router.post('/pos/admin/products', ...ownerOnly, async (req, res) => {
+router.post('/pos/admin/products', ...menuCan, async (req, res) => {
   const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'daily_limit', 'earns_point', 'combo_items'], true);
   if (!input.category_id) fail('category_id', 'Chọn nhóm món.');
   await save(res, 201, () => logged(req.user.id, async (c) => saveCombo(c, await repo.insertProduct(input, c), input.combo_items),
-    added('món')));
+    added('món', 'product')));
 });
-router.patch('/pos/admin/products/:id', ...ownerOnly, async (req, res) => {
+router.patch('/pos/admin/products/:id', ...menuCan, async (req, res) => {
   const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'is_hidden', 'daily_limit', 'earns_point', 'combo_items'], false);
   const productId = id(req.params.id, 'id');
   await save(res, 200, () => logged(req.user.id,
-    async (c) => saveCombo(c, await repo.updateProduct(productId, input, c), input.combo_items),
-    (row, old) => [
-      ...activity.itemChanges('món', old, row),
-      ...(row.combo_items ? [{ kind: 'menu', message: `Sửa thành phần combo ${row.name}` }] : []),
-    ],
-    (c) => repo.lockProduct(c, productId)));
+    async (c) => {
+      const row = await saveCombo(c, await repo.updateProduct(productId, input, c), input.combo_items);
+      return row && { ...row, combo_items: await repo.comboSummary(c, productId) };
+    },
+    (row, old) => {
+      const comboChanged = input.combo_items !== undefined && old.combo_items.join() !== row.combo_items.join();
+      return audited([
+        ...activity.itemChanges('món', old, row),
+        ...(comboChanged ? [{ kind: 'menu', message: `Sửa thành phần combo ${row.name}` }] : []),
+      ], { entity: 'product', entityId: productId, before: old, after: row });
+    },
+    async (c) => ({ ...(await repo.lockProduct(c, productId)), combo_items: await repo.comboSummary(c, productId) })));
 });
-router.post('/pos/admin/toppings', ...ownerOnly, async (req, res) => {
+router.post('/pos/admin/toppings', ...menuCan, async (req, res) => {
   const input = fields(req.body, ['name', 'price'], true);
-  await save(res, 201, () => logged(req.user.id, (c) => repo.insertTopping(input, c), added('topping')));
+  await save(res, 201, () => logged(req.user.id, (c) => repo.insertTopping(input, c), added('topping', 'topping')));
 });
-router.patch('/pos/admin/toppings/:id', ...ownerOnly, async (req, res) => {
+router.patch('/pos/admin/toppings/:id', ...menuCan, async (req, res) => {
   const input = fields(req.body, ['name', 'price', 'is_hidden'], false);
   const toppingId = id(req.params.id, 'id');
   await save(res, 200, () => logged(req.user.id, (c) => repo.updateTopping(toppingId, input, c),
-    (row, old) => activity.itemChanges('topping', old, row), (c) => repo.lockTopping(c, toppingId)));
+    (row, old) => audited(activity.itemChanges('topping', old, row), { entity: 'topping', entityId: toppingId, before: old, after: row }),
+    (c) => repo.lockTopping(c, toppingId)));
 });
 
 // Báo hết món trong ngày: nhân viên đứng quầy cũng làm được.
-router.post('/pos/products/:id/sold-out', ...staffOnly, async (req, res) => {
+router.post('/pos/products/:id/sold-out', ...can('sell'), async (req, res) => {
   const { sold_out: soldOut } = object(req.body, ['sold_out'], 'body');
   if (typeof soldOut !== 'boolean') fail('sold_out', 'sold_out phải là true hoặc false.');
   const productId = id(req.params.id, 'id');
   await save(res, 200, () => logged(req.user.id, (c) => repo.setSoldOut(c, productId, soldOut),
-    (p) => [{ kind: 'menu', message: soldOut ? `Báo hết món ${p.name} (hôm nay)` : `Bán lại món ${p.name}` }]));
+    (p, old) => [{
+      kind: 'menu', message: soldOut ? `Báo hết món ${p.name} (hôm nay)` : `Bán lại món ${p.name}`,
+      entity: 'product', entityId: productId, before: { sold_out: old.sold_out }, after: { sold_out: soldOut },
+    }], (c) => repo.lockProduct(c, productId)));
 });
 
 function idList(body) {
@@ -273,21 +298,23 @@ function idList(body) {
   if (new Set(parsed).size !== parsed.length) fail('ids', 'Mã bị lặp.');
   return parsed;
 }
-router.put('/pos/admin/products/order', ...ownerOnly, async (req, res) => {
+router.put('/pos/admin/products/order', ...menuCan, async (req, res) => {
   await repo.reorderProducts(idList(req.body));
+  await activityRepo.add(db, req.user.id, 'menu', 'Đổi thứ tự món');
   res.json({ data: { ok: true } });
 });
-router.put('/pos/admin/categories/order', ...ownerOnly, async (req, res) => {
+router.put('/pos/admin/categories/order', ...menuCan, async (req, res) => {
   await repo.reorderCategories(idList(req.body));
+  await activityRepo.add(db, req.user.id, 'menu', 'Đổi thứ tự nhóm món');
   res.json({ data: { ok: true } });
 });
 
-router.get('/pos/admin/discounts', ...ownerOnly, async (req, res) => res.json({ data: await repo.listDiscounts() }));
-router.post('/pos/admin/discounts', ...ownerOnly, async (req, res) => {
+router.get('/pos/admin/discounts', ...menuCan, async (req, res) => res.json({ data: await repo.listDiscounts() }));
+router.post('/pos/admin/discounts', ...menuCan, async (req, res) => {
   const input = parseDiscount(req.body);
   try {
     const row = await logged(req.user.id, (c) => repo.insertDiscount(input, c),
-      (d) => [{ kind: 'discount', message: activity.discountAdded(d) }]);
+      (d) => [{ kind: 'discount', message: activity.discountAdded(d), entity: 'discount', entityId: d.id, after: d }]);
     res.status(201).json({ data: row });
   } catch (err) {
     if (err.code === '23505') fail('code', 'Mã này đã có.');
@@ -295,28 +322,74 @@ router.post('/pos/admin/discounts', ...ownerOnly, async (req, res) => {
     throw err;
   }
 });
-router.patch('/pos/admin/discounts/:id', ...ownerOnly, async (req, res) => {
+router.patch('/pos/admin/discounts/:id', ...menuCan, async (req, res) => {
   const { is_active } = object(req.body, ['is_active'], 'body');
   if (typeof is_active !== 'boolean') fail('is_active', 'is_active phải là true hoặc false.');
   const discountId = id(req.params.id, 'id');
   await save(res, 200, () => logged(req.user.id, (c) => repo.setDiscountActive(discountId, is_active, c),
-    (d) => [{ kind: 'discount', message: `${d.is_active ? 'Bật' : 'Tắt'} mã giảm giá ${d.code}` }]));
+    (d, old) => [{
+      kind: 'discount', message: `${d.is_active ? 'Bật' : 'Tắt'} mã giảm giá ${d.code}`,
+      entity: 'discount', entityId: discountId, before: old, after: d,
+    }], (c) => repo.lockDiscount(c, discountId)));
 });
 
-router.get('/pos/admin/staff', ...ownerOnly, async (req, res) => res.json({ data: await repo.listStaff() }));
+// Nhân viên và quyền: chỉ chủ quán, không cấp quyền này cho ai.
+const staffView = async (u) => ({ ...u, permissions: await permissions.permissionsOf(u) });
+const labels = (keys) => permissions.KEYS.filter((k) => keys.includes(k)).map(permissions.label);
+
+router.get('/pos/admin/permissions', ...ownerOnly, (req, res) => res.json({ data: permissions.PERMISSIONS }));
+router.get('/pos/admin/staff', ...ownerOnly, async (req, res) =>
+  res.json({ data: await Promise.all((await repo.listStaff()).map(staffView)) }));
 router.post('/pos/admin/staff', ...ownerOnly, async (req, res) => {
   const email = text(object(req.body, ['email'], 'body').email, 'email', 200).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('email', 'Email không đúng định dạng.');
-  const row = await logged(req.user.id, (c) => repo.addStaff(email, c),
-    (u) => [{ kind: 'staff', message: `Cấp quyền nhân viên cho ${u.email}` }]);
+  const row = await logged(req.user.id, async (c) => {
+    const role = await repo.roleOf(c, email);
+    const user = await repo.addStaff(email, c);
+    if (!user) return user;
+    // Đang là nhân viên rồi thì giữ nguyên quyền đã chỉnh.
+    if (role !== 'staff') await permissionRepo.replace(c, user.id, permissions.NEW_STAFF);
+    return { ...user, previous: role ?? null, permissions: await permissionRepo.list(user.id, c) };
+  }, (u) => [{
+    kind: 'staff', message: `Cấp quyền nhân viên cho ${u.email}`, entity: 'staff', entityId: u.id,
+    before: u.previous && { role: u.previous }, after: { role: 'staff', permissions: labels(u.permissions) },
+  }]);
   if (!row) fail('email', 'Đây là tài khoản chủ quán.');
-  res.status(201).json({ data: row });
+  res.status(201).json({ data: { id: row.id, email: row.email, role: row.role, permissions: row.permissions } });
+});
+router.put('/pos/admin/staff/:id/permissions', ...ownerOnly, async (req, res) => {
+  const list = object(req.body, ['permissions'], 'body').permissions;
+  if (!Array.isArray(list) || list.some((p) => !permissions.KEYS.includes(p)) || new Set(list).size !== list.length) {
+    fail('permissions', 'Danh sách quyền không đúng.');
+  }
+  const staffId = id(req.params.id, 'id');
+  await save(res, 200, () => logged(req.user.id,
+    async (c) => {
+      const user = await repo.lockStaff(c, staffId);
+      if (!user) return user;
+      await permissionRepo.replace(c, staffId, list);
+      return { ...user, permissions: list };
+    },
+    (u, old) => [{
+      kind: 'staff', message: `Đổi quyền của ${u.email}`, entity: 'staff', entityId: u.id,
+      before: { permissions: labels(old) }, after: { permissions: labels(u.permissions) },
+    }],
+    (c) => permissionRepo.list(staffId, c)));
 });
 // Thu quyền nhân viên: có hiệu lực ngay, vì vai trò được đọc lại từ database ở mỗi lần gọi.
 router.delete('/pos/admin/staff/:id', ...ownerOnly, async (req, res) => {
   const staffId = id(req.params.id, 'id');
-  await save(res, 200, () => logged(req.user.id, (c) => repo.removeStaff(staffId, c),
-    (u) => [{ kind: 'staff', message: `Thu quyền nhân viên của ${u.email}` }]));
+  await save(res, 200, () => logged(req.user.id,
+    async (c) => {
+      const user = await repo.removeStaff(staffId, c);
+      if (user) await permissionRepo.replace(c, staffId, []);
+      return user;
+    },
+    (u, old) => [{
+      kind: 'staff', message: `Thu quyền nhân viên của ${u.email}`, entity: 'staff', entityId: u.id,
+      before: { role: 'staff', permissions: labels(old) }, after: { role: 'customer' },
+    }],
+    (c) => permissionRepo.list(staffId, c)));
 });
 
 module.exports = router;

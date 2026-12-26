@@ -145,6 +145,7 @@ ApiClient _api(String role, List<String> calls) => ApiClient(
       '/pos/orders',
       '/pos/admin/discounts',
       '/pos/admin/staff',
+      '/pos/admin/permissions',
       '/pos/admin/recipes',
     ];
     return _json(

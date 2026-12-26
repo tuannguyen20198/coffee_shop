@@ -186,8 +186,8 @@ async function report(day, period = 'day') {
 }
 
 // Chủ quán quản lý thực đơn.
-async function insertCategory(name) {
-  const { rows } = await db.query(
+async function insertCategory(name, client = db) {
+  const { rows } = await client.query(
     `INSERT INTO categories (name, sort_order)
      VALUES ($1, (SELECT coalesce(max(sort_order), 0) + 1 FROM categories)) RETURNING id, name`,
     [name],
@@ -195,13 +195,17 @@ async function insertCategory(name) {
   return rows[0];
 }
 
-async function renameCategory(id, name) {
-  const { rows } = await db.query('UPDATE categories SET name = $2 WHERE id = $1 RETURNING id, name', [id, name]);
+async function renameCategory(id, name, client = db) {
+  const { rows } = await client.query('UPDATE categories SET name = $2 WHERE id = $1 RETURNING id, name', [id, name]);
   return rows[0];
 }
 
-async function deleteCategory(id) {
-  const { rows } = await db.query('DELETE FROM categories WHERE id = $1 RETURNING id, name', [id]);
+async function lockCategory(client, id) {
+  return (await client.query('SELECT id, name FROM categories WHERE id = $1 FOR UPDATE', [id])).rows[0];
+}
+
+async function deleteCategory(id, client = db) {
+  const { rows } = await client.query('DELETE FROM categories WHERE id = $1 RETURNING id, name', [id]);
   return rows[0];
 }
 
@@ -250,7 +254,7 @@ async function updateTopping(id, t, client = db) {
 
 // Bản ghi trước khi sửa, khóa tới hết giao dịch để ghi nhật ký đúng "từ → sang".
 async function lockProduct(client, id) {
-  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden, daily_limit, earns_point FROM products WHERE id = $1 FOR UPDATE', [id]);
+  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden, daily_limit, earns_point, coalesce(sold_out_on = (now() AT TIME ZONE \'Asia/Ho_Chi_Minh\')::date, false) AS sold_out FROM products WHERE id = $1 FOR UPDATE', [id]);
   return rows[0];
 }
 
@@ -300,6 +304,12 @@ async function setComboItems(client, comboId, items) {
   return true;
 }
 
+// Thành phần combo dạng chữ, cho nhật ký.
+async function comboSummary(client, comboId) {
+  const { rows } = await client.query(`${COMBO_ITEMS} WHERE c.combo_id = $1 ORDER BY p.name`, [comboId]);
+  return rows.map((r) => `${r.name} × ${r.quantity}`);
+}
+
 // Mã giảm giá tại quầy.
 const DISCOUNT_COLUMNS = `id, code, discount_type, discount_value, product_id, min_total,
   to_char(starts_on, 'YYYY-MM-DD') AS starts_on, to_char(ends_on, 'YYYY-MM-DD') AS ends_on,
@@ -332,6 +342,10 @@ async function insertDiscount(d, client = db) {
   return rows[0];
 }
 
+async function lockDiscount(client, id) {
+  return (await client.query(`SELECT ${DISCOUNT_COLUMNS} FROM pos_discounts WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+}
+
 async function setDiscountActive(id, active, client = db) {
   const { rows } = await client.query(
     `UPDATE pos_discounts SET is_active = $2 WHERE id = $1 RETURNING ${DISCOUNT_COLUMNS}`,
@@ -343,6 +357,14 @@ async function setDiscountActive(id, active, client = db) {
 // Nhân viên quán.
 async function listStaff() {
   return (await db.query("SELECT id, email, role FROM users WHERE role IN ('staff','owner') AND deleted_at IS NULL ORDER BY role, email")).rows;
+}
+
+async function roleOf(client, email) {
+  return (await client.query('SELECT role FROM users WHERE lower(email) = lower($1) FOR UPDATE', [email])).rows[0]?.role;
+}
+
+async function lockStaff(client, id) {
+  return (await client.query("SELECT id, email, role FROM users WHERE id = $1 AND role = 'staff' FOR UPDATE", [id])).rows[0];
 }
 
 // Email chưa có thì tạo; đã là khách thì nâng thành nhân viên; chủ quán thì không đổi (trả undefined).
@@ -365,6 +387,7 @@ async function removeStaff(id, client = db) {
 }
 
 module.exports = {
+  roleOf, lockStaff, lockCategory, comboSummary, lockDiscount,
   setSoldOut, reorderProducts, reorderCategories, lockProduct, lockTopping, findDiscount, listDiscounts, insertDiscount, setDiscountActive, listStaff, addStaff, removeStaff,
   setComboItems, insertLines, menu, findProducts, findToppings, lockOrderCodes, nextOrderCode, insertOrder, findByRequestId, findByCode,
   search, listByDay, listOpenOnline, cancel, report, insertCategory, renameCategory, deleteCategory, insertProduct, updateProduct, insertTopping, updateTopping,

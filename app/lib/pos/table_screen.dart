@@ -20,12 +20,12 @@ class TableScreen extends StatefulWidget {
     required this.api,
     required this.menu,
     required this.tableId,
-    required this.isOwner,
+    required this.canRemoveServed,
   });
   final ApiClient api;
   final PosMenu menu;
   final int tableId;
-  final bool isOwner;
+  final bool canRemoveServed;
 
   @override
   State<TableScreen> createState() => _TableScreenState();
@@ -311,7 +311,8 @@ class _TableScreenState extends State<TableScreen> {
                                   ),
                                   // Món đã bưng ra chỉ chủ quán bỏ được.
                                   secondary:
-                                      widget.isOwner || i['served'] != true
+                                      widget.canRemoveServed ||
+                                          i['served'] != true
                                       ? IconButton(
                                           key: Key('remove_${i['id']}'),
                                           tooltip: 'Bỏ món',

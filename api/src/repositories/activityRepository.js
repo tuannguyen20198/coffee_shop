@@ -3,8 +3,12 @@ const db = require('./db');
 
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 
-async function add(client, userId, kind, message) {
-  await client.query('INSERT INTO pos_activity (user_id, kind, message) VALUES ($1, $2, $3)', [userId, kind, message]);
+// detail: { entity, entityId, before, after } của thứ bị sửa.
+async function add(client, userId, kind, message, { entity = null, entityId = null, before = null, after = null } = {}) {
+  await client.query(
+    'INSERT INTO pos_activity (user_id, kind, message, entity, entity_id, before, after) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    [userId, kind, message, entity, entityId, before && JSON.stringify(before), after && JSON.stringify(after)],
+  );
 }
 
 // Đơn bị hủy trong ngày. Đơn bàn tự hủy vì bỏ hết món thì đã hiện ở phần bỏ món.
@@ -36,7 +40,7 @@ async function removedItems(day) {
 
 async function changes(day) {
   const { rows } = await db.query(
-    `SELECT a.at, to_char(a.at ${VN}, 'HH24:MI') AS time, u.email AS actor, a.kind, a.message
+    `SELECT a.at, to_char(a.at ${VN}, 'HH24:MI') AS time, u.email AS actor, a.kind, a.message, a.before, a.after
        FROM pos_activity a LEFT JOIN users u ON u.id = a.user_id
       WHERE (a.at ${VN})::date = $1::date`,
     [day],

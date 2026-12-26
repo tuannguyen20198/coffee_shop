@@ -64,8 +64,8 @@ async function removeItem(user, tableId, itemId) {
     const order = await need(client, tableId);
     const item = await tables.findItem(client, order.id, itemId);
     if (!item) throw notFound('Không có món này.');
-    if (item.served && user.role !== 'owner') {
-      throw new AppError(403, 'FORBIDDEN', 'Món đã bưng ra, chỉ chủ quán bỏ được.');
+    if (item.served && !user.canRemoveServed) {
+      throw new AppError(403, 'FORBIDDEN', 'Món đã bưng ra, bạn không có quyền bỏ.');
     }
     const left = await tables.removeItem(client, order.id, itemId, user.id);
     await tables.recount(client, order.id);

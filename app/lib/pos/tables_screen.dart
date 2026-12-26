@@ -19,10 +19,12 @@ class TablesScreen extends StatefulWidget {
     required this.api,
     required this.menu,
     required this.isOwner,
+    required this.canRemoveServed,
   });
   final ApiClient api;
   final PosMenu menu;
-  final bool isOwner;
+  final bool isOwner; // được quản lý danh sách bàn
+  final bool canRemoveServed;
 
   @override
   State<TablesScreen> createState() => _TablesScreenState();
@@ -70,7 +72,7 @@ class _TablesScreenState extends State<TablesScreen> {
           api: widget.api,
           menu: widget.menu,
           tableId: int.parse('${table['id']}'),
-          isOwner: widget.isOwner,
+          canRemoveServed: widget.canRemoveServed,
         ),
       ),
     );

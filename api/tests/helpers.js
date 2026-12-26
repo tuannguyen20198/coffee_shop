@@ -53,6 +53,10 @@ async function newCustomer(points = 0, role = 'customer') {
     role,
   ]);
   const id = rows[0].id;
+  // Nhân viên thử có đủ quyền như nhân viên cũ sau migration 020.
+  if (role === 'staff') {
+    await db.query("INSERT INTO pos_permissions SELECT $1, unnest(ARRAY['sell','tables','online','kitchen','shift','debt_sell','debt_collect'])", [id]);
+  }
   if (points > 0) {
     await db.query(
       "INSERT INTO point_history (user_id, points_change, balance_after, reason) VALUES ($1, $2, $2, 'adjust')",

@@ -66,6 +66,16 @@ class PosTopping {
   final bool hidden;
 }
 
+const _dailyWork = [
+  'sell',
+  'tables',
+  'online',
+  'kitchen',
+  'shift',
+  'debt_sell',
+  'debt_collect',
+];
+
 class PosMenu {
   PosMenu(Map<String, dynamic> j)
     : categories = [for (final c in j['categories']) PosCategory(c)],
@@ -73,9 +83,16 @@ class PosMenu {
       toppings = [for (final t in j['toppings']) PosTopping(t)],
       discountCodes = [for (final d in j['discounts'] ?? []) '${d['code']}'],
       qrImageUrl = j['qr_image_url'],
+      permissions = {
+        // Server cũ chưa gửi quyền: coi như nhân viên với các việc hằng ngày.
+        for (final p in j['permissions'] ?? _dailyWork) '$p',
+      },
       loyaltyEnabled = j['loyalty']?['enabled'] == true;
   final String? qrImageUrl;
   final bool loyaltyEnabled;
+
+  /// Việc người đang đăng nhập được làm (chỉ để ẩn nút; server mới là nơi chặn).
+  final Set<String> permissions;
   final List<PosCategory> categories;
   final List<PosProduct> products;
   final List<PosTopping> toppings;

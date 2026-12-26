@@ -14,6 +14,7 @@ const _icons = {
   'staff': Icons.badge,
   'settings': Icons.settings,
   'debt': Icons.menu_book,
+  'stock': Icons.inventory_2,
 };
 
 /// Nhóm lọc → các loại việc server trả về.
@@ -21,7 +22,7 @@ const _filters = {
   'all': ('Tất cả', <String>{}),
   'money': ('Hủy, bỏ món, nợ', {'cancel', 'remove', 'debt'}),
   'price': ('Giá, giảm giá', {'price', 'discount'}),
-  'other': ('Khác', {'menu', 'staff', 'settings'}),
+  'other': ('Khác', {'menu', 'staff', 'settings', 'stock'}),
 };
 
 class ActivityScreen extends StatefulWidget {
@@ -69,6 +70,38 @@ class _ActivityScreenState extends State<ActivityScreen> {
       _error = null;
     });
     _load();
+  }
+
+  void _detail(Map<String, dynamic> e, List<dynamic> changes) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${e['message']}'),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final c in changes) ...[
+                Text(
+                  '${c['label']}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text('Trước: ${c['before']}'),
+                Text('Sau: ${c['after']}'),
+                const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -123,7 +156,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, i) {
         final e = shown[i];
+        final changes = e['changes'] as List<dynamic>? ?? [];
         return ListTile(
+          onTap: changes.isEmpty ? null : () => _detail(e, changes),
+          trailing: changes.isEmpty ? null : const Icon(Icons.chevron_right),
           leading: Icon(_icons[e['kind']] ?? Icons.info),
           title: Text('${e['message']}'),
           subtitle: Text('${e['time']} · ${e['actor']}'),

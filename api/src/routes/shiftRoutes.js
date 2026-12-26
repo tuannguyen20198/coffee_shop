@@ -1,6 +1,6 @@
 // Chốt ca. Nhân viên mở và đóng ca; đếm "mù": chỉ chủ quán thấy số phải có khi ca còn mở.
 const express = require('express');
-const { requireUser, requireRole, staffOnly } = require('./identity');
+const { requireUser, requireRole, can } = require('./identity');
 const { AppError } = require('../errors');
 const db = require('../repositories/db');
 const repo = require('../repositories/shiftRepository');
@@ -9,7 +9,7 @@ const { object, money, optionalText } = require('./posInput');
 const router = express.Router();
 const send = (res, data, status = 200) => res.status(status).json({ data });
 
-router.get('/pos/shift', ...staffOnly, async (req, res) => {
+router.get('/pos/shift', ...can('shift'), async (req, res) => {
   const shift = await repo.current();
   if (!shift) return send(res, null);
   if (req.user.role !== 'owner') return send(res, shift);
@@ -17,7 +17,7 @@ router.get('/pos/shift', ...staffOnly, async (req, res) => {
   return send(res, { ...shift, ...flow, expected_cash: shift.opening_cash + flow.cash_sales - flow.refunds });
 });
 
-router.post('/pos/shift/open', ...staffOnly, async (req, res) => {
+router.post('/pos/shift/open', ...can('shift'), async (req, res) => {
   const openingCash = money(object(req.body, ['opening_cash'], 'body').opening_cash, 'opening_cash');
   try {
     await repo.open(req.user.id, openingCash);
@@ -28,7 +28,7 @@ router.post('/pos/shift/open', ...staffOnly, async (req, res) => {
   send(res, await repo.current(), 201);
 });
 
-router.post('/pos/shift/close', ...staffOnly, async (req, res) => {
+router.post('/pos/shift/close', ...can('shift'), async (req, res) => {
   const b = object(req.body, ['counted_cash', 'paid_out', 'note'], 'body');
   const counted = money(b.counted_cash, 'counted_cash');
   const paidOut = b.paid_out === undefined ? 0 : money(b.paid_out, 'paid_out');

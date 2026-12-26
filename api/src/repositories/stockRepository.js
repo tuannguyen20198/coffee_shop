@@ -15,6 +15,20 @@ async function insertIngredient(i) {
   return r[0];
 }
 
+async function lockIngredient(client, id) {
+  return (await client.query('SELECT stock::float8 AS stock FROM ingredients WHERE id = $1 FOR UPDATE', [id])).rows[0];
+}
+
+// Tên món / topping và định mức dạng chữ, cho nhật ký.
+async function recipeSummary(client, { productId, toppingId }) {
+  const { rows: [target] } = await client.query(
+    'SELECT name FROM products WHERE id = $1 UNION ALL SELECT name FROM toppings WHERE id = $2', [productId, toppingId]);
+  const { rows: parts } = await client.query(
+    `SELECT i.name, r.quantity::float8 AS quantity, i.unit FROM recipe_items r JOIN ingredients i ON i.id = r.ingredient_id
+      WHERE r.product_id = $1 OR r.topping_id = $2 ORDER BY i.name`, [productId, toppingId]);
+  return { name: target?.name, recipe: parts.map((p) => `${p.name} ${p.quantity} ${p.unit}`) };
+}
+
 // in: nhập thêm (kèm giá mới); out: xuất bỏ; adjust: quantity là số đếm được thực tế.
 async function move(client, id, m) {
   const current = (await client.query('SELECT stock::float8 AS stock FROM ingredients WHERE id = $1 FOR UPDATE', [id])).rows[0];
@@ -142,5 +156,5 @@ async function profit(day, period) {
 }
 
 module.exports = {
-  listIngredients, insertIngredient, move, history, listRecipes, replaceRecipe, consume, restore, insertExpense, profit,
+  lockIngredient, recipeSummary, listIngredients, insertIngredient, move, history, listRecipes, replaceRecipe, consume, restore, insertExpense, profit,
 };

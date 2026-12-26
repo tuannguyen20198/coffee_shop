@@ -175,6 +175,17 @@ Database `tambong` đã tạo trước đó: chạy thêm `018_them_combo_tich_d
 ## Khách hàng (chủ quán)
 ⋮ → Khách hàng: gom theo số điện thoại trên đơn (đặt online, ghi nợ, tích điểm). Xem số đơn, tổng đã mua, nợ, điểm, lần mua gần nhất; lọc theo mới mua / mua nhiều / còn nợ; bấm vào xem tối đa 50 đơn gần nhất. Đơn không ghi số điện thoại thì không tính.
 
+## Phân quyền nhân viên
+⋮ → Quản lý thực đơn → Nhân viên → chạm một người → tích quyền → Lưu. Có hiệu lực ngay.
+- Nhân viên đang có giữ nguyên việc đã làm được. Nhân viên mới: bán hàng, bàn, đơn online, bếp, chốt ca.
+- Chỉ chủ quán: quản lý nhân viên và quyền, nhật ký, sửa giờ công, lịch sử ca.
+- Quyền "Cài đặt" gồm cả ảnh QR ngân hàng (nơi khách chuyển tiền tới): chỉ cấp cho người tin cậy.
+
+## Nhật ký trước / sau
+Chạm một dòng có mũi tên để xem giá trị trước và sau. Dòng ghi trước đây không có phần này.
+
+Database `tambong` đã tạo trước đó: chạy thêm `019_them_nhat_ky_truoc_sau.up.sql` và `020_them_phan_quyen.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |

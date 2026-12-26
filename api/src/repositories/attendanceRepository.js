@@ -59,4 +59,12 @@ async function fix(client, id, timeIn, timeOut) {
   return { day: rows[0].day, email: who.rows[0].email };
 }
 
-module.exports = { open, today, clockIn, clockOut, inPeriod, fix };
+// Giờ vào / ra hiện tại (giờ Việt Nam), để ghi nhật ký trước khi sửa.
+async function times(client, id) {
+  return (await client.query(
+    `SELECT to_char(clock_in AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') AS time_in,
+            to_char(clock_out AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI') AS time_out
+       FROM pos_attendance WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+}
+
+module.exports = { times, open, today, clockIn, clockOut, inPeriod, fix };

@@ -1,6 +1,6 @@
 // Sổ nợ khách quen: xem ai còn nợ, thu nợ. Nhân viên và chủ quán.
 const express = require('express');
-const { staffOnly } = require('./identity');
+const { can } = require('./identity');
 const { AppError } = require('../errors');
 const db = require('../repositories/db');
 const repo = require('../repositories/debtRepository');
@@ -12,7 +12,8 @@ const { fail, object, text, money, phone } = require('./posInput');
 const router = express.Router();
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Số này không có trong sổ nợ.');
 
-router.get('/pos/debts', ...staffOnly, async (req, res) => res.json({ data: await repo.list() }));
+// Người bán nợ cũng cần xem danh sách để chọn đúng khách.
+router.get('/pos/debts', ...can('debt_collect', 'debt_sell'), async (req, res) => res.json({ data: await repo.list() }));
 
 async function detail(number) {
   const debtor = await repo.find(number);
@@ -20,11 +21,11 @@ async function detail(number) {
   return { ...debtor, entries: await repo.entries(number) };
 }
 
-router.get('/pos/debts/:phone', ...staffOnly, async (req, res) => {
+router.get('/pos/debts/:phone', ...can('debt_collect'), async (req, res) => {
   res.json({ data: await detail(phone(req.params.phone)) });
 });
 
-router.post('/pos/debts/:phone/pay', ...staffOnly, async (req, res) => {
+router.post('/pos/debts/:phone/pay', ...can('debt_collect'), async (req, res) => {
   const b = object(req.body, ['request_id', 'amount', 'method'], 'body');
   const number = phone(req.params.phone);
   const requestId = text(b.request_id, 'request_id', 100);
@@ -42,7 +43,8 @@ router.post('/pos/debts/:phone/pay', ...staffOnly, async (req, res) => {
     await repo.addPayment(client, { requestId, phone: number, amount, method: b.method, userId: req.user.id });
     const how = b.method === 'cash' ? 'tiền mặt' : 'chuyển khoản';
     await activityRepo.add(client, req.user.id, 'debt',
-      `Thu nợ ${vnd(amount)} của ${debtor.name} (${how}), còn ${vnd(debtor.balance - amount)}`);
+      `Thu nợ ${vnd(amount)} của ${debtor.name} (${how}), còn ${vnd(debtor.balance - amount)}`,
+      { entity: 'debt', entityId: number, before: { balance: debtor.balance }, after: { balance: debtor.balance - amount } });
   });
   res.json({ data: await detail(number) });
 });

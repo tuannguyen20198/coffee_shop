@@ -20,4 +20,8 @@ async function update(client, id, { name, fee, is_hidden }) {
   return rows[0];
 }
 
-module.exports = { list, active, insert, update };
+async function lock(client, id) {
+  return (await client.query('SELECT id, name, fee, is_hidden FROM pos_delivery_zones WHERE id = $1 FOR UPDATE', [id])).rows[0];
+}
+
+module.exports = { lock, list, active, insert, update };
