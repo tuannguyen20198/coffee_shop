@@ -9,6 +9,7 @@ Hệ thống mới chạy trên máy phát triển, **chưa đưa lên máy ch�
 ### Bán hàng
 - Bán tại quầy: topping, ghi chú món, tiền mặt, chuyển khoản (người bán tự xác nhận), ghi nợ.
 - Bàn ăn tại chỗ: gọi món, chuyển bàn, gộp bàn, tách hóa đơn.
+- Khách quét mã QR ở bàn để tự gọi món; nhân viên bấm Nhận thì món mới vào đơn bàn và báo bếp.
 - Màn bếp; chuông và cập nhật tức thời khi có đơn mới.
 - Đơn online: nhận đơn, báo trạng thái, giao tận nơi theo khu vực.
 - Danh sách đơn, tìm đơn, hủy đơn.
@@ -46,7 +47,6 @@ Hệ thống mới chạy trên máy phát triển, **chưa đưa lên máy ch�
 | Đưa lên máy chủ, tên miền, https | Giai đoạn 7, cần tiền thuê |
 | Nhiều chi nhánh | Giai đoạn 8 |
 | Đối soát chuyển khoản tự động | Cần nhà cung cấp VietQR có webhook và máy chủ https |
-| Gọi món theo bàn bằng QR | Mã hiện tại chỉ đặt nhận tại quán |
 | Super Admin xem dữ liệu quán khi được chủ quán cho phép | Hiện không xem được |
 | Tải logo, ảnh món từ máy | Logo dán bằng địa chỉ ảnh |
 | Một tài khoản nhiều quán | Mỗi email một quán |

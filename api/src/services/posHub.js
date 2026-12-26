@@ -19,7 +19,7 @@ function publish(shopId) {
 
 // Đặt trước các route: việc ghi nào của quầy hay của khách đặt online mà thành công thì báo quầy.
 function notifyAfterWrite(req, res, next) {
-  const writes = req.method !== 'GET' && /^\/(pos\/|shop\/orders)/.test(req.path) && !/\/(quote|lookup)$/.test(req.path);
+  const writes = req.method !== 'GET' && /^\/(pos\/|shop\/(orders|table\/))/.test(req.path) && !/\/(quote|lookup)$/.test(req.path);
   if (writes) res.on('finish', () => { if (res.statusCode < 400) publish(req.shop.shopId); });
   next();
 }

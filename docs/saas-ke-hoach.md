@@ -125,7 +125,14 @@ Còn lại: Super Admin **không** xem được dữ liệu bán hàng của qu�
 
 ### Mã QR gọi món
 
-`/shop/<slug>/qr` là trang in mã QR của quán (`/qr.png` là ảnh); app hiện mã ở ⋮ → Hồ sơ quán. Dùng gói `qrcode` ở server. Mã ghi địa chỉ đang mở trang, hoặc `PUBLIC_URL` nếu có đặt — trên máy chủ thật **phải đặt** biến này. Mã mở trang đặt món nhận tại quán, chưa gọi món theo bàn.
+`/shop/<slug>/qr` là trang in mã QR của quán (`/qr.png` là ảnh); app hiện mã ở ⋮ → Hồ sơ quán. Dùng gói `qrcode` ở server. Mã ghi địa chỉ đang mở trang, hoặc `PUBLIC_URL` nếu có đặt — trên máy chủ thật **phải đặt** biến này. Mã của quán mở trang đặt món nhận tại quán; gọi món theo bàn dùng mã riêng (dưới đây).
+
+### Gọi món theo bàn (migration 029)
+
+- Mỗi bàn có mã QR riêng chứa chuỗi bí mật (`/shop/<slug>?ban=<mã>`). Chủ quán in tất cả từ nút QR ở màn Bàn (đường dẫn in hết hạn sau 15 phút); lộ mã thì bấm **Đổi mã** rồi in lại bàn đó.
+- Khách chọn món, bấm **Gọi món**. Yêu cầu nằm chờ ở màn Bàn (có chuông); nhân viên bấm **Nhận** thì mới vào đơn bàn và báo bếp, bấm từ chối thì bỏ.
+- Giá do server tính. Mỗi bàn tối đa 5 yêu cầu đang chờ; gửi lại cùng `request_id` không tạo trùng.
+- Gọi tại bàn vẫn chạy khi quán tắt đặt online.
 
 ## 4. Đã chốt (26/12/2026, theo đề xuất)
 

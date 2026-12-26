@@ -16,11 +16,15 @@ class ShopScreen extends StatefulWidget {
     required this.store,
     this.name = '',
     this.logoUrl,
+    this.tableToken,
   });
   final ApiClient api;
   final OrderStore store;
   final String name;
   final String? logoUrl;
+
+  /// Khách quét mã ở bàn: gọi món ăn tại quán, không chọn giờ lấy.
+  final String? tableToken;
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
@@ -33,10 +37,54 @@ class _ShopScreenState extends State<ShopScreen> {
   String? _error;
   int? _categoryId;
 
+  String? _tableName;
+  String? _tableError;
+  bool _sending = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    if (widget.tableToken != null) _loadTable();
+  }
+
+  Future<void> _loadTable() async {
+    try {
+      final data = await widget.api.get('/shop/table/${widget.tableToken}');
+      if (mounted) setState(() => _tableName = '${data['name']}');
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _tableError = e.message);
+    }
+  }
+
+  Future<void> _orderAtTable() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _sending = true);
+    try {
+      await widget.api.post('/shop/table/${widget.tableToken}/orders', {
+        'request_id': _cart.requestId,
+        'items': _cart.toJson()['items'],
+      });
+      if (!mounted) return;
+      _cart.clear();
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Đã gửi món'),
+          content: const Text('Nhân viên sẽ xác nhận rồi bếp làm.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Đóng'),
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -137,7 +185,11 @@ class _ShopScreenState extends State<ShopScreen> {
     final menu = _menu;
     if (menu == null) return const Center(child: CircularProgressIndicator());
     final data = _data!;
-    final open = data['accepting_online'] == true;
+    final atTable = widget.tableToken != null;
+    // Khách ngồi tại bàn gọi được cả khi quán tắt nhận đơn online.
+    final open = atTable
+        ? _tableName != null
+        : data['accepting_online'] == true;
     final products = [
       for (final p in menu.products)
         if (_categoryId == null || p.categoryId == _categoryId) p,
@@ -152,10 +204,19 @@ class _ShopScreenState extends State<ShopScreen> {
     );
     return Column(
       children: [
-        _Header(
-          hours: '${data['open_time']}–${data['close_time']}',
-          open: open,
-        ),
+        if (atTable)
+          ListTile(
+            key: const Key('table_banner'),
+            leading: const Icon(Icons.table_restaurant),
+            title: Text(
+              _tableError ?? (_tableName == null ? '…' : 'Gọi món $_tableName'),
+            ),
+          )
+        else
+          _Header(
+            hours: '${data['open_time']}–${data['close_time']}',
+            open: open,
+          ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -190,9 +251,12 @@ class _ShopScreenState extends State<ShopScreen> {
                     width: double.infinity,
                     child: FilledButton(
                       key: const Key('shop_cart'),
-                      onPressed: _checkout,
+                      onPressed: atTable
+                          ? (_sending ? null : _orderAtTable)
+                          : _checkout,
                       child: Text(
-                        'Giỏ hàng (${_cart.count}) · ${formatPrice(_cart.total)}',
+                        '${atTable ? 'Gọi món' : 'Giỏ hàng'} (${_cart.count})'
+                        ' · ${formatPrice(_cart.total)}',
                       ),
                     ),
                   ),

@@ -5,6 +5,9 @@ const express = require('express');
 const QRCode = require('qrcode');
 const config = require('../config');
 const repo = require('../repositories/shopRepository');
+const db = require('../repositories/db');
+const tableRequests = require('../repositories/tableRequestRepository');
+const { readPrintKey } = require('../services/tableOrderService');
 
 const HOME = path.join(__dirname, '..', 'pages', 'home.html');
 const SHOP_APP = path.join(__dirname, '..', '..', 'public', 'index.html'); // bản dựng của app/lib/main_shop.dart
@@ -64,6 +67,28 @@ const router = express.Router();
 const missing = (res) => res.status(404).type('html').send('<!doctype html><meta charset="utf-8"><title>Không có quán này</title><p>Không có quán này.</p>');
 
 router.get('/', (req, res) => res.sendFile(HOME));
+
+// Trang in mã QR của mọi bàn; mở bằng đường dẫn có hạn 15 phút lấy trong app.
+router.get('/print/tables', async (req, res) => {
+  const shopId = readPrintKey(req.query.k);
+  if (!shopId) return res.status(403).type('text').send('Đường dẫn in đã hết hạn. Lấy đường dẫn mới trong app.');
+  const shop = await repo.profile(shopId, { query: db.system });
+  const tables = await db.runInShop({ shopId, chosen: true }, () => tableRequests.tablesWithToken());
+  const base = config.publicUrl || `${req.protocol}://${req.get('host')}`;
+  const cards = await Promise.all(tables.map(async (t) => `<figure><h2>${escape(t.name)}</h2>
+    <img src="${await QRCode.toDataURL(`${base}/shop/${shop.slug}?ban=${t.qr_token}`, { width: 480, margin: 2 })}" alt="">
+    <figcaption>Quét để gọi món · ${escape(shop.name)}</figcaption></figure>`));
+  res.set('Cache-Control', 'no-store').type('html').send(`<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Mã QR các bàn · ${escape(shop.name)}</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 12px; text-align: center; color: #000; }
+  figure { display: inline-block; width: 280px; margin: 8px; padding: 8px; border: 1px dashed #888; break-inside: avoid; }
+  img { width: 100%; }
+  button { font-size: 18px; padding: 10px 28px; }
+  @media print { button { display: none; } }
+</style></head>
+<body><p><button onclick="print()">In</button></p>${cards.join('')}</body></html>`);
+});
 
 router.get('/shop/:slug/manifest.json', async (req, res) => {
   const shop = await repo.publicBySlug(req.params.slug);

@@ -11,13 +11,19 @@ import 'shop/shop_slug.dart';
 import 'theme.dart';
 import 'web_api_url.dart';
 
-void main() => runApp(ShopApp(slug: shopSlugFromUri(Uri.base)));
+void main() => runApp(
+  ShopApp(
+    slug: shopSlugFromUri(Uri.base),
+    tableToken: tableTokenFromUri(Uri.base),
+  ),
+);
 
 class ShopApp extends StatefulWidget {
-  const ShopApp({super.key, this.api, this.store, this.slug});
+  const ShopApp({super.key, this.api, this.store, this.slug, this.tableToken});
   final ApiClient? api;
   final OrderStore? store;
   final String? slug;
+  final String? tableToken;
 
   @override
   State<ShopApp> createState() => _ShopAppState();
@@ -63,6 +69,12 @@ class _ShopAppState extends State<ShopApp> {
   Widget build(BuildContext context) => MaterialApp(
     title: _name.isEmpty ? 'Đặt món' : _name,
     theme: buildPosTheme(_color),
-    home: ShopScreen(api: _api, store: _store, name: _name, logoUrl: _logo),
+    home: ShopScreen(
+      api: _api,
+      store: _store,
+      name: _name,
+      logoUrl: _logo,
+      tableToken: widget.tableToken,
+    ),
   );
 }

@@ -56,6 +56,7 @@ class _PosScreenState extends State<PosScreen> {
   String? _error;
   int? _categoryId;
   int _newOnline = 0; // đơn online chưa ai nhận
+  int _asking = 0; // bàn gọi món bằng QR đang chờ nhận
   int _tab = 0; // mục đang chọn ở thanh dưới (chỉ màn hẹp)
   Timer? _timer;
   PosLive? _live;
@@ -74,7 +75,25 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
+  /// Khách ở bàn gọi món: chuông, báo và đánh số trên mục Bàn.
+  Future<void> _checkTables() async {
+    if (!_can('tables')) return;
+    try {
+      final data = await widget.auth.api.get('/pos/table-requests');
+      if (!mounted || data is! List) return;
+      if (data.length > _asking) {
+        ring();
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Có bàn gọi món')));
+      }
+      if (data.length != _asking) setState(() => _asking = data.length);
+    } on ApiException {
+      // Mất mạng: lần sau hỏi lại.
+    }
+  }
+
   Future<void> _checkOnline() async {
+    unawaited(_checkTables());
     try {
       final data = await widget.auth.api.get('/pos/online-orders');
       if (!mounted || data is! List) return;
@@ -345,9 +364,13 @@ class _PosScreenState extends State<PosScreen> {
                   icon: Icon(Icons.storefront),
                   label: 'Bán',
                 ),
-                1 => const NavigationDestination(
-                  key: Key('pos_tables'),
-                  icon: Icon(Icons.table_restaurant),
+                1 => NavigationDestination(
+                  key: const Key('pos_tables'),
+                  icon: Badge(
+                    isLabelVisible: _asking > 0,
+                    label: Text('$_asking'),
+                    child: const Icon(Icons.table_restaurant),
+                  ),
                   label: 'Bàn',
                 ),
                 2 => NavigationDestination(

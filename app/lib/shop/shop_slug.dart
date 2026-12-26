@@ -6,3 +6,11 @@ String? shopSlugFromUri(Uri uri) {
       ? parts[1]
       : null;
 }
+
+/// Mã bàn trong địa chỉ quét từ QR: `/shop/<slug>?ban=<mã>`.
+String? tableTokenFromUri(Uri uri) {
+  final token = uri.queryParameters['ban'];
+  return token != null && RegExp(r'^[a-z0-9]{8,64}$').hasMatch(token)
+      ? token
+      : null;
+}

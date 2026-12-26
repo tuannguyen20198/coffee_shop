@@ -10,7 +10,7 @@ const { startServer, dbSkip, closeDb, auth, newCustomer } = require('./helpers')
 after(closeDb);
 
 const ROUTE_FILES = ['posRoutes', 'stockRoutes', 'settingsRoutes', 'onlineRoutes', 'tableRoutes', 'shiftRoutes',
-  'activityRoutes', 'debtRoutes', 'shopRoutes', 'supportRoutes', 'customerRoutes', 'supplierRoutes', 'attendanceRoutes', 'zoneRoutes', 'kitchenRoutes'];
+  'activityRoutes', 'debtRoutes', 'shopRoutes', 'supportRoutes', 'tableOrderRoutes', 'customerRoutes', 'supplierRoutes', 'attendanceRoutes', 'zoneRoutes', 'kitchenRoutes'];
 const allRoutes = () => ROUTE_FILES.flatMap((file) => require(`../src/routes/${file}`).stack
   .filter((layer) => layer.route)
   .flatMap((layer) => Object.keys(layer.route.methods).map((m) => `${m.toUpperCase()} ${layer.route.path}`)));
@@ -75,9 +75,12 @@ async function fill(call, shop) {
   await must('POST', `/pos/tables/${table}/items`, { request_id: randomUUID(), items: [{ product_id: product, quantity: 3 }] });
   const line = await one("SELECT i.id FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id WHERE o.shop_id = $1 AND o.status = 'pending'");
   const tableCode = (await db.query("SELECT order_code FROM pos_orders WHERE shop_id = $1 AND status = 'pending'", [shop.id])).rows[0].order_code;
+  const token = (await db.query('SELECT qr_token FROM pos_tables WHERE id = $1', [table])).rows[0].qr_token;
+  await must('POST', `/shop/table/${token}/orders`, { request_id: randomUUID(), items });
+  const ask = await one('SELECT id FROM pos_table_requests WHERE shop_id = $1');
   const online = await must('POST', '/shop/orders', { request_id: randomUUID(), items, customer_name: `Web ${tag}`, phone, pickup_time: '23:58' });
 
-  return { tag, phone, category, product, topping, ingredient, discount, table, table2, zone, supplier, purchase, shift, entry, staff, staffEmail,
+  return { tag, phone, category, product, topping, ingredient, discount, table, table2, zone, supplier, purchase, shift, entry, staff, staffEmail, token, ask,
     sale: sale.order_code, online: online.order_code, tableCode, line, items };
 }
 
@@ -110,6 +113,10 @@ const ATTACKS = (a) => [
   ['GET /shop/menu', '/shop/menu'],
   ['GET /shop/info', '/shop/info'],
   ['GET /announcements', '/announcements'],
+  ['GET /shop/table/:token', `/shop/table/${a.token}`, undefined, true],
+  ['POST /shop/table/:token/orders', `/shop/table/${a.token}/orders`, { request_id: randomUUID(), items: a.items }, true],
+  ['GET /pos/table-requests', '/pos/table-requests'],
+  ['GET /pos/admin/table-qr', '/pos/admin/table-qr', undefined, false, 'onlyA'],
   ['GET /support', '/support'],
   ['POST /support', '/support', { message: `Hỏi ${a.tag}` }, false, 'onlyA'],
   ['GET /pos/admin/subscription', '/pos/admin/subscription'],
@@ -147,6 +154,9 @@ const ATTACKS = (a) => [
   ['PATCH /pos/admin/discounts/:id', `/pos/admin/discounts/${a.discount}`, { is_active: false }, true],
   ['PUT /pos/admin/settings', '/pos/admin/settings', { open_time: '00:00', close_time: '23:59', online_mode: 'open' }, false, 'onlyA'],
   ['POST /pos/admin/tables', '/pos/admin/tables', { name: `Ba ${a.tag}`.slice(0, 30) }, false, 'onlyA'],
+  ['POST /pos/table-requests/:id/accept', `/pos/table-requests/${a.ask}/accept`, undefined, true],
+  ['POST /pos/table-requests/:id/reject', `/pos/table-requests/${a.ask}/reject`, undefined, true, 'conflict'],
+  ['POST /pos/admin/tables/:id/qr-reset', `/pos/admin/tables/${a.table2}/qr-reset`, undefined, true],
   ['PATCH /pos/admin/tables/:id', `/pos/admin/tables/${a.table2}`, { is_hidden: false }, true],
   ['POST /pos/admin/zones', '/pos/admin/zones', { name: `Xa ${a.tag}`, fee: 1 }, false, 'onlyA'],
   ['PATCH /pos/admin/zones/:id', `/pos/admin/zones/${a.zone}`, { fee: 11000 }, true],

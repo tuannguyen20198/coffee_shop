@@ -194,4 +194,107 @@ void main() {
     await tap(find.byKey(const Key('form_save')));
     expect(writes.last, contains('/support {"message":"Cần giúp"}'));
   });
+
+  testWidgets('khách quét mã bàn: gọi món, không chọn giờ lấy', (tester) async {
+    Map<String, dynamic>? sent;
+    final api = ApiClient(
+      shop: 'com-co-ba',
+      store: MemorySessionStore(),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'POST') {
+          sent = jsonDecode(request.body);
+          return _json({'id': 1}, 201);
+        }
+        if (path.endsWith('/shop/info')) return _json({'name': 'Cơm Cô Ba'});
+        if (path.endsWith('/shop/table/abcdef123456')) {
+          return _json({'name': 'Bàn 3'});
+        }
+        return _json({
+          'categories': [
+            {'id': '1', 'name': 'Cơm'},
+          ],
+          'products': [
+            {'id': '5', 'category_id': '1', 'name': 'Sườn', 'price': 35000},
+          ],
+          'toppings': [],
+          'accepting_online': false,
+          'open_time': '05:00',
+          'close_time': '14:00',
+          'pickup_slots': [],
+          'delivery': {'enabled': false},
+        });
+      }),
+    );
+    await tester.pumpWidget(
+      ShopApp(api: api, store: MemoryOrderStore(), tableToken: 'abcdef123456'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Gọi món Bàn 3'), findsOneWidget);
+    await tester.tap(find.text('Sườn'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(10, 10)); // đóng khung chọn topping
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shop_cart')));
+    await tester.pumpAndSettle();
+    expect(sent?['items'], [
+      {'product_id': 5, 'quantity': 1, 'toppings': []},
+    ]);
+    expect(find.text('Đã gửi món'), findsOneWidget);
+    expect(
+      tableTokenFromUri(Uri.parse('http://x/shop/a?ban=abcdef123456')),
+      'abcdef123456',
+    );
+    expect(tableTokenFromUri(Uri.parse('http://x/shop/a?ban=<x>')), isNull);
+  });
+
+  testWidgets('quầy thấy bàn gọi món và bấm Nhận', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final writes = <String>[];
+    var waiting = true;
+    final api = ApiClient(
+      store: MemorySessionStore(
+        Session(
+          accessToken: 'a',
+          accessExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+          refreshToken: 'r',
+          user: const SessionUser(id: 1, email: 'a@x.vn', role: 'owner'),
+        ),
+      ),
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (request.method == 'POST') {
+          writes.add(path);
+          waiting = false;
+          return _json([]);
+        }
+        if (path.endsWith('/pos/menu')) return _json(_menu);
+        if (path.endsWith('/pos/table-requests')) {
+          return _json([
+            if (waiting)
+              {
+                'id': 9,
+                'table_name': 'Bàn 3',
+                'total': 70000,
+                'summary': [
+                  {'name': 'Sườn', 'quantity': 2, 'toppings': [], 'note': null},
+                ],
+              },
+          ]);
+        }
+        return _json([]);
+      }),
+    );
+    await tester.pumpWidget(TamBongApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_tables')));
+    await tester.pumpAndSettle();
+    expect(find.text('2 × Sườn'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('accept_9')));
+    await tester.pumpAndSettle();
+    expect(writes.single, endsWith('/pos/table-requests/9/accept'));
+    expect(find.text('2 × Sườn'), findsNothing);
+  });
 }

@@ -1663,6 +1663,80 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Vai trò không được làm việc này }
 
+  /shop/table/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Bàn ứng với mã QR'
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /shop/table/{token}/orders:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Khách gọi món ở bàn, chờ nhân viên nhận'
+      responses:
+        '201': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/table-requests:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Món khách gọi đang chờ'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/table-requests/{id}/accept:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Nhận món khách gọi'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/table-requests/{id}/reject:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Từ chối món khách gọi'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/table-qr:
+    get:
+      tags: [Bán tại quầy]
+      summary: 'Đường dẫn và trang in mã QR các bàn'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
+  /pos/admin/tables/{id}/qr-reset:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Bán tại quầy]
+      summary: 'Đổi mã QR của bàn'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Vai trò không được làm việc này }
+
   /pos/admin/discounts:
     get:
       tags: [Bán tại quầy]

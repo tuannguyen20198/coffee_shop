@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'pos_live.dart';
 import 'pos_models.dart';
+import 'table_qr_screen.dart';
+import 'table_requests.dart';
 import 'table_screen.dart';
 
 class TablesScreen extends StatefulWidget {
@@ -32,6 +34,7 @@ class TablesScreen extends StatefulWidget {
 
 class _TablesScreenState extends State<TablesScreen> {
   List<dynamic>? _tables;
+  List<dynamic> _requests = const [];
   String? _error;
   Timer? _timer;
 
@@ -53,8 +56,10 @@ class _TablesScreenState extends State<TablesScreen> {
   Future<void> _load() async {
     try {
       final data = await widget.api.get('/pos/tables') as List<dynamic>;
+      final asked = await widget.api.get('/pos/table-requests');
       if (mounted) {
         setState(() {
+          _requests = asked is List ? asked : const [];
           _tables = data;
           _error = null;
         });
@@ -198,6 +203,18 @@ class _TablesScreenState extends State<TablesScreen> {
         actions: [
           if (widget.isOwner)
             IconButton(
+              key: const Key('table_qr'),
+              tooltip: 'Mã QR gọi món',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => TableQrScreen(api: widget.api),
+                ),
+              ),
+              icon: const Icon(Icons.qr_code),
+            ),
+          if (widget.isOwner)
+            IconButton(
               key: const Key('add_table'),
               tooltip: 'Thêm bàn',
               onPressed: _edit,
@@ -214,6 +231,17 @@ class _TablesScreenState extends State<TablesScreen> {
           : Column(
               children: [
                 if (_error != null) Text(_error!),
+                if (_requests.isNotEmpty)
+                  // Nhiều yêu cầu thì cuộn trong khung, không đẩy mất sơ đồ bàn.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: TableRequests(
+                        api: widget.api,
+                        requests: _requests,
+                        onChanged: _load,
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: GridView.builder(
                     padding: const EdgeInsets.all(8),

@@ -157,6 +157,8 @@ void main() {
           jsonEncode({
             'data': path == '/pos/menu'
                 ? {'categories': [], 'products': [], 'toppings': []}
+                : path == '/pos/table-requests'
+                ? []
                 : orders,
           }),
           200,
