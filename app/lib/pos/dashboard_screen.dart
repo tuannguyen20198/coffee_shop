@@ -152,7 +152,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           stat('Chuyển khoản', formatPrice(r['transfer_revenue'])),
           stat('Đơn online', formatPrice(r['online_revenue'] ?? 0)),
           stat(
-            'Tại quầy',
+            'Tại quán',
             formatPrice(revenue - ((r['online_revenue'] ?? 0) as int)),
           ),
           stat('Số món đã bán', '${r['items_sold']}'),

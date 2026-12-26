@@ -89,6 +89,12 @@ Quán xử lý ở biểu tượng xe máy **Đơn online**: Nhận đơn → M�
 Chặn đặt ảo: một số điện thoại tối đa 3 đơn chưa lấy trong ngày, giới hạn số lần đặt theo IP. Số điện thoại **không** được xác minh.
 Database `tambong` đã tạo trước đó: chạy thêm `008_them_don_online.up.sql`.
 
+## Ăn tại quán (bàn)
+
+Biểu tượng bàn: sơ đồ bàn (có sẵn 10 bàn). Chạm bàn → Gọi món → Gửi món; gọi thêm cộng vào đơn đang mở. Đánh dấu món đã ra, chuyển bàn, thu tiền mặt / chuyển khoản (có mã giảm giá) thì bàn trống lại. Trả trước hay sau đều được, nhưng thu tiền xong là bàn trống.
+Chủ quán thêm bàn (+), giữ lâu để đổi tên / ẩn. Món đã ra chỉ chủ quán bỏ được; mọi món bị bỏ đều ghi lại người bỏ (bảng `pos_removed_items`, chưa có màn xem). Doanh thu và kho tính lúc thu tiền.
+Database `tambong` đã tạo trước đó: chạy thêm `009_them_ban_an_tai_cho.up.sql`.
+
 ## Chưa có
 
 | Giai đoạn | Việc |

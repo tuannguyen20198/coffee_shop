@@ -1,0 +1,155 @@
+// Thu tiền một bàn: mã giảm giá, tiền mặt (chọn tiền khách đưa) hoặc chuyển khoản.
+import 'package:material_ui/material_ui.dart';
+
+import '../api_client.dart';
+import '../models.dart';
+import 'pos_models.dart';
+
+class PayTableDialog extends StatefulWidget {
+  const PayTableDialog({
+    super.key,
+    required this.api,
+    required this.menu,
+    required this.tableId,
+    required this.total,
+  });
+  final ApiClient api;
+  final PosMenu menu;
+  final int tableId;
+  final int total; // tổng server trả, chưa giảm
+
+  @override
+  State<PayTableDialog> createState() => _PayTableDialogState();
+}
+
+class _PayTableDialogState extends State<PayTableDialog> {
+  late int _total = widget.total;
+  String? _code;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _useCode(String? code) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final data = await widget.api.post(
+        '/pos/tables/${widget.tableId}/quote',
+        {'discount_code': ?code},
+      );
+      if (mounted) {
+        setState(() {
+          _code = code;
+          _total = data['total'];
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _submit(String method, [int? cash]) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final order = await widget.api.post('/pos/tables/${widget.tableId}/pay', {
+        'payment_method': method,
+        'expected_total': _total,
+        'cash_received': ?cash,
+        'discount_code': ?_code,
+      });
+      if (mounted) Navigator.pop(context, order as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // Bàn vừa gọi thêm: server báo số mới, hỏi lại khách rồi bấm lần nữa.
+      setState(() {
+        _busy = false;
+        _error = e.message;
+        _total = e.details['total'] ?? _total;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final qr = widget.menu.qrImageUrl;
+    return AlertDialog(
+      title: Text('Thu ${formatPrice(_total)}', key: const Key('pay_total')),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.menu.discountCodes.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final c in widget.menu.discountCodes)
+                    FilterChip(
+                      label: Text(c),
+                      selected: _code == c,
+                      onSelected: _busy
+                          ? null
+                          : (on) => _useCode(on ? c : null),
+                    ),
+                ],
+              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  key: const Key('pay_cash_exact'),
+                  onPressed: _busy ? null : () => _submit('cash', _total),
+                  child: const Text('Đưa đúng tiền'),
+                ),
+                for (final bill in const [50000, 100000, 200000, 500000])
+                  if (bill > _total)
+                    FilledButton.tonal(
+                      key: Key('pay_cash_$bill'),
+                      onPressed: _busy ? null : () => _submit('cash', bill),
+                      child: Text(formatPrice(bill)),
+                    ),
+              ],
+            ),
+            const Divider(height: 24),
+            if (qr != null)
+              Image.network(
+                qr,
+                width: 200,
+                height: 200,
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                errorBuilder: (_, _, _) =>
+                    const Text('Không tải được ảnh QR, dùng mã in ở quầy.'),
+              ),
+            OutlinedButton(
+              key: const Key('pay_transfer'),
+              onPressed: _busy ? null : () => _submit('vietqr'),
+              child: const Text('Đã nhận chuyển khoản'),
+            ),
+            const Text(
+              'Chỉ bấm khi app ngân hàng báo tiền đã vào.',
+              textAlign: TextAlign.center,
+            ),
+            if (_error != null)
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (_busy) const LinearProgressIndicator(),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Quay lại'),
+        ),
+      ],
+    );
+  }
+}

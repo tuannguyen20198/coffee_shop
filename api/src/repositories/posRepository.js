@@ -62,7 +62,8 @@ async function insertOrder(client, o, lines) {
 
 const ORDER_SELECT = `SELECT o.order_code, o.request_id, o.status, o.payment_method, o.total, o.cash_received, o.note, o.discount_code, o.discount,
     o.created_at, o.cancel_reason, o.source, o.customer_name, o.customer_phone, o.pickup_at, o.progress,
-    (SELECT json_agg(json_build_object('product_id', i.product_id, 'product_name', i.product_name,
+    (SELECT t.name FROM pos_tables t WHERE t.id = o.table_id) AS table_name,
+    (SELECT json_agg(json_build_object('id', i.id, 'served', i.served, 'product_id', i.product_id, 'product_name', i.product_name,
               'toppings', i.toppings, 'note', i.note, 'unit_price', i.unit_price,
               'quantity', i.quantity, 'line_total', i.line_total) ORDER BY i.id)
        FROM pos_order_items i WHERE i.order_id = o.id) AS items

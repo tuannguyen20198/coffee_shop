@@ -861,6 +861,89 @@ paths:
       responses:
         '200': { description: Thành công, dữ liệu nằm trong `data` }
 
+  /pos/tables:
+    get:
+      tags: [Ăn tại quán]
+      summary: Các bàn và đơn đang mở
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/tables/{id}/items:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Ăn tại quán]
+      summary: Gọi món (mở đơn nếu bàn trống)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/tables/{id}/items/{itemId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+      - { name: itemId, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Ăn tại quán]
+      summary: Đánh dấu đã bưng ra
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+    delete:
+      tags: [Ăn tại quán]
+      summary: Bỏ món (đã bưng thì chỉ chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/tables/{id}/move:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Ăn tại quán]
+      summary: Chuyển sang bàn trống
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/tables/{id}/quote:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Ăn tại quán]
+      summary: Số phải thu sau mã giảm giá
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/tables/{id}/pay:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      tags: [Ăn tại quán]
+      summary: Thu tiền, bàn trống lại
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/admin/tables:
+    post:
+      tags: [Ăn tại quán]
+      summary: Thêm bàn (chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
+  /pos/admin/tables/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [Ăn tại quán]
+      summary: Đổi tên, ẩn bàn (chủ quán)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Thành công, dữ liệu nằm trong `data` }
+
   /pos/admin/settings:
     get:
       tags: [Bán tại quầy]

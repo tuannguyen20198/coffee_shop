@@ -155,7 +155,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           '${o['status'] == 'cancelled'
                               ? 'ĐÃ HỦY: ${o['cancel_reason']}'
                               : o['status'] == 'pending'
-                              ? 'Đơn online, chưa thu tiền'
+                              ? '${o['table_name'] ?? 'Đơn online'}, chưa thu tiền'
                               : o['payment_method'] == 'vietqr'
                               ? 'Đã nhận chuyển khoản'
                               : 'Đã thu tiền mặt'}',

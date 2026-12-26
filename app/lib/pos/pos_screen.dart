@@ -15,6 +15,7 @@ import 'pos_models.dart';
 import 'product_widgets.dart';
 import 'settings_screen.dart';
 import 'stock_screen.dart';
+import 'tables_screen.dart';
 
 /// Một mục trên thanh tiêu đề (biểu tượng ở màn rộng, dòng trong menu ở điện thoại).
 class _Action {
@@ -129,6 +130,20 @@ class _PosScreenState extends State<PosScreen> {
       appBar: AppBar(
         title: const Text('TÁM TÁM BỒNG'),
         actions: [
+          IconButton(
+            key: const Key('pos_tables'),
+            tooltip: 'Bàn',
+            onPressed: _menu == null
+                ? null
+                : () => _open(
+                    TablesScreen(
+                      api: widget.auth.api,
+                      menu: _menu!,
+                      isOwner: _isOwner,
+                    ),
+                  ),
+            icon: const Icon(Icons.table_restaurant),
+          ),
           IconButton(
             key: const Key('pos_online'),
             tooltip: 'Đơn online',
