@@ -123,6 +123,10 @@ function fields(body, allowed, create) {
     if (typeof body.is_hidden !== 'boolean') fail('is_hidden', 'is_hidden phải là true hoặc false.');
     out.is_hidden = body.is_hidden;
   }
+  if (body.daily_limit !== undefined) {
+    if (body.daily_limit !== null && !isInt(body.daily_limit, 0, 10_000)) fail('daily_limit', 'Số suất từ 0 đến 10000.');
+    out.daily_limit = body.daily_limit;
+  }
   return out;
 }
 
@@ -175,12 +179,12 @@ router.delete('/pos/admin/categories/:id', ...ownerOnly, async (req, res) => {
   }
 });
 router.post('/pos/admin/products', ...ownerOnly, async (req, res) => {
-  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url'], true);
+  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'daily_limit'], true);
   if (!input.category_id) fail('category_id', 'Chọn nhóm món.');
   await save(res, 201, () => logged(req.user.id, (c) => repo.insertProduct(input, c), added('món')));
 });
 router.patch('/pos/admin/products/:id', ...ownerOnly, async (req, res) => {
-  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'is_hidden'], false);
+  const input = fields(req.body, ['category_id', 'name', 'price', 'image_url', 'is_hidden', 'daily_limit'], false);
   const productId = id(req.params.id, 'id');
   await save(res, 200, () => logged(req.user.id, (c) => repo.updateProduct(productId, input, c),
     (row, old) => activity.itemChanges('món', old, row), (c) => repo.lockProduct(c, productId)));

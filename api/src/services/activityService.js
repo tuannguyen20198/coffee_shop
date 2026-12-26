@@ -13,6 +13,10 @@ function itemChanges(label, before, after) {
   if (before.is_hidden !== after.is_hidden) {
     out.push({ kind: 'menu', message: `${after.is_hidden ? 'Ẩn' : 'Bán lại'} ${label} ${after.name}` });
   }
+  if (before.daily_limit !== after.daily_limit) {
+    const show = (n) => (n === null ? 'không giới hạn' : n);
+    out.push({ kind: 'menu', message: `Đổi số suất mỗi ngày ${after.name}: ${show(before.daily_limit)} → ${show(after.daily_limit)}` });
+  }
   return out;
 }
 

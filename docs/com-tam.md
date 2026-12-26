@@ -83,7 +83,9 @@ Cách tính: giá vốn = định mức × giá nhập gần nhất lúc bán. T
 - **Báo hết:** ở màn Bán, nhấn giữ món → **Báo hết**. Quầy và trang khách ngừng bán tới hết ngày (giờ Việt Nam), hôm sau tự bán lại. Chạm vào món đang hết để bán lại sớm. Nhân viên làm được, có ghi vào Nhật ký. Ẩn hẳn món thì dùng công tắc ở Quản lý thực đơn.
 - **Thứ tự:** Quản lý thực đơn → **Sắp xếp thứ tự** → mũi tên lên / xuống cho nhóm và món. Trang khách theo cùng thứ tự.
 
-Database `tambong` đã tạo trước đó: chạy thêm `013_them_het_mon.up.sql`.
+- **Số suất mỗi ngày:** Quản lý thực đơn → chạm món → nhập số suất (để trống: không giới hạn). Ô món hiện "còn N"; hết thì hiện **Hết suất**, trang khách ẩn món, quầy, bàn và đơn online đều không nhận thêm. Đơn chưa hủy đều giữ suất; hủy đơn hoặc bỏ món khỏi bàn thì trả lại. Sang ngày mới đếm lại từ đầu. Đơn online đặt hôm nay tính vào suất hôm nay.
+
+Database `tambong` đã tạo trước đó: chạy thêm `013_them_het_mon.up.sql` và `014_them_so_suat.up.sql`.
 
 ## Giao tận nơi
 

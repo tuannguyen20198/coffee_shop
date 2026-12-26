@@ -310,6 +310,29 @@ void main() {
     expect(calls, contains('PUT /pos/admin/categories/order {"ids":[2,1]}'));
   });
 
+  testWidgets('đặt số suất mỗi ngày cho món', (tester) async {
+    tester.view.physicalSize = const Size(1280, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    await tester.pumpWidget(TamBongApp(api: _api('owner', calls)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pos_menu_admin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('admin_product_5')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('edit_limit')), '20');
+    await tester.tap(find.byKey(const Key('edit_save')));
+    await tester.pumpAndSettle();
+    expect(
+      calls,
+      contains(
+        'PATCH /pos/admin/products/5 '
+        '{"name":"Cơm sườn","price":35000,"category_id":1,"daily_limit":20}',
+      ),
+    );
+  });
+
   testWidgets('chủ quán xem nhật ký và lọc theo loại', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

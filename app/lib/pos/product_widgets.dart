@@ -48,12 +48,12 @@ class ProductTile extends StatelessWidget {
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) => noImage,
                         ),
-                  if (product.soldOut)
+                  if (product.unavailable)
                     ColoredBox(
                       color: colors.scrim.withValues(alpha: 0.6),
                       child: Center(
                         child: Text(
-                          'Hết hôm nay',
+                          product.soldOut ? 'Hết hôm nay' : 'Hết suất',
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: colors.surface,
                             fontWeight: FontWeight.w800,
@@ -83,7 +83,14 @@ class ProductTile extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          formatPrice(product.price),
+                          [
+                            formatPrice(product.price),
+                            if (!product.unavailable &&
+                                product.remaining != null)
+                              'còn ${product.remaining}',
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: colors.primary,
                             fontWeight: FontWeight.w800,

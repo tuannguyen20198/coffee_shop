@@ -20,8 +20,13 @@ class PosProduct {
       price = j['price'],
       imageUrl = j['image_url'],
       hidden = j['is_hidden'] == true,
-      soldOut = j['sold_out'] == true;
+      soldOut = j['sold_out'] == true,
+      dailyLimit = j['daily_limit'],
+      remaining = j['remaining'];
   final bool soldOut; // hết trong hôm nay
+  final int? dailyLimit; // số suất mỗi ngày, null: không giới hạn
+  final int? remaining; // còn lại hôm nay, server tính
+  bool get unavailable => soldOut || remaining == 0;
   final int id;
   final int categoryId;
   final String name;

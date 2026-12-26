@@ -60,11 +60,13 @@ class _PosScreenState extends State<PosScreen> {
       final data = await widget.auth.api.get('/pos/online-orders');
       if (!mounted || data is! List) return;
       final count = data.where((o) => o['progress'] == 'new').length;
-      if (count > _newOnline) {
+      final more = count > _newOnline;
+      if (more) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Có đơn online mới')));
       }
       setState(() => _newOnline = count);
+      if (more) await _load(); // đơn online cũng giữ suất
     } on ApiException {
       // Mất mạng: lần sau hỏi lại.
     }
@@ -368,7 +370,22 @@ class _PosScreenState extends State<PosScreen> {
             itemBuilder: (_, i) => ProductTile(
               products[i],
               // Món hết: chạm vào là hỏi bán lại, không thêm vào giỏ.
-              (p) => p.soldOut ? _toggleSoldOut(p) : _cart.add(p),
+              (p) {
+                if (p.soldOut) {
+                  _toggleSoldOut(p);
+                } else if (p.remaining == 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        '${p.name} đã hết suất hôm nay. '
+                        'Tăng số suất ở Quản lý thực đơn.',
+                      ),
+                    ),
+                  );
+                } else {
+                  _cart.add(p);
+                }
+              },
               onLongPress: () => _toggleSoldOut(products[i]),
             ),
           );
@@ -378,6 +395,7 @@ class _PosScreenState extends State<PosScreen> {
       discountCodes: menu.discountCodes,
       qrImageUrl: menu.qrImageUrl,
       api: widget.auth.api,
+      onSold: _load, // để số suất còn lại cập nhật
     );
 
     if (wide) {
@@ -431,7 +449,9 @@ class _CartPanel extends StatelessWidget {
     required this.api,
     required this.discountCodes,
     required this.qrImageUrl,
+    required this.onSold,
   });
+  final VoidCallback onSold;
   final String? qrImageUrl;
   final List<String> discountCodes;
   final PosCart cart;
@@ -479,6 +499,7 @@ class _CartPanel extends StatelessWidget {
     );
     if (order == null || !context.mounted) return;
     cart.clear();
+    onSold();
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(

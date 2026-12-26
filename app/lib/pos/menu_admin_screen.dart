@@ -147,6 +147,7 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
       name: p?.name ?? '',
       price: p?.price,
       imageUrl: p?.imageUrl,
+      dailyLimit: p?.dailyLimit,
       withImage: true,
       categories: _menu!.categories,
       categoryId: p?.categoryId ?? _menu!.categories.firstOrNull?.id,
@@ -265,7 +266,8 @@ class _MenuAdminScreenState extends State<MenuAdminScreen> {
                               subtitle: Text(
                                 '${formatPrice(p.price)}'
                                 '${p.hidden ? ' · đang ẩn' : ''}'
-                                '${p.soldOut ? ' · hết hôm nay' : ''}',
+                                '${p.soldOut ? ' · hết hôm nay' : ''}'
+                                '${p.dailyLimit == null ? '' : ' · còn ${p.remaining}/${p.dailyLimit} suất'}',
                               ),
                               onTap: () => _editProduct(p),
                               trailing: _sorting
@@ -332,6 +334,7 @@ class _EditDialog extends StatefulWidget {
     this.name = '',
     this.price,
     this.imageUrl,
+    this.dailyLimit,
     this.withPrice = true,
     this.withImage = false,
     this.categories = const [],
@@ -344,6 +347,7 @@ class _EditDialog extends StatefulWidget {
   final String name;
   final int? price;
   final String? imageUrl;
+  final int? dailyLimit; // chỉ món mới có (cùng lúc với ô ảnh)
   final bool withPrice;
   final bool withImage;
   final List<PosCategory> categories;
@@ -357,6 +361,7 @@ class _EditDialogState extends State<_EditDialog> {
   late final _name = TextEditingController(text: widget.name);
   late final _price = TextEditingController(text: '${widget.price ?? ''}');
   late final _image = TextEditingController(text: widget.imageUrl ?? '');
+  late final _limit = TextEditingController(text: '${widget.dailyLimit ?? ''}');
   late int? _categoryId = widget.categoryId;
   String? _error;
   bool _busy = false;
@@ -366,6 +371,7 @@ class _EditDialogState extends State<_EditDialog> {
     _name.dispose();
     _price.dispose();
     _image.dispose();
+    _limit.dispose();
     super.dispose();
   }
 
@@ -373,6 +379,12 @@ class _EditDialogState extends State<_EditDialog> {
     final price = int.tryParse(_price.text.trim().replaceAll('.', ''));
     if (_name.text.trim().isEmpty || (widget.withPrice && price == null)) {
       setState(() => _error = 'Cần nhập tên và giá (số đồng).');
+      return;
+    }
+    final limitText = _limit.text.trim();
+    final limit = int.tryParse(limitText);
+    if (limitText.isNotEmpty && limit == null) {
+      setState(() => _error = 'Số suất là số nguyên, hoặc để trống.');
       return;
     }
     setState(() {
@@ -389,6 +401,9 @@ class _EditDialogState extends State<_EditDialog> {
           if (_categoryId != null) 'category_id': _categoryId,
           if (widget.withImage && _image.text.trim().isNotEmpty)
             'image_url': _image.text.trim(),
+          // Sửa món mà xóa trống ô: gửi null để bỏ giới hạn.
+          if (widget.withImage && (limit != null || widget.dailyLimit != null))
+            'daily_limit': limit,
         },
       );
       if (mounted) Navigator.pop(context, true);
@@ -436,6 +451,15 @@ class _EditDialogState extends State<_EditDialog> {
               ],
             ),
           if (widget.withImage) ...[
+            const SizedBox(height: 8),
+            TextField(
+              key: const Key('edit_limit'),
+              controller: _limit,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Số suất mỗi ngày (để trống: không giới hạn)',
+              ),
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _image,

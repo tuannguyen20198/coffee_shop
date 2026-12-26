@@ -4,11 +4,16 @@ const db = require('./db');
 const VN = "AT TIME ZONE 'Asia/Ho_Chi_Minh'";
 // Hết món chỉ tính trong ngày báo (giờ Việt Nam).
 const SOLD_OUT = `coalesce(sold_out_on = (now() ${VN})::date, false)`;
+// Suất còn lại hôm nay (NULL: không giới hạn). Đơn chưa hủy đều giữ suất, kể cả đơn online chờ lấy.
+const REMAINING = `CASE WHEN daily_limit IS NOT NULL THEN greatest(daily_limit - (
+    SELECT coalesce(sum(i.quantity), 0) FROM pos_order_items i JOIN pos_orders o ON o.id = i.order_id
+     WHERE i.product_id = products.id AND o.status <> 'cancelled' AND (i.added_at ${VN})::date = (now() ${VN})::date), 0)::int END`;
 
 async function menu() {
   const categories = await db.query('SELECT id, name FROM categories ORDER BY sort_order, id');
   const products = await db.query(
-    `SELECT id, category_id, name, base_price AS price, image_url, is_hidden, ${SOLD_OUT} AS sold_out
+    `SELECT id, category_id, name, base_price AS price, image_url, is_hidden, ${SOLD_OUT} AS sold_out,
+            daily_limit, ${REMAINING} AS remaining
        FROM products ORDER BY sort_order, id`,
   );
   const toppings = await db.query('SELECT id, name, price, is_hidden FROM toppings ORDER BY sort_order, id');
@@ -23,7 +28,8 @@ async function menu() {
 async function findProducts(client, ids) {
   const { rows } = await client.query(
     // Món hết hôm nay cũng không bán được, như món đang ẩn.
-    `SELECT id, name, base_price AS price, is_hidden OR ${SOLD_OUT} AS is_hidden FROM products WHERE id = ANY($1::bigint[])`,
+    `SELECT id, name, base_price AS price, is_hidden OR ${SOLD_OUT} AS is_hidden, ${REMAINING} AS remaining
+       FROM products WHERE id = ANY($1::bigint[])`,
     [ids],
   );
   return rows;
@@ -168,10 +174,10 @@ async function deleteCategory(id) {
 
 async function insertProduct(p, client = db) {
   const { rows } = await client.query(
-    `INSERT INTO products (category_id, name, base_price, image_url, sort_order)
-     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM products))
-     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden`,
-    [p.category_id, p.name, p.price, p.image_url ?? null],
+    `INSERT INTO products (category_id, name, base_price, image_url, sort_order, daily_limit)
+     VALUES ($1, $2, $3, $4, (SELECT coalesce(max(sort_order), 0) + 1 FROM products), $5)
+     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden, daily_limit`,
+    [p.category_id, p.name, p.price, p.image_url ?? null, p.daily_limit ?? null],
   );
   return rows[0];
 }
@@ -181,10 +187,13 @@ async function updateProduct(id, p, client = db) {
   const { rows } = await client.query(
     `UPDATE products SET category_id = coalesce($2, category_id), name = coalesce($3, name),
             base_price = coalesce($4, base_price), image_url = coalesce($5, image_url),
-            is_hidden = coalesce($6, is_hidden), updated_at = now()
+            is_hidden = coalesce($6, is_hidden), daily_limit = CASE WHEN $7 THEN $8::int ELSE daily_limit END,
+            updated_at = now()
       WHERE id = $1
-     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden`,
-    [id, p.category_id ?? null, p.name ?? null, p.price ?? null, p.image_url ?? null, p.is_hidden ?? null],
+     RETURNING id, category_id, name, base_price AS price, image_url, is_hidden, daily_limit`,
+    // daily_limit: null là bỏ giới hạn, không gửi là giữ nguyên.
+    [id, p.category_id ?? null, p.name ?? null, p.price ?? null, p.image_url ?? null, p.is_hidden ?? null,
+      p.daily_limit !== undefined, p.daily_limit ?? null],
   );
   return rows[0];
 }
@@ -208,7 +217,7 @@ async function updateTopping(id, t, client = db) {
 
 // Bản ghi trước khi sửa, khóa tới hết giao dịch để ghi nhật ký đúng "từ → sang".
 async function lockProduct(client, id) {
-  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden FROM products WHERE id = $1 FOR UPDATE', [id]);
+  const { rows } = await client.query('SELECT name, base_price AS price, is_hidden, daily_limit FROM products WHERE id = $1 FOR UPDATE', [id]);
   return rows[0];
 }
 

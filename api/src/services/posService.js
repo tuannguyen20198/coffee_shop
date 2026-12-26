@@ -29,6 +29,18 @@ function priceLines(items, products, toppings) {
   });
 }
 
+// Hàm thuần: không cho đặt quá số suất còn lại (cộng mọi dòng cùng món).
+function checkRemaining(items, products) {
+  for (const p of products) {
+    if (p.remaining === null || p.remaining === undefined) continue;
+    const wanted = items.filter((i) => i.product_id === Number(p.id)).reduce((sum, i) => sum + i.quantity, 0);
+    if (wanted > p.remaining) {
+      const left = p.remaining === 0 ? 'đã hết suất hôm nay' : `chỉ còn ${p.remaining} suất`;
+      throw new AppError(409, 'PRODUCT_UNAVAILABLE', `${p.name} ${left}.`, { product_ids: [Number(p.id)] });
+    }
+  }
+}
+
 // Hàm thuần: số tiền được giảm. Mã không dùng được thì báo rõ vì sao.
 function discountAmount(d, lines, subtotal) {
   const reject = (reason, message) => {
@@ -53,6 +65,7 @@ async function price(client, input) {
   const products = await repo.findProducts(client, input.items.map((i) => i.product_id));
   const toppings = await repo.findToppings(client, input.items.flatMap((i) => i.toppings.map((t) => t.id)));
   const lines = priceLines(input.items, products, toppings);
+  checkRemaining(input.items, products);
   const subtotal = lines.reduce((sum, l) => sum + l.line_total, 0);
   let discount = 0;
   let discountCode = null;

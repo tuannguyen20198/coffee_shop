@@ -55,7 +55,7 @@ class _AddItemsScreenState extends State<AddItemsScreen> {
     final products = [
       for (final p in menu.products)
         if (!p.hidden &&
-            !p.soldOut &&
+            !p.unavailable &&
             (_categoryId == null || p.categoryId == _categoryId))
           p,
     ];
